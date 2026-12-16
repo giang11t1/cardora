@@ -32,10 +32,21 @@ import { themeVariables } from "@/lib/template-themes";
 import { freshInvitationWedding } from "@/lib/wedding-drafts";
 import { CardoraBranding } from "./CardoraBranding";
 import { GiftPreviewContext } from "./gifts/GiftPreviewContext";
+import { liveDraftSchema, type WeddingDraft } from "@/lib/wedding-draft-schema";
 import "@/app/template-themes.css";
 
 export function WeddingExperience({ template, wedding, embed = false, detailPreview = false, themeVariant, readOnly = false, autoPreview = false, previewSession = null, storageId, returnTo, editorPreview = false, freshEditor = false, published = false, legacyBranding = false }: { template: TemplateInfo; wedding: WeddingData; embed?: boolean; detailPreview?: boolean; themeVariant?: string | null; readOnly?: boolean; autoPreview?: boolean; previewSession?: string | null; storageId?: string; returnTo?: string | null; editorPreview?: boolean; freshEditor?: boolean; published?: boolean; legacyBranding?: boolean }) {
   const [opened, setOpened] = useState(embed || editorPreview);
+  const [liveDraft, setLiveDraft] = useState<WeddingDraft | null>(null);
+  useEffect(() => {
+    if (!editorPreview) return;
+    const update = (event: Event) => {
+      const parsed = liveDraftSchema.safeParse((event as CustomEvent<unknown>).detail);
+      if (parsed.success) setLiveDraft(parsed.data);
+    };
+    window.addEventListener("hy-editor-live-draft", update);
+    return () => window.removeEventListener("hy-editor-live-draft", update);
+  }, [editorPreview]);
   useEffect(() => {
     if (!editorPreview) return;
     const previewRoot = document.querySelector<HTMLElement>('.invitation-theme[data-continuous-editor="true"]');
@@ -62,7 +73,7 @@ export function WeddingExperience({ template, wedding, embed = false, detailPrev
   const previewVariant = useInvitationVariant(template.slug, themeVariant);
   const imageOverrides = useDemoStorage(invitationImageKey(storageId ?? template.slug), invitationImageOverridesSchema, {});
   const projectName = useDemoStorage(`hy:project-name:${storageId ?? template.slug}:v1`, nameSchema, `Thiệp cưới ${template.name}`);
-  const draftData = showcase ? wedding : applyDraft(baseWedding, storage.value);
+  const draftData = showcase ? wedding : applyDraft(baseWedding, editorPreview ? liveDraft ?? storage.value : storage.value);
   const legacyData = !showcase && !published && (editorPreview || autoPreview || !!storageId || returnTo?.startsWith("/editor/")) && draftData.gift.demo
     ? { ...draftData, gift: { ...draftData.gift, demo: false } }
     : draftData;

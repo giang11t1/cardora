@@ -92,13 +92,23 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     return { ...createInitialDraft(initialEditorWedding), rsvpEnabled: initialEditorWedding.rsvp.enabled };
   }, [initialWedding, initialEditorState, initialEditorWedding, wedding]);
   const draft = useDemoStorage(`hy:draft:${storageId ?? template.slug}`, draftSchema, initialDraft);
-  const [editingDraft, setEditingDraft] = useState<WeddingDraft | null>(null);
+  const [editingState, setEditingState] = useState<{ value: WeddingDraft; base: WeddingDraft } | null>(null);
+  let liveDraft = editingState?.value ?? draft.value;
+  if (editingState && JSON.stringify(editingState.base) !== JSON.stringify(draft.value)) {
+    const keys = new Set([...Object.keys(editingState.base), ...Object.keys(draft.value)] as (keyof WeddingDraft)[]);
+    const externalChanges = Object.fromEntries([...keys]
+      .filter((key) => JSON.stringify(draft.value[key]) !== JSON.stringify(editingState.base[key]))
+      .map((key) => [key, draft.value[key]]));
+    liveDraft = { ...editingState.value, ...externalChanges };
+    setEditingState({ value: liveDraft, base: draft.value });
+  }
+  const setLiveDraft = (value: WeddingDraft) => setEditingState({ value, base: draft.value });
   const artwork = useDemoStorage(`hy:artwork:${storageId ?? template.slug}:v1`, savedArtworkSchema, null);
   const presentation = useVariantPresentation(template, wedding, storageId ?? template.slug, true);
   const presentationDefault = presentation.initial;
   const overrides = useDemoStorage(invitationImageKey(storageId ?? template.slug), invitationImageOverridesSchema, {});
   const projectName = useDemoStorage(`hy:project-name:${storageId ?? template.slug}:v1`, nameSchema, `Thiệp cưới ${template.name}`);
-  const minimumPlan = useMinimumPlan({ templateId: template.slug, content: { version: 1, wedding, draft: draft.value, artwork: artwork.value, images: overrides.value }, presentation: presentation.value, draft: editingDraft ?? draft.value, readError: initialEditorState === "pending" || initialEditorState === "unavailable" || !!(draft.readError || artwork.readError || overrides.readError || presentation.readError) });
+  const minimumPlan = useMinimumPlan({ templateId: template.slug, content: { version: 1, wedding, draft: draft.value, artwork: artwork.value, images: overrides.value }, presentation: presentation.value, draft: liveDraft, readError: initialEditorState === "pending" || initialEditorState === "unavailable" || !!(draft.readError || artwork.readError || overrides.readError || presentation.readError) });
   const [name, setName] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>("animation");
   const [panelOpen, setPanelOpen] = useState<boolean | null>(null);
@@ -128,6 +138,26 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
   const [imageHistory, setImageHistory] = useState<{ undo: { id: string; before: string; after: string }[]; redo: { id: string; before: string; after: string }[] }>({ undo: [], redo: [] });
   const [heroHistory, setHeroHistory] = useState<{ undo: { settings: HeroBackground; override?: string }[]; redo: { settings: HeroBackground; override?: string }[] }>({ undo: [], redo: [] });
   const frame = useRef<HTMLIFrameElement>(null);
+  const liveDraftRef = useRef(liveDraft);
+  useLayoutEffect(() => { liveDraftRef.current = liveDraft; }, [liveDraft]);
+  useEffect(() => {
+    const element = frame.current;
+    if (!element || initialEditorState === "pending") return;
+    let child: Window | null = null;
+    const send = () => child?.dispatchEvent(new CustomEvent("hy-editor-live-draft", { detail: liveDraftRef.current }));
+    const attach = () => {
+      child?.removeEventListener("hy-editor-preview-hydrated", send);
+      child = element.contentWindow;
+      child?.addEventListener("hy-editor-preview-hydrated", send);
+      send();
+    };
+    element.addEventListener("load", attach);
+    attach();
+    return () => { element.removeEventListener("load", attach); child?.removeEventListener("hy-editor-preview-hydrated", send); };
+  }, [initialEditorState]);
+  useEffect(() => {
+    frame.current?.contentWindow?.dispatchEvent(new CustomEvent("hy-editor-live-draft", { detail: liveDraft }));
+  }, [liveDraft]);
   const navigateSection = useSectionNavigation(frame);
   const details = useRef<HTMLDivElement>(null);
   const canvasScroll = useRef<HTMLDivElement>(null);
@@ -144,16 +174,20 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
   const replacementTarget = useRef<string | null>(null);
   const replaceCurrent = useRef<(id: string, src: string) => boolean>(() => false);
   const isPanelOpen = panelOpen ?? !mobileViewport;
-  const legacyData = applyDraft(wedding, draft.value);
+  const legacyData = applyDraft(wedding, liveDraft);
   const resolved = resolveWeddingDocument(legacyData, presentation.value, template.slug);
   const data = projectWeddingData(legacyData, resolved);
   const textEditor = useInvitationTextEditor({
-    draft, document: presentation, resolved, selection: selectedText, select: setSelection, templateSlug: template.slug,
+    draft: { ...draft, value: liveDraft, save: (value) => {
+      if (!details.current?.querySelector(".editor-form")) return draft.save(value);
+      setLiveDraft(value);
+      return true;
+    } }, document: presentation, resolved, selection: selectedText, select: setSelection, templateSlug: template.slug,
     defaults: { draft: initialDraft, data: wedding, document: resolveWeddingDocument(wedding, presentationDefault, template.slug) },
   });
   const selectText = (text: TextSelection | null) => {
     if (!text) { setSelection(null); return null; }
-    const value = bindingValue(text.binding, draft.value, resolved, data) ?? text.content;
+    const value = bindingValue(text.binding, liveDraft, resolved, data) ?? text.content;
     const next = { ...text, value };
     setSelection(next);
     return next;
@@ -628,7 +662,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
       <span className="editor-save-hint" role="status" data-status={saveStatus} title={saveStatusText[saveStatus].detail}>{saveStatusText[saveStatus].label}</span>
       <div className="editor-top-actions">
         <button type="button" className="editor-plain-button" aria-label="Lưu bản nháp" disabled={saveStatus === "saving" || saveStatus === "publishing"} onClick={() => void saveInvitation()}>Lưu bản nháp</button>
-        <Link href={demoHref} target="_blank" className="editor-preview-button"><Eye size={17} /> <span>Xem trước</span></Link>
+        <Link href={demoHref} target="_blank" className="editor-preview-button" onClick={(event) => { if (!flushLocalDraft()) { event.preventDefault(); chooseTool("details"); setNotice("Thông tin chưa hợp lệ hoặc không lưu được trên thiết bị."); } }}><Eye size={17} /> <span>Xem trước</span></Link>
         <MinimumPlanIndicator result={minimumPlan} />
         <button type="button" className="editor-publish-button" onClick={() => void requestPublish()}>Xuất bản</button>
         <EditorAccountMenu returnTo={returnTo} beforeNavigate={beforeNavigate} />
@@ -646,7 +680,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
             if (!presentation.save({ ...presentation.value, themeVariant })) { setNotice("Không lưu được bảng màu. Hãy kiểm tra bộ nhớ trình duyệt."); return; }
             if (!draft.save({ ...draft.value, accent: template.theme.accent })) setNotice("Không lưu được màu thiệp. Hãy kiểm tra bộ nhớ trình duyệt.");
           }} />{artwork.value && <div><p className="form-hint">Trang bìa tùy chỉnh cũ được giữ trong bản nháp. Chuyển sang trang bìa của mẫu để chỉnh ảnh nền.</p><button className="text-link" onClick={() => presentation.save({ ...presentation.value, useTemplateHero: !presentation.value.useTemplateHero })}>{presentation.value.useTemplateHero ? "Dùng lại trang bìa cũ" : "Dùng trang bìa của mẫu"}</button></div>}<HeroBackgroundSettings value={heroSettings} image={displayedHeroImage} themeColor={resolved.themeTokens.primary} onChange={saveHero} onUpload={() => openImageFile("hero-background")} onRestore={() => { if (replaceImage("hero-background", heroImage.defaultSrc)) saveHero(heroBackgroundDefaults(template.slug)); }} onUndo={() => moveHeroHistory("undo")} onRedo={() => moveHeroHistory("redo")} canUndo={heroHistory.undo.length > 0} canRedo={heroHistory.redo.length > 0} /></>}
-          <div ref={details} hidden={tool !== "details"}><WeddingEditor template={template} initialWedding={initialEditorWedding} storageId={storageId} onDraftChange={setEditingDraft} onNavigate={navigateSection} onOpenUtilities={() => {
+          <div ref={details} hidden={tool !== "details"}><WeddingEditor template={template} initialWedding={initialEditorWedding} storageId={storageId} liveDraft={liveDraft} onDraftChange={setLiveDraft} onNavigate={navigateSection} onOpenUtilities={() => {
             chooseTool("events");
             requestAnimationFrame(() => {
               const panel = details.current?.closest<HTMLElement>(".editor-panel-content");

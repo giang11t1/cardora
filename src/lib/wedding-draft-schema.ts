@@ -16,4 +16,9 @@ export const draftSchema = z.object({
   realGiftDefaults: z.literal(true).optional(),
   visibleSections: z.array(sectionSchema),
 });
+export const liveDraftSchema = draftSchema.extend({
+  brideName: z.string().max(60),
+  groomName: z.string().max(60),
+  headline: z.string().max(160),
+});
 export type WeddingDraft = z.infer<typeof draftSchema>;

@@ -90,7 +90,14 @@ export function useTextSelection(frame: RefObject<HTMLIFrameElement | null>, sel
         editing = null;
         const value = current.node.innerText.replace(/\r/g, "").trimEnd();
         current.node.removeAttribute("contenteditable");
+        if ((current.binding === "brideName" || current.binding === "groomName" || current.binding === "headline")
+          && current.nodes.length === 1 && current.nodes[0].nodeType === Node.TEXT_NODE) {
+          current.nodes[0].textContent = current.canceled ? current.original : value;
+        }
         current.node.replaceChildren(...current.nodes);
+        if (current.canceled && (current.binding === "brideName" || current.binding === "groomName" || current.binding === "headline")) {
+          callbacks.current.onCommit(current.node.dataset.textId!, current.binding, current.original);
+        }
         if (current.canceled || !callbacks.current.onCommit(current.node.dataset.textId!, current.binding, value)) {
           callbacks.current.onTyping(current.original);
         }
@@ -133,7 +140,16 @@ export function useTextSelection(frame: RefObject<HTMLIFrameElement | null>, sel
         const caret = win.getSelection();
         caret?.removeAllRanges(); caret?.addRange(range);
       };
-      const input = () => { if (editing && !composing) callbacks.current.onTyping(editing.node.innerText); position(); };
+      const input = () => {
+        if (editing && !composing) {
+          const value = editing.node.innerText;
+          if (editing.binding === "brideName" || editing.binding === "groomName" || editing.binding === "headline") {
+            callbacks.current.onCommit(editing.node.dataset.textId!, editing.binding, value);
+          }
+          callbacks.current.onTyping(value);
+        }
+        position();
+      };
       const key = (event: KeyboardEvent) => {
         if (!editing || composing || event.isComposing) return;
         if (event.key === "Escape") { event.preventDefault(); event.stopImmediatePropagation(); editing.canceled = true; editing.node.blur(); finish(); }

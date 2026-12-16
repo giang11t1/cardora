@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { draftSchema, type WeddingDraft } from "@/lib/demo-store";
+import type { WeddingDraft } from "@/lib/demo-store";
+import { liveDraftSchema } from "@/lib/wedding-draft-schema";
 import { bindingValue, editTextBinding, textElementSchema, type TextSelection, type TextStyle } from "@/lib/invitation-text";
 import { projectWeddingData, resolveWeddingDocument, weddingPresentationSchema, type ResolvedWeddingDocument, type WeddingPresentation } from "@/lib/wedding-document";
 import type { WeddingData } from "@/lib/wedding";
@@ -21,11 +22,6 @@ export function useInvitationTextEditor({ draft, document, resolved, selection, 
 }) {
   const [error, setError] = useState("");
   const [history, setHistory] = useState<{ undo: Entry[]; redo: Entry[] }>({ undo: [], redo: [] });
-  const readyForContent = () => {
-    if (!window.document.querySelector('.editor-form[data-dirty="true"]')) return true;
-    setError("Hãy lưu thông tin đang sửa trong bảng cá nhân hóa trước khi chỉnh văn bản trên thiệp.");
-    return false;
-  };
   const record = (change: Change, group: string) => {
     const time = Date.now();
     setHistory((current) => {
@@ -45,11 +41,10 @@ export function useInvitationTextEditor({ draft, document, resolved, selection, 
     return true;
   };
   const commit = (id: string, binding: string | undefined, value: string) => {
-    if (!readyForContent()) return false;
     if (binding) {
       const next = editTextBinding(binding, value, draft.value, document.value, resolved);
       if (next.draft) {
-        const parsed = draftSchema.safeParse(next.draft);
+        const parsed = liveDraftSchema.safeParse(next.draft);
         if (draft.readError || !parsed.success || !draft.save(parsed.data)) { setError("Nội dung chưa hợp lệ hoặc chưa lưu được. Tên cần 1–60 ký tự; lời mở đầu tối đa 160 ký tự."); return false; }
         if (JSON.stringify(parsed.data) !== JSON.stringify(draft.value)) record({ kind: "draft", before: draft.value, after: parsed.data }, `${id}:content`);
         setError("");
@@ -86,7 +81,6 @@ export function useInvitationTextEditor({ draft, document, resolved, selection, 
   };
   const reset = (resetContent: boolean) => {
     if (!selection) return;
-    if (resetContent && !readyForContent()) return;
     const current = document.value.textElements?.[selection.id] ?? {};
     let nextDocument = document.value;
     if (resetContent && selection.binding) {
@@ -105,7 +99,6 @@ export function useInvitationTextEditor({ draft, document, resolved, selection, 
   const moveHistory = (direction: "undo" | "redo") => {
     const entry = history[direction].at(-1);
     if (!entry) return;
-    if (!readyForContent()) return;
     const change = entry.change;
     const store = change.kind === "draft" ? draft : document;
     if (store.readError) { setError(store.readError); return; }

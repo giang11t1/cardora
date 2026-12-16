@@ -339,7 +339,7 @@
 .editor-device-switch { display: flex; padding: 3px; border: 1px solid #ded9d7; border-radius: 6px; background: #f9f8f6; }
 .editor-device-switch button { padding: 5px 9px; border: 0; border-radius: 4px; background: transparent; color: #776a6b; font-size: 11px; }
 .editor-device-switch button[aria-pressed="true"] { background: #fff; color: #792e3d; box-shadow: 0 1px 5px #0002; }
-.editor-canvas-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; }
+.editor-canvas-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; overflow-anchor: none; }
 .editor-preview-stage { min-height: 100%; padding: 50px 0 72px; display: flex; justify-content: center; align-items: flex-start; }
 .editor-preview-frame { flex: none; background: #fff; box-shadow: 0 8px 32px #493b3b24; }
 .editor-preview-frame iframe { border: 0; display: block; }

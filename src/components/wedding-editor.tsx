@@ -14,7 +14,7 @@ import type { SectionNavigator } from "./atelier/section-navigation";
 
 const sectionLabels: Record<WeddingSection, string> = { hero: "Lời mời mở đầu", countdown: "Đếm ngược", couple: "Hai chúng mình", story: "Chuyện tình yêu", gallery: "Album ảnh", events: "Lịch trình lễ cưới", rsvp: "Xác nhận tham dự", guestbook: "Sổ lưu bút", gift: "Quà mừng cưới", closing: "Lời cảm ơn" };
 
-export function WeddingEditor({ template, initialWedding, storageId, onDraftChange, onNavigate, onOpenUtilities }: { template: TemplateInfo; initialWedding?: WeddingData; storageId?: string; onDraftChange?: (draft: WeddingDraft) => void; onNavigate?: SectionNavigator; onOpenUtilities: () => void }) {
+export function WeddingEditor({ template, initialWedding, storageId, liveDraft, onDraftChange, onNavigate, onOpenUtilities }: { template: TemplateInfo; initialWedding?: WeddingData; storageId?: string; liveDraft: WeddingDraft; onDraftChange: (draft: WeddingDraft) => void; onNavigate?: SectionNavigator; onOpenUtilities: () => void }) {
   const initial = useMemo(() => createInitialDraft(initialWedding ?? weddingForTemplate(template)), [template, initialWedding]);
   const storage = useDemoStorage(`hy:draft:${storageId ?? template.slug}`, draftSchema, initial);
   const presentation = useDemoStorage(presentationKey(storageId ?? template.slug), weddingPresentationSchema, useMemo(() => defaultPresentation(template.slug), [template.slug]));
@@ -26,27 +26,20 @@ export function WeddingEditor({ template, initialWedding, storageId, onDraftChan
   const [editing, setEditing] = useState(false);
   return <section className="editor-section" id="customize"><div className="editor-heading"><Settings2 size={22} /><div><h2>Viết lời mời của riêng bạn</h2><p>Chỉnh sửa miễn phí. Chỉ lưu trên trình duyệt, chưa xuất bản.</p></div></div>
     {storage.error && <div className="form-error" role="alert">{storage.error}<button onClick={storage.reset}>Xóa bản lưu</button></div>}
-    {editing ? <EditorForm template={template} initial={storage.value} save={storage.save} presentation={presentation.value} resolved={visibleResolved} defaultRsvpEnabled={wedding.rsvp.enabled} savePresentation={presentation.save} storageId={storageId} onDraftChange={onDraftChange} onNavigate={onNavigate} onOpenUtilities={onOpenUtilities} /> : <div className="editor-start"><p>Thêm tên hai bạn, ngày cưới và thông tin buổi lễ. Các mẫu đều dùng chung dữ liệu, không cần viết mã.</p><button className="button" onClick={() => setEditing(true)}>Chọn mẫu & cá nhân hóa <Settings2 size={17} /></button></div>}
+    {editing ? <EditorForm template={template} draft={liveDraft} lastSaved={storage.value} save={storage.save} presentation={presentation.value} resolved={visibleResolved} defaultRsvpEnabled={wedding.rsvp.enabled} savePresentation={presentation.save} storageId={storageId} onDraftChange={onDraftChange} onNavigate={onNavigate} onOpenUtilities={onOpenUtilities} /> : <div className="editor-start"><p>Thêm tên hai bạn, ngày cưới và thông tin buổi lễ. Các mẫu đều dùng chung dữ liệu, không cần viết mã.</p><button className="button" onClick={() => setEditing(true)}>Chọn mẫu & cá nhân hóa <Settings2 size={17} /></button></div>}
   </section>;
 }
 
-function EditorForm({ template, initial, save, presentation, resolved, defaultRsvpEnabled, savePresentation, storageId, onDraftChange, onNavigate, onOpenUtilities }: { template: TemplateInfo; initial: WeddingDraft; save: (data: WeddingDraft) => boolean; presentation: WeddingDocument; resolved: ReturnType<typeof resolveWeddingDocument>; defaultRsvpEnabled: boolean; savePresentation: (data: WeddingDocument) => boolean; storageId?: string; onDraftChange?: (draft: WeddingDraft) => void; onNavigate?: SectionNavigator; onOpenUtilities: () => void }) {
-  const [draft, setDraft] = useState(initial);
+function EditorForm({ template, draft, lastSaved, save, presentation, resolved, defaultRsvpEnabled, savePresentation, storageId, onDraftChange, onNavigate, onOpenUtilities }: { template: TemplateInfo; draft: WeddingDraft; lastSaved: WeddingDraft; save: (data: WeddingDraft) => boolean; presentation: WeddingDocument; resolved: ReturnType<typeof resolveWeddingDocument>; defaultRsvpEnabled: boolean; savePresentation: (data: WeddingDocument) => boolean; storageId?: string; onDraftChange: (draft: WeddingDraft) => void; onNavigate?: SectionNavigator; onOpenUtilities: () => void }) {
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState("");
-  const [lastSaved, setLastSaved] = useState(initial);
-  useEffect(() => { onDraftChange?.(draft); }, [draft, onDraftChange]);
-  if (JSON.stringify(initial) !== JSON.stringify(lastSaved)) {
-    setDraft(JSON.stringify(draft) === JSON.stringify(lastSaved) ? initial : { ...draft, accent: initial.accent, visibleSections: initial.visibleSections, rsvpEnabled: initial.rsvpEnabled });
-    setLastSaved(initial);
-  }
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => { if (JSON.stringify(draft) !== JSON.stringify(lastSaved)) event.preventDefault(); };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [draft, lastSaved]);
   function update<K extends keyof WeddingDraft>(key: K, value: WeddingDraft[K]) {
-    setDraft((old) => ({ ...old, [key]: value }));
+    onDraftChange({ ...draft, [key]: value });
     setSaved(false);
   }
   function updateSection(section: WeddingSection, enabled: boolean) {
@@ -55,15 +48,14 @@ function EditorForm({ template, initial, save, presentation, resolved, defaultRs
       visibleSections: enabled ? [...old.visibleSections.filter((item) => item !== section), section] : old.visibleSections.filter((item) => item !== section),
       ...(section === "rsvp" ? { rsvpEnabled: enabled } : {}),
     });
-    const nextSaved = change(initial);
+    const nextSaved = change(lastSaved);
     const nextPresentation = section === "countdown" ? { ...presentation, calendarSettings: { ...resolved.calendarSettings, countdown: enabled } }
       : section === "gift" ? { ...presentation, giftSettings: { ...resolved.giftSettings, enabled } }
       : section === "guestbook" ? { ...presentation, liveWishes: { ...resolved.liveWishes, guestbookEnabled: enabled } }
       : null;
     if (nextPresentation && !savePresentation(nextPresentation)) { setError("Không lưu được thiết lập hiển thị. Hãy kiểm tra bộ nhớ trình duyệt."); return; }
     if (!save(nextSaved)) { setError("Không lưu được thay đổi hiển thị. Hãy kiểm tra bộ nhớ trình duyệt."); return; }
-    setDraft({ ...draft, visibleSections: nextSaved.visibleSections, rsvpEnabled: nextSaved.rsvpEnabled });
-    setLastSaved(nextSaved);
+    onDraftChange(change(draft));
     setError("");
     onNavigate?.(section === "countdown" && !enabled ? "events" : section, { after: { draft: JSON.stringify(draftSchema.parse(nextSaved)), ...(nextPresentation ? { presentation: JSON.stringify(weddingPresentationSchema.parse(nextPresentation)) } : {}) }, ...(enabled ? { fallback: [] } : {}), ...(section === "hero" && enabled ? { selector: '.wedding-hero [data-text-id="hero.headline"], .saved-artwork-hero [data-text-binding="headline"]' } : {}) });
     setSaved(false);
@@ -74,7 +66,7 @@ function EditorForm({ template, initial, save, presentation, resolved, defaultRs
     if (!draftSchema.safeParse(draft).success) { setError("Kiểm tra tên, ngày cưới và thông tin địa điểm. Không để trống các trường bắt buộc."); return; }
     if (save(draft)) {
       event.currentTarget.dataset.saveResult = "saved";
-      setSaved(true); setLastSaved(draft); setError("");
+      setSaved(true); setError("");
     }
   }}>
     <fieldset className="information-group"><legend>Thông tin chung</legend><div className="form-grid">

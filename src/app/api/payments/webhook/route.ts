@@ -18,6 +18,25 @@ const webhookSchema = z.object({
   }).passthrough(),
 });
 const headers = { "Cache-Control": "no-store" };
+const webhookFieldPaths = new Set([
+  ...Object.keys(webhookSchema.shape),
+  ...Object.keys(webhookSchema.shape.data.shape).map((field) => `data.${field}`),
+]);
+
+function isWebhookPayload(payload: unknown): payload is z.infer<typeof webhookSchema> {
+  const result = webhookSchema.safeParse(payload);
+  if (!result.success) {
+    console.warn({
+      stage: "schema_validation",
+      code: "INVALID_WEBHOOK_SCHEMA",
+      issues: result.error.issues.slice(0, 20).map((issue) => {
+        const path = issue.path.join(".");
+        return { path: webhookFieldPaths.has(path) ? path : "$", code: issue.code };
+      }),
+    });
+  }
+  return result.success;
+}
 
 export async function POST(request: Request) {
     if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
@@ -41,20 +60,24 @@ export async function POST(request: Request) {
     }
     payload = JSON.parse(raw + decoder.decode());
   } catch {
+    console.warn({ stage: "json_parsing", code: "INVALID_JSON" });
     return Response.json({ error: "Invalid request." }, { status: 400, headers });
   }
-  const parsed = webhookSchema.safeParse(payload);
-  if (!parsed.success) return Response.json({ error: "Invalid request." }, { status: 400, headers });
+  if (!isWebhookPayload(payload)) return Response.json({ error: "Invalid request." }, { status: 400, headers });
   let provider: ReturnType<typeof payosClient>;
   try { provider = payosClient(); }
   catch { return Response.json({ error: "Service unavailable." }, { status: 503, headers }); }
   let data: Awaited<ReturnType<typeof provider.webhooks.verify>>;
-  try { data = await provider.webhooks.verify(parsed.data); }
-  catch { return Response.json({ error: "Invalid webhook." }, { status: 400, headers }); }
+  try { data = await provider.webhooks.verify(payload); }
+  catch {
+    console.warn({ stage: "signature_verification", code: "WEBHOOK_VERIFICATION_FAILED" });
+    return Response.json({ error: "Invalid webhook." }, { status: 400, headers });
+  }
 
   if (data.orderCode === 123 && data.amount === 3000 && data.currency === "VND"
     && data.description === "VQRIO123" && data.reference === "TF230204212323"
     && data.paymentLinkId === "124c33293c43417ab7879e14c8d9eb18" && data.code === "00") {
+    console.info({ stage: "confirmation_sample", code: "SIGNED_SAMPLE_RECOGNIZED" });
     return Response.json({ received: true }, { headers });
   }
   try {

@@ -11,6 +11,11 @@ const orderId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const userId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const data = { orderCode: 90001, amount: 99000, description: "Cardora", accountNumber: "123", reference: "ref-1",
   transactionDateTime: "2026-12-11 12:00:00", currency: "VND", paymentLinkId: "payos-link", code: "00", desc: "OK" };
+const sample = { orderCode: 123, amount: 3000, description: "VQRIO123", accountNumber: "12345678",
+  reference: "TF230204212323", transactionDateTime: "2023-02-04 18:25:00", currency: "VND",
+  paymentLinkId: "124c33293c43417ab7879e14c8d9eb18", code: "00", desc: "Thành công",
+  counterAccountBankId: "", counterAccountBankName: "", counterAccountName: "", counterAccountNumber: "",
+  virtualAccountName: "", virtualAccountNumber: "" };
 const baseOrder = { id: orderId, user_id: userId, plan_key: "basic", amount: 99000, provider_order_code: 90001,
   provider_payment_link_id: "payos-link", status: "pending", fulfillment_status: "pending", fulfilled_at: null,
   wedding_slug: "our-wedding", expires_at: "2099-01-01T00:00:00Z" };
@@ -18,23 +23,23 @@ const paid = { id: "payos-link", orderCode: 90001, amount: 99000, amountPaid: 99
   status: "PAID", transactions: [{ reference: "ref-1", amount: 99000 }] };
 const sdk = new PayOS({ clientId: "test-client", apiKey: "test-api", checksumKey: "test-checksum", logLevel: "off" });
 
-function load(path, imports) {
+function load(path, imports, logger = console) {
   const source = readFileSync(new URL(path, import.meta.url), "utf8");
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} };
-  vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((name) => {
+  const loadedModule = { exports: {} };
+  vm.runInThisContext(`(function(require,module,exports,console){${code}\n})`)((name) => {
     if (Object.hasOwn(imports, name)) return imports[name];
     throw new Error(`Unexpected dependency ${name}`);
-  }, module, module.exports);
-  return module.exports;
+  }, loadedModule, loadedModule.exports, logger);
+  return loadedModule.exports;
 }
 
 function harness(options = {}) {
-  let order = { ...baseOrder, ...options.order }, gets = 0, verifies = 0, lookups = 0;
+  let order = { ...baseOrder, ...options.order }, gets = 0, verifies = 0, lookups = 0, verifiedWebhook;
   const events = new Map(), writes = [], fulfillments = [];
   let running = false, publications = 0;
   const provider = {
-    webhooks: { verify: async (webhook) => { verifies++; return sdk.webhooks.verify(webhook); } },
+    webhooks: { verify: async (webhook) => { verifies++; verifiedWebhook = webhook; return sdk.webhooks.verify(webhook); } },
     paymentRequests: { get: async () => { gets++; if (options.providerError) throw new Error("private provider details"); return options.provider ?? paid; } },
   };
   const repo = {
@@ -80,8 +85,8 @@ function harness(options = {}) {
     "node:crypto": { createHash }, zod: { z },
     "@/lib/payos": { payosClient: () => { if (options.configError) throw new Error("credentials"); return provider; } },
     "@/lib/payment-repository": repo, "@/lib/payment-status": status,
-  });
-  return { post: route.POST, status, events, writes, fulfillments, get publications() { return publications; }, get gets() { return gets; }, get verifies() { return verifies; }, get lookups() { return lookups; } };
+  }, options.logger);
+  return { post: route.POST, status, events, writes, fulfillments, get publications() { return publications; }, get gets() { return gets; }, get verifies() { return verifies; }, get lookups() { return lookups; }, get verifiedWebhook() { return verifiedWebhook; } };
 }
 async function signed(payload = data) {
   return { code: "00", desc: "success", success: true, data: payload,
@@ -137,12 +142,46 @@ test("publishing failure retains verified payment and asks payOS to retry", asyn
 
 test("signed registration sample acknowledges without looking up or modifying an order", async () => {
   const h = harness();
-  const sample = { ...data, orderCode: 123, amount: 3000, currency: "VND", description: "VQRIO123",
-    reference: "TF230204212323", paymentLinkId: "124c33293c43417ab7879e14c8d9eb18" };
   assert.equal((await h.post(request(await signed(sample)))).status, 200);
   assert.equal(h.verifies, 1);
   assert.equal(h.lookups + h.gets + h.writes.length + h.events.size, 0);
   assert.equal((await h.post(request({ ...(await signed(sample)), signature: "0".repeat(64) }))).status, 400);
+});
+
+test("confirmation accepts optional fields omitted, null or empty and verifies all original signed fields", async () => {
+  const optional = ["counterAccountBankId", "counterAccountBankName", "counterAccountName",
+    "counterAccountNumber", "virtualAccountName", "virtualAccountNumber"];
+  const omitted = { ...sample };
+  for (const field of optional) delete omitted[field];
+  for (const value of [sample, omitted, { ...sample, ...Object.fromEntries(optional.map((field) => [field, null])) }]) {
+    const h = harness();
+    const payload = { ...(await signed({ ...value, extraSignedField: "preserved" })), extraWrapperField: "preserved" };
+    assert.equal((await h.post(request(payload))).status, 200);
+    assert.deepEqual(h.verifiedWebhook, payload);
+    assert.equal(h.lookups + h.gets + h.writes.length + h.events.size + h.fulfillments.length, 0);
+    const tampered = { ...payload, data: { ...payload.data, extraSignedField: "changed" } };
+    assert.equal((await h.post(request(tampered))).status, 400);
+  }
+});
+
+test("webhook diagnostics report safe bounded stages without sensitive payload or error data", async () => {
+  const logs = [];
+  const h = harness({ logger: { warn: (entry) => logs.push(entry), info: (entry) => logs.push(entry) } });
+  const secret = "sensitive-account-signature-payload";
+  assert.equal((await h.post(request(`{"${secret}":`))).status, 400);
+  assert.equal((await h.post(request({ ...await signed(), data: { ...data, accountNumber: null, [secret]: secret } }))).status, 400);
+  const invalid = { ...await signed({ ...sample, accountNumber: secret }), signature: "0".repeat(64) };
+  assert.equal((await h.post(request(invalid))).status, 400);
+  assert.equal((await h.post(request(await signed(sample)))).status, 200);
+  assert.deepEqual(logs.map(({ stage, code }) => [stage, code]), [
+    ["json_parsing", "INVALID_JSON"],
+    ["schema_validation", "INVALID_WEBHOOK_SCHEMA"],
+    ["signature_verification", "WEBHOOK_VERIFICATION_FAILED"],
+    ["confirmation_sample", "SIGNED_SAMPLE_RECOGNIZED"],
+  ]);
+  assert.deepEqual(logs[1].issues, [{ path: "data.accountNumber", code: "invalid_type" }]);
+  assert.doesNotMatch(JSON.stringify(logs), new RegExp(`${secret}|${invalid.signature}|${sample.accountNumber}`));
+  assert.equal(h.lookups + h.gets + h.writes.length + h.events.size + h.fulfillments.length, 0);
 });
 
 test("unknown orders and transient provider or database failures are never acknowledged", async () => {
@@ -221,8 +260,6 @@ test("production verifies signed webhooks and rejects unsigned confirmation samp
     assert.equal(h.lookups, 0);
     assert.equal((await h.post(request(payload))).status, 200);
     assert.equal(h.publications, 1);
-    const sample = { ...data, orderCode: 123, amount: 3000, currency: "VND", description: "VQRIO123",
-      reference: "TF230204212323", paymentLinkId: "124c33293c43417ab7879e14c8d9eb18" };
     const signedSample = await signed(sample);
     assert.equal((await h.post(request({ ...signedSample, signature: "0".repeat(64) }))).status, 400);
     assert.equal((await h.post(request(signedSample))).status, 200);

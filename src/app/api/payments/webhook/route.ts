@@ -20,10 +20,9 @@ const webhookSchema = z.object({
 const headers = { "Cache-Control": "no-store" };
 
 export async function POST(request: Request) {
-  if (process.env.NODE_ENV !== "development") return Response.json({ error: "Not found." }, { status: 404, headers });
-  if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
-    return Response.json({ error: "Expected JSON." }, { status: 415, headers });
-  }
+    if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
+        return Response.json({ error: "Expected JSON." }, { status: 415, headers });
+    }
   let payload: unknown;
   try {
     const reader = request.body?.getReader();

@@ -17,7 +17,7 @@ function route({ authorization = { user: { id: "owner" } }, limit = true, limitE
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((name) => {
     if (name === "zod") return { z };
     if (name === "node:crypto") return { createHash };
-    if (name === "@/lib/payment-test-server") return { authorizePaymentTest: async () => authorization };
+    if (name === "@/lib/payment-authorization") return { authorizePayment: async () => authorization };
     if (name === "@/lib/supabase/admin") return { adminSupabase: () => ({ rpc: async (method, args) => {
       assert.equal(method, "consume_invitation_rsvp_rate_limit");
       assert.equal(args.p_client_key, createHash("sha256").update("payment-status:owner").digest("hex"));

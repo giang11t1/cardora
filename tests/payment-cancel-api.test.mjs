@@ -16,7 +16,7 @@ function route({ authorization = { user: { id: "owner" } }, cancel = async () =>
   const module = { exports: {} };
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((name) => {
     if (name === "zod") return { z };
-    if (name === "@/lib/payment-test-server") return { authorizePaymentTest: async () => authorization };
+    if (name === "@/lib/payment-authorization") return { authorizePayment: async () => authorization };
     if (name === "@/lib/payment-cancellation") return { cancelPreparedPayment: cancel, PaymentCancellationError };
     throw new Error(`Unexpected dependency ${name}`);
   }, module, module.exports);

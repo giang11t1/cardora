@@ -26,7 +26,6 @@ export class PaymentCheckoutError extends Error {
 }
 
 export async function createPreparedCheckout(preparationId: string, userId: string) {
-  if (process.env.NODE_ENV !== "development") throw new PaymentCheckoutError("not_found");
   const session = await serverSupabase();
   if (!session) throw new PaymentCheckoutError("unavailable");
   const { data: { user }, error: authError } = await session.auth.getUser();
@@ -69,7 +68,8 @@ export async function createPreparedCheckout(preparationId: string, userId: stri
   let provider: ReturnType<typeof payosClient>;
   try {
     baseUrl = new URL(process.env.APP_BASE_URL ?? "");
-    if (!["http:", "https:"].includes(baseUrl.protocol) || baseUrl.username || baseUrl.password) throw new Error();
+    if (!["http:", "https:"].includes(baseUrl.protocol) || (process.env.NODE_ENV === "production" && baseUrl.protocol !== "https:")
+      || baseUrl.username || baseUrl.password) throw new Error();
     provider = payosClient();
   } catch {
     throw new PaymentCheckoutError("unavailable");

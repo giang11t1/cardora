@@ -50,7 +50,7 @@ export function SiteFooter() {
     <div><h3>Khám phá</h3><Link href="/templates">Bộ sưu tập thiệp</Link><Link href="/pricing">Bảng giá</Link><Link href="/#how-it-works">Cách hoạt động</Link></div>
     <div><h3>Cardora</h3><Link href="/#about">Về chúng mình</Link><Link href="/#faq">Câu hỏi thường gặp</Link><Link href="/templates">Trải nghiệm bản demo</Link></div>
     <div className="footer-note"><Heart size={22} strokeWidth={1} /><p>Được chăm chút cho<br />những ngày hạnh phúc.</p><span>Thiết kế tại Việt Nam</span></div>
-  </div><div className="container footer-bottom"><span>© {new Date().getUTCFullYear()} Cardora</span><span>Bản trải nghiệm · Chưa mở bán hoặc nhận thanh toán</span><span>Được viết bằng yêu thương ♡</span></div></footer>;
+  </div><div className="container footer-bottom"><span>© {new Date().getUTCFullYear()} Cardora</span><span>{process.env.NODE_ENV === "production" ? "Thanh toán an toàn qua payOS" : "Bản trải nghiệm · Thanh toán chỉ dành cho kiểm thử"}</span><span>Được viết bằng yêu thương ♡</span></div></footer>;
 }
 
 export function SiteShell({ children }: { children: React.ReactNode }) {

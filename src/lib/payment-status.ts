@@ -36,7 +36,6 @@ async function flagLatePayment(order: PaymentOrder): Promise<never> {
 }
 
 export async function reconcilePaymentStatus(orderId: string, userId: string, transaction?: { reference: string; amount: number; paymentLinkId: string }) {
-  if (process.env.NODE_ENV !== "development") throw new PaymentStatusError("not_found");
   const order = await findPaymentOrder(orderId, userId);
   if (!order) throw new PaymentStatusError("not_found");
   if (!order.provider_payment_link_id) throw new PaymentStatusError("unavailable");

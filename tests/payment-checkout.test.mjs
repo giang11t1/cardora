@@ -22,6 +22,7 @@ function load(path, imports) {
   return module.exports;
 }
 function harness(options = {}) {
+  const plan = getPaymentPlan(options.plan ?? "basic");
   const expiresAt = new Date((Math.floor(Date.now() / 1000) + 1800) * 1000).toISOString();
   const snapshot = options.snapshot ?? {
     id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
@@ -32,10 +33,10 @@ function harness(options = {}) {
     theme_configuration: {},
   };
   const rawPreparation = options.preparation === undefined ? {
-    id: prep, user_id: user, invitation_id: snapshot.id, plan_key: "basic", payment_order_id: null,
+    id: prep, user_id: user, invitation_id: snapshot.id, plan_key: plan.key, payment_order_id: null,
     status: "active", content_snapshot: snapshot,
   } : options.preparation;
-  const order = { id: orderId, provider_order_code: 12345678901234, plan_key: "basic", amount: 99000, currency: "VND",
+  const order = { id: orderId, provider_order_code: 12345678901234, plan_key: plan.key, amount: plan.amount, currency: "VND",
     status: "pending", expires_at: expiresAt, provider_payment_link_id: null, checkout_url: null };
   let created = options.existingLink ?? false, qr = options.existingLink ? "legacy-qr" : null, creates = 0, gets = 0, rpcCalls = 0;
   if (options.existingLink) {
@@ -45,16 +46,18 @@ function harness(options = {}) {
   const provider = { paymentRequests: {
     create: async (request) => {
       creates++;
-      assert.equal(request.amount, 99000);
+      assert.equal(request.amount, plan.amount);
       assert.equal(request.orderCode, order.provider_order_code);
+      assert.equal(request.returnUrl, new URL("/", process.env.APP_BASE_URL).toString());
+      assert.equal(request.cancelUrl, request.returnUrl);
       if (options.timeout) throw new Error("timeout");
-      return { paymentLinkId: "link", checkoutUrl: "https://pay.payos.vn/link", qrCode: "qr", amount: 99000,
+      return { paymentLinkId: "link", checkoutUrl: "https://pay.payos.vn/link", qrCode: "qr", amount: plan.amount,
         orderCode: order.provider_order_code, currency: "VND", status: "PENDING", expiredAt: request.expiredAt };
     },
     get: async () => {
       gets++;
       if (options.lookupError) throw new Error("lookup failed");
-      return { id: options.existingLink ? "legacy-link" : "link", orderCode: order.provider_order_code, amount: 99000, status: options.providerStatus ?? "PENDING" };
+      return { id: options.existingLink ? "legacy-link" : "link", orderCode: order.provider_order_code, amount: plan.amount, status: options.providerStatus ?? "PENDING" };
     },
   } };
   const admin = { rpc: async (name, args) => {
@@ -79,7 +82,7 @@ function harness(options = {}) {
   };
   const service = load("../src/lib/payment-checkout.ts", {
     "server-only": {}, "node:crypto": { randomInt }, zod: { z },
-    "@/lib/payos": { payosClient: () => provider },
+    "@/lib/payos": { payosClient: () => { if (options.configError) throw new Error("Missing credentials"); return provider; } },
     "@/lib/supabase/admin": { adminSupabase: () => admin },
     "@/lib/payment-repository": { findPaymentOrder: async () => order },
     "@/lib/payment-plans": { getPaymentPlan },
@@ -166,12 +169,34 @@ test("reconciliation does not present paid or unavailable links", async () => {
   assert.equal(denied.creates, 0);
 });
 
-test("service refuses production", async () => {
-  const h = harness();
+test("production creates server-priced links for all plans using the configured HTTPS return and cancellation origin", async () => {
   process.env.NODE_ENV = "production";
-  try { await assert.rejects(h.createPreparedCheckout(prep, user), { code: "not_found" }); }
-  finally { process.env.NODE_ENV = "development"; }
-  assert.equal(h.creates, 0);
+  process.env.APP_BASE_URL = "https://cardora-brown.vercel.app";
+  try {
+    for (const plan of ["basic", "premium", "luxury"]) {
+      const h = harness({ plan });
+      assert.equal((await h.createPreparedCheckout(prep, user)).amount, getPaymentPlan(plan).amount);
+      assert.equal(h.creates, 1);
+    }
+  } finally { process.env.NODE_ENV = "development"; process.env.APP_BASE_URL = "http://localhost:3000"; }
+});
+
+test("missing credentials or unsafe production base URLs fail before an order is claimed", async () => {
+  process.env.NODE_ENV = "production";
+  try {
+    for (const base of ["", "http://localhost:3000", "https://user:password@example.com", "not a url"]) {
+      process.env.APP_BASE_URL = base;
+      const h = harness();
+      await assert.rejects(h.createPreparedCheckout(prep, user), { code: "unavailable" });
+      assert.equal(h.rpcCalls, 0);
+      assert.equal(h.creates, 0);
+    }
+    process.env.APP_BASE_URL = "https://cardora-brown.vercel.app";
+    const h = harness({ configError: true });
+    await assert.rejects(h.createPreparedCheckout(prep, user), { code: "unavailable" });
+    assert.equal(h.rpcCalls, 0);
+    assert.equal(h.creates, 0);
+  } finally { process.env.NODE_ENV = "development"; process.env.APP_BASE_URL = "http://localhost:3000"; }
 });
 
 test("stale unpaid preparations are revalidated before order creation or payOS", async () => {

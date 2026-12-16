@@ -228,9 +228,17 @@ test("expired claims cannot complete and failures can be retried", async () => {
   assert.equal(retry.calls.filter(([name]) => name === "complete_payment_fulfillment").length, 2);
 });
 
-test("fulfillment is disabled outside development", async () => {
+test("production fulfills each paid plan and remains idempotent", async () => {
   const previous = process.env.NODE_ENV;
   process.env.NODE_ENV = "production";
-  try { await assert.rejects(harness().fulfillPayment(orderId), { code: "not_found" }); }
+  try {
+    for (const plan of ["basic", "premium", "luxury"]) {
+      const h = harness({ plan, entitlementVersion: 1 });
+      assert.equal((await h.fulfillPayment(orderId)).status, "completed");
+      assert.equal((await h.fulfillPayment(orderId)).status, "completed");
+      assert.equal(h.calls.filter(([name]) => name === "complete_payment_fulfillment").length, 1);
+    }
+    await assert.rejects(harness({ unpaid: true }).fulfillPayment(orderId), { code: "ineligible" });
+  }
   finally { if (previous === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previous; }
 });

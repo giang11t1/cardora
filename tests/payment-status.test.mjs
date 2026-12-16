@@ -58,12 +58,16 @@ const oldEnv = process.env.NODE_ENV;
 process.env.NODE_ENV = "development";
 test.after(() => { if (oldEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = oldEnv; });
 
-test("ownership and production gate run before provider lookup", async () => {
+test("production reconciles only the owner's orders", async () => {
   const h = harness();
   await assert.rejects(h.run(orderId, "another-user"), { code: "not_found" });
   process.env.NODE_ENV = "production";
-  try { await assert.rejects(h.run(), { code: "not_found" }); } finally { process.env.NODE_ENV = "development"; }
-  assert.equal(h.gets, 0);
+  try {
+    await assert.rejects(h.run(orderId, "another-user"), { code: "not_found" });
+    assert.equal(h.gets, 0);
+    assert.equal((await h.run()).status, "pending");
+  } finally { process.env.NODE_ENV = "development"; }
+  assert.equal(h.gets, 1);
 });
 
 test("full payment records stable verified evidence idempotently", async () => {

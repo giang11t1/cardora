@@ -16,7 +16,7 @@ function route({ authorization = { user: { id: "owner" } }, checkout = async () 
   const module = { exports: {} };
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((name) => {
     if (name === "zod") return { z };
-    if (name === "@/lib/payment-test-server") return { authorizePaymentTest: async () => authorization };
+    if (name === "@/lib/payment-authorization") return { authorizePayment: async () => authorization };
     if (name === "@/lib/payment-checkout") return { createPreparedCheckout: checkout, PaymentCheckoutError };
     throw new Error(`Unknown import ${name}`);
   }, module, module.exports);
@@ -28,8 +28,8 @@ function request(body, contentType = "application/json") {
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
-test("the shared authorization helper enforces development, origin, and session", async () => {
-  const code = ts.transpileModule(readFileSync(new URL("../src/lib/payment-test-server.ts", import.meta.url), "utf8"), {
+test("production and development payment authorization enforce origin and session; test authorization remains development-only", async () => {
+  const code = ts.transpileModule(readFileSync(new URL("../src/lib/payment-authorization.ts", import.meta.url), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const module = { exports: {} };
@@ -41,13 +41,31 @@ test("the shared authorization helper enforces development, origin, and session"
   }, module, module.exports);
   const previous = process.env.NODE_ENV;
   try {
+    for (const environment of ["production", "development"]) {
+      process.env.NODE_ENV = environment;
+      user = { id: "owner" };
+      assert.equal((await module.exports.authorizePayment(request({}))).user.id, "owner");
+      const cross = new Request("http://localhost:3000/api/payments/create", { method: "POST", headers: { origin: "https://evil.test" } });
+      assert.equal((await module.exports.authorizePayment(cross)).error.status, 403);
+      user = null;
+      assert.equal((await module.exports.authorizePayment(request({}))).error.status, 401);
+    }
+    const testCode = ts.transpileModule(readFileSync(new URL("../src/lib/payment-test-server.ts", import.meta.url), "utf8"), {
+      compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+    }).outputText;
+    const testModule = { exports: {} };
+    let calls = 0;
+    vm.runInThisContext(`(function(require,module,exports){${testCode}\n})`)((name) => {
+      if (name === "server-only") return {};
+      if (name === "@/lib/payment-authorization") return { authorizePayment: async () => { calls++; return { user: { id: "owner" } }; } };
+      throw new Error(`Unknown import ${name}`);
+    }, testModule, testModule.exports);
     process.env.NODE_ENV = "production";
-    assert.equal((await module.exports.authorizePaymentTest(request({}))).error.status, 404);
+    assert.equal((await testModule.exports.authorizePaymentTest(request({}))).error.status, 404);
+    assert.equal(calls, 0);
     process.env.NODE_ENV = "development";
-    const cross = new Request("http://localhost:3000/api/payments/create", { method: "POST", headers: { origin: "https://evil.test" } });
-    assert.equal((await module.exports.authorizePaymentTest(cross)).error.status, 403);
-    user = null;
-    assert.equal((await module.exports.authorizePaymentTest(request({}))).error.status, 401);
+    assert.equal((await testModule.exports.authorizePaymentTest(request({}))).user.id, "owner");
+    assert.equal(calls, 1);
   } finally {
     if (previous === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previous;
   }

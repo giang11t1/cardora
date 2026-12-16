@@ -144,11 +144,15 @@ test("payment racing cancellation is rejected before recording cancellation", as
   assert.equal(h.writes, 0);
 });
 
-test("ownership and development-only checks run before provider calls", async () => {
+test("production still validates ownership before provider calls", async () => {
   const h = harness();
   await assert.rejects(h.cancelPreparedPayment(orderId, "different-owner"), { code: "not_found" });
   process.env.NODE_ENV = "production";
-  try { await assert.rejects(h.cancelPreparedPayment(orderId, userId), { code: "not_found" }); }
+  try {
+    await assert.rejects(h.cancelPreparedPayment(orderId, "different-owner"), { code: "not_found" });
+    assert.equal(h.gets, 0);
+    assert.equal((await h.cancelPreparedPayment(orderId, userId)).status, "cancelled");
+  }
   finally { process.env.NODE_ENV = "development"; }
-  assert.equal(h.gets, 0);
+  assert.equal(h.cancels, 1);
 });

@@ -212,11 +212,21 @@ test("webhook and polling share the atomic verified payment event", async () => 
   assert.equal(polling.publicPath, "/w/our-wedding");
 });
 
-test("production rejects webhook before signature or database access", async () => {
+test("production verifies signed webhooks and rejects unsigned confirmation samples", async () => {
   const h = harness();
   const payload = await signed();
   process.env.NODE_ENV = "production";
-  try { assert.equal((await h.post(request(payload))).status, 404); }
+  try {
+    assert.equal((await h.post(request({ ...payload, signature: "0".repeat(64) }))).status, 400);
+    assert.equal(h.lookups, 0);
+    assert.equal((await h.post(request(payload))).status, 200);
+    assert.equal(h.publications, 1);
+    const sample = { ...data, orderCode: 123, amount: 3000, currency: "VND", description: "VQRIO123",
+      reference: "TF230204212323", paymentLinkId: "124c33293c43417ab7879e14c8d9eb18" };
+    const signedSample = await signed(sample);
+    assert.equal((await h.post(request({ ...signedSample, signature: "0".repeat(64) }))).status, 400);
+    assert.equal((await h.post(request(signedSample))).status, 200);
+    assert.equal(h.lookups, 1);
+  }
   finally { process.env.NODE_ENV = "development"; }
-  assert.equal(h.verifies + h.lookups, 0);
 });

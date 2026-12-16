@@ -52,7 +52,6 @@ export async function recordVerifiedCancellation(order: PaymentOrder, userId: st
 }
 
 export async function cancelPreparedPayment(orderId: string, userId: string) {
-  if (process.env.NODE_ENV !== "development") throw new PaymentCancellationError("not_found");
   const order = await findPaymentOrder(orderId, userId);
   if (!order) throw new PaymentCancellationError("not_found");
   if (order.status === "paid" || order.paid_at || order.fulfillment_status !== "pending" || order.fulfilled_at) {

@@ -38,7 +38,7 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
   const [verified, setVerified] = useState<PaymentStatus | null>(null);
   const [pollMessage, setPollMessage] = useState("");
   const [reconciliation, setReconciliation] = useState(false);
-  const [restoring, setRestoring] = useState(() => Boolean((invitationId || localDraftKey) && onCheckout && process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_CARDORA_DEV_PAYMENTS === "true"));
+  const [restoring, setRestoring] = useState(() => Boolean((invitationId || localDraftKey) && onCheckout && (process.env.NODE_ENV === "production" || (process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_CARDORA_DEV_PAYMENTS === "true"))));
   const [restoredInvitationId, setRestoredInvitationId] = useState<string | undefined>();
   const [restoreFailed, setRestoreFailed] = useState(false);
   const [confirmation, setConfirmation] = useState<"change" | "cancel" | null>(null);
@@ -50,6 +50,7 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
   const stopPolling = useRef<(() => void) | null>(null);
   const verifiedRef = useRef<PaymentStatus | null>(null);
   const developmentPayment = process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_CARDORA_DEV_PAYMENTS === "true" && !!onCheckout;
+  const paymentEnabled = !!onCheckout && (process.env.NODE_ENV === "production" || developmentPayment);
   const developmentPublishing = process.env.NODE_ENV === "development" && !!onPublish && !developmentPayment;
   useEffect(() => { setPortalTarget(document.body); }, []);
   useLayoutEffect(() => {
@@ -83,7 +84,7 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
   }, [slug, invitationId, availabilityVersion]);
   useEffect(() => { if (confirmation || pendingUpgrade) confirmButton.current?.focus(); }, [confirmation, pendingUpgrade]);
   useEffect(() => {
-    if (!developmentPayment || (!invitationId && !localDraftKey)) return;
+    if (!paymentEnabled || (!invitationId && !localDraftKey)) return;
     let active = true;
     const timer = window.setTimeout(() => {
       setRestoring(true);
@@ -113,11 +114,11 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
       }).finally(() => { if (active) setRestoring(false); });
     }, 0);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [developmentPayment, invitationId, localDraftKey]);
+  }, [paymentEnabled, invitationId, localDraftKey]);
   const activeOrderId = checkout?.orderId ?? existing?.orderId;
   const activePlan = checkout?.plan ?? existing?.plan;
   useEffect(() => {
-    if (!developmentPayment || !activeOrderId || !activePlan || busy || confirmation || reconciliation || pollPaused
+    if (!paymentEnabled || !activeOrderId || !activePlan || busy || confirmation || reconciliation || pollPaused
       || verified?.status === "cancelled" || verified?.status === "expired"
       || (verified?.status === "paid" && verified.fulfillmentStatus === "completed")) return;
     let active = true;
@@ -147,7 +148,7 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
     });
     stopPolling.current = stop;
     return () => { active = false; stop(); if (stopPolling.current === stop) stopPolling.current = null; };
-  }, [developmentPayment, activeOrderId, activePlan, checkout, busy, confirmation, reconciliation, pollPaused, verified?.status, verified?.fulfillmentStatus, pollVersion]);
+  }, [paymentEnabled, activeOrderId, activePlan, checkout, busy, confirmation, reconciliation, pollPaused, verified?.status, verified?.fulfillmentStatus, pollVersion]);
   useEffect(() => {
     if (!checkout) return;
     const expiresAt = Date.parse(checkout.expiresAt);
@@ -158,7 +159,7 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
   }, [checkout]);
   const publish = async (resumeOnly = false) => {
     if ((!resumeOnly && (availability !== "available" || !eligible)) || inFlight.current) return;
-    if (!resumeOnly && developmentPayment && getPaymentPlan(selected).amount > getPaymentPlan("basic").amount && confirmedPlan !== selected) {
+    if (!resumeOnly && paymentEnabled && getPaymentPlan(selected).amount > getPaymentPlan("basic").amount && confirmedPlan !== selected) {
       setUpgradeFrom(null);
       setPendingUpgrade(selected);
       return;
@@ -167,7 +168,7 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
     inFlight.current = true;
     setBusy(true); setPublishError("");
     try {
-      if (developmentPayment && onCheckout) {
+      if (paymentEnabled && onCheckout) {
         setCheckout(await onCheckout(selected, slug, setStage, resumeOnly));
         verifiedRef.current = null;
         setVerified(null);
@@ -175,7 +176,7 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
         setReconciliation(false);
         setExisting(null);
       }
-      else if (onPublish) { await onPublish(slug); dialog.current?.close(); }
+      else if (developmentPublishing && onPublish) { await onPublish(slug); dialog.current?.close(); }
     }
     catch (failure) {
       if (failure instanceof ExistingCheckoutError) setExisting({ orderId: failure.orderId, plan: failure.plan });
@@ -313,7 +314,7 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
       <h2>Thanh toán thiệp cưới</h2>
       {developmentPayment && <p className="payment-warning">Chế độ phát triển – giao dịch thật. Không chuyển tiền.</p>}
       <div className="payment-checkout-summary"><p>Gói {checkoutPlan?.name}</p><strong>{currency(checkout.amount)}</strong></div>
-      <div className="payment-checkout-qr"><QRCodeSVG value={checkout.qrCode} size={220} marginSize={2} title="Mã QR payOS thật, không chuyển tiền" /></div>
+      <div className="payment-checkout-qr"><QRCodeSVG value={checkout.qrCode} size={220} marginSize={2} title={developmentPayment ? "Mã QR payOS thật, không chuyển tiền" : "Mã QR thanh toán payOS"} /></div>
       <p className="payment-instruction">Quét mã QR bằng ứng dụng ngân hàng để thanh toán</p>
       <p className="payment-countdown">Thời gian còn lại (ước tính): <strong>{countdown}</strong></p>
       {remainingSeconds === 0 && <p className="payment-countdown">Đồng hồ đã về 00:00; trạng thái chưa được xác minh.</p>}
@@ -327,7 +328,7 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
     </div> : <>
     <h2>Ngày vui của bạn sắp bắt đầu!</h2>
     <p>Chọn gói phù hợp để xuất bản tấm thiệp của riêng bạn.</p>
-    <p className="publishing-notice" role="status">{developmentPayment ? "Chỉ dành cho phát triển: payOS tạo đơn thật với giá đầy đủ. Không chuyển tiền." : developmentPublishing ? "Chế độ phát triển: xuất bản thử nghiệm không thu phí, chỉ dùng trên môi trường development." : "Các gói dưới đây là dự kiến. Thanh toán chưa khả dụng; hiện chỉ có thể xuất bản trong môi trường development."}</p>
+    <p className="publishing-notice" role="status">{developmentPayment ? "Chỉ dành cho phát triển: payOS tạo đơn thật với giá đầy đủ. Không chuyển tiền." : developmentPublishing ? "Chế độ phát triển: xuất bản thử nghiệm không thu phí, chỉ dùng trên môi trường development." : paymentEnabled ? "Thanh toán an toàn qua payOS để xuất bản thiệp." : "Thanh toán hiện chưa khả dụng."}</p>
     {existing ? <section className="publishing-notice" aria-label="Đơn thanh toán hiện có">
       <p>Đơn hiện có: <strong>{publishingPackages.find((item) => item.id === existing.plan)?.name}</strong>.</p>
       {publishError && <p className="form-error" role="alert">{publishError}</p>}
@@ -335,7 +336,7 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
       {verified?.status === "partially_paid" && <p>Đã nhận một phần thanh toán. Giao dịch cần được đối soát.</p>}
       <div className="payment-actions"><button className="button button-outline" type="button" disabled={busy || reconciliation || verified?.status === "partially_paid"} onClick={() => void publish(true)}>{busy ? progress[stage] : "Xem đơn hiện có"}</button>{!reconciliation && verified?.status !== "partially_paid" && <><button className="button button-outline" type="button" disabled={busy} onClick={() => confirmCancellation("change")}>Đổi gói dịch vụ</button><button className="button button-outline" type="button" disabled={busy} onClick={() => confirmCancellation("cancel")}>Hủy thanh toán</button></>}</div>
     </section> : <>
-    {developmentPayment && <button className="text-link" type="button" disabled={busy || restoring || restoreFailed} onClick={() => void publish(true)}>Kiểm tra đơn thanh toán hiện có</button>}
+    {paymentEnabled && <button className="text-link" type="button" disabled={busy || restoring || restoreFailed} onClick={() => void publish(true)}>Kiểm tra đơn thanh toán hiện có</button>}
     <label className="publishing-slug">Đường dẫn thiệp cưới<input value={slug} disabled={busy} onChange={(event) => setSlug(event.target.value)} maxLength={60} aria-invalid={!isValidWeddingSlug(slug)} aria-describedby="publishing-slug-help" /></label>
     <p id="publishing-slug-help" role="status">{!isValidWeddingSlug(slug) ? "Dùng 3–60 chữ thường không dấu, số và dấu gạch nối; không dùng đường dẫn dành riêng." : availability === "checking" ? "Đang kiểm tra đường dẫn…" : availability === "available" ? `${origin}/w/${slug} · Đường dẫn khả dụng` : availability === "taken" ? "Đường dẫn này đã được sử dụng." : "Không thể kiểm tra đường dẫn. Hãy thử lại."}</p>
     {publishError && <p className="form-error" role="alert">{publishError}</p>}
@@ -354,7 +355,7 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
       <strong>{item.name}</strong><span className="plan-price">{currency(item.price)}</span><small>Một lần · {item.validity} · tối đa {item.photoLimit} ảnh</small>
       <ul>{item.features.map((feature) => <li key={feature}>{feature}</li>)}</ul>
     </button>)}</div>
-    <div className="publishing-summary"><span>{plan.name} · Tổng dự kiến <strong>{currency(plan.price)}</strong></span><button className="button" disabled={(!developmentPayment && !developmentPublishing) || !eligible || availability !== "available" || busy || restoring || restoreFailed} onClick={() => void publish()}>{busy ? developmentPayment ? progress[stage] : "Đang xuất bản…" : developmentPayment ? "Thanh toán & Xuất bản" : developmentPublishing ? "Xuất bản thử nghiệm" : "Thanh toán chưa khả dụng"}</button></div>
+    <div className="publishing-summary"><span>{plan.name} · Tổng {paymentEnabled ? "" : "dự kiến "}<strong>{currency(plan.price)}</strong></span><button className="button" disabled={(!paymentEnabled && !developmentPublishing) || !eligible || availability !== "available" || busy || restoring || restoreFailed} onClick={() => void publish()}>{busy ? paymentEnabled ? progress[stage] : "Đang xuất bản…" : paymentEnabled ? "Thanh toán & Xuất bản" : developmentPublishing ? "Xuất bản thử nghiệm" : "Thanh toán chưa khả dụng"}</button></div>
     </>}
     </>}
     </div>

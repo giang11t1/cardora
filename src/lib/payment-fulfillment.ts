@@ -41,7 +41,6 @@ async function digest(blob: Blob) {
 }
 
 export async function fulfillPayment(orderId: string): Promise<PaymentFulfillmentResult> {
-  if (process.env.NODE_ENV !== "development") throw new PaymentFulfillmentError("not_found");
   if (!uuid.safeParse(orderId).success) throw new PaymentFulfillmentError("not_found");
   const admin = adminSupabase();
   if (!admin) throw new PaymentFulfillmentError("unavailable");

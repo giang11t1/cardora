@@ -21,6 +21,7 @@ function load(path, imports, env) {
 function route(recover, env = { NODE_ENV: "development", CRON_SECRET: "test-secret" }) {
   return load("../src/app/api/cron/payment-recovery/route.ts", {
     "node:crypto": { createHash, timingSafeEqual },
+    "next/server": { connection: async () => {} },
     "@/lib/payment-fulfillment-recovery": { recoverPaymentFulfillments: recover },
   }, env);
 }
@@ -50,15 +51,19 @@ test("requires the configured bearer credential without a customer session", asy
   assert.equal(calls, 1);
 });
 
-test("missing secret fails closed and production is disabled", async () => {
+test("missing secret fails closed and production requires the same credential", async () => {
   let calls = 0;
-  for (const secret of [undefined, "", "   "]) {
-    const api = route(async () => { calls++; }, { NODE_ENV: "development", CRON_SECRET: secret });
-    await check(await api.GET(request("Bearer test-secret")), 503, { error: "Recovery is unavailable." });
+  for (const environment of ["development", "production"]) {
+    for (const secret of [undefined, "", "   "]) {
+      const api = route(async () => { calls++; }, { NODE_ENV: environment, CRON_SECRET: secret });
+      await check(await api.GET(request("Bearer test-secret")), 503, { error: "Recovery is unavailable." });
+    }
   }
-  const api = route(async () => { calls++; }, { NODE_ENV: "production", CRON_SECRET: "test-secret" });
-  await check(await api.GET(request("Bearer test-secret")), 404, { error: "Not found." });
+  const api = route(async () => { calls++; return { dispatched: 0, completed: 0, pending: 0 }; }, { NODE_ENV: "production", CRON_SECRET: "test-secret" });
+  await check(await api.GET(request("Bearer incorrect")), 401, { error: "Unauthorized." });
   assert.equal(calls, 0);
+  await check(await api.GET(request("Bearer test-secret")), 200, { dispatched: 0, completed: 0, pending: 0 });
+  assert.equal(calls, 1);
 });
 
 test("awaits recovery and only returns sanitized counts", async () => {
@@ -84,6 +89,13 @@ test("HEAD does not dispatch recovery", async () => {
   assert.equal(response.headers.get("allow"), "GET");
   assert.match(response.headers.get("cache-control"), /no-store/);
   assert.equal(calls, 0);
+});
+
+test("the Vercel schedule is Hobby-compatible and recovery waits for a request", () => {
+  const config = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
+  assert.deepEqual(config.crons, [{ path: "/api/cron/payment-recovery", schedule: "0 2 * * *" }]);
+  const source = readFileSync(new URL("../src/app/api/cron/payment-recovery/route.ts", import.meta.url), "utf8");
+  assert.match(source, /await connection\(\)/);
 });
 
 test("concurrent authorized requests delegate to the shared dispatch and await fulfillment", async () => {

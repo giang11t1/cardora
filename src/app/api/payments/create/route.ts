@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { authorizePaymentTest } from "@/lib/payment-test-server";
+import { authorizePayment } from "@/lib/payment-authorization";
 import { createPreparedCheckout, PaymentCheckoutError } from "@/lib/payment-checkout";
 
 const schema = z.object({ preparationId: z.string().uuid() }).strict();
 const headers = { "Cache-Control": "no-store" };
 
 export async function POST(request: Request) {
-  const authorization = await authorizePaymentTest(request);
+  const authorization = await authorizePayment(request);
   if (authorization.error) {
     authorization.error.headers.set("Cache-Control", "no-store");
     return authorization.error;

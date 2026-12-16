@@ -5,7 +5,6 @@ import { fulfillPayment } from "@/lib/payment-fulfillment";
 
 // Run from a trusted durable scheduler; each dispatch has database-backed backoff.
 export async function recoverPaymentFulfillments(limit = 10): Promise<{ dispatched: number; completed: number; pending: number }> {
-  if (process.env.NODE_ENV !== "development") throw new Error("Payment recovery is disabled.");
   if (!Number.isInteger(limit) || limit < 1 || limit > 25) throw new Error("Invalid recovery batch size.");
   const admin = adminSupabase();
   if (!admin) throw new Error("Payment recovery is not configured.");

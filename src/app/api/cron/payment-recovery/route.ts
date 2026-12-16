@@ -1,12 +1,11 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { connection } from "next/server";
 import { recoverPaymentFulfillments } from "@/lib/payment-fulfillment-recovery";
 
 const headers = { "Cache-Control": "no-store, private" };
 
 export async function GET(request: Request) {
-  if (process.env.NODE_ENV !== "development") {
-    return Response.json({ error: "Not found." }, { status: 404, headers });
-  }
+  await connection();
   const secret = process.env.CRON_SECRET;
   if (!secret || !secret.trim()) {
     return Response.json({ error: "Recovery is unavailable." }, { status: 503, headers });

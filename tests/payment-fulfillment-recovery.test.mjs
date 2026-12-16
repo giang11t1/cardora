@@ -40,11 +40,12 @@ test("recovery awaits every dispatched order and reports failures for later retr
   assert.deepEqual(h.calls, [["dispatch_payment_fulfillment_recovery", { p_limit: 2 }], ["fulfill", ids[0]], ["fulfill", ids[1]]]);
 });
 
-test("recovery rejects invalid batches and production execution", async () => {
+test("recovery rejects invalid batches and runs in production", async () => {
   const h = harness();
   for (const limit of [0, 26, 1.5]) await assert.rejects(h.recover(limit));
   process.env.NODE_ENV = "production";
-  try { await assert.rejects(h.recover()); } finally { process.env.NODE_ENV = "development"; }
   assert.equal(h.calls.length, 0);
+  try { assert.deepEqual(await h.recover(), { dispatched: 2, completed: 1, pending: 1 }); }
+  finally { process.env.NODE_ENV = "development"; }
   await assert.rejects(harness({ listError: true }).recover(), /Could not dispatch/);
 });

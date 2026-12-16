@@ -1,0 +1,25 @@
+.wedding-music input[type="range"] { width: 100%; min-height: 32px; accent-color: #4a603e; }
+.wedding-music :is(button, input, summary):focus-visible { outline: 2px solid #536c41; outline-offset: 3px; }
+.hy-music-file { display: none; }
+.hy-music-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.music-control.wedding-music { position: fixed; z-index: 12; inset: auto max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) auto; max-width: min(250px, calc(100vw - 24px)); color: #354331; font-family: var(--font-body), Arial, sans-serif; font-size: 12px; }
+.wedding-music-bar { display: flex; align-items: center; background: #fafbf7; border: 1px solid #c5cdbb; border-radius: 30px; box-shadow: 0 3px 14px #25321c12; }
+.music-control.wedding-music button { position: static; border: 0; box-shadow: none; background: transparent; color: inherit; padding: 6px 10px; min-height: 44px; font: inherit; cursor: pointer; }
+.music-control.wedding-music button:disabled { opacity: .6; cursor: not-allowed; }
+.wedding-music .wedding-music-toggle { min-width: 0; flex: 1; display: flex; align-items: center; gap: 7px; }
+.wedding-music-toggle > span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wedding-music-disc { display: inline-grid; place-items: center; width: 30px; height: 30px; flex-shrink: 0; border-radius: 50%; color: #fff; background: repeating-radial-gradient(circle, #354331 0 3px, #4a5a43 4px 5px); border: 3px solid #354331; }
+.wedding-music-disc.is-playing { animation: hy-music-turn 6s linear infinite; }
+.wedding-music-options summary { display: grid; place-items: center; width: 40px; min-height: 44px; cursor: pointer; list-style: none; border-radius: 50%; font-size: 20px; }
+.wedding-music-options summary::-webkit-details-marker { display: none; }
+.wedding-music-options > div { position: absolute; bottom: calc(100% + 8px); right: 0; width: 220px; max-height: min(320px, 60dvh); overflow: auto; padding: 14px; border: 1px solid #c5cdbb; border-radius: 10px; background: #fafbf7; display: grid; gap: 8px; }
+.wedding-music-options select { display: block; width: 100%; min-width: 0; min-height: 44px; margin-top: 4px; padding: 6px; border: 1px solid #c5cdbb; border-radius: 6px; background: #fff; color: inherit; font: inherit; }
+.wedding-music-options select:focus-visible { outline: 2px solid #536c41; outline-offset: 3px; }
+.music-control.wedding-music p { position: absolute; bottom: calc(100% + 6px); right: 0; width: min(250px, calc(100vw - 24px)); margin: 0; padding: 10px; border: 1px solid #dcb4b7; border-radius: 6px; background: #fff2f3; color: #8b272d; font-size: 12px; }
+.wedding-music:has(details[open]) p { bottom: 210px; }
+.wedding-music-attribution { display: block; max-width: 220px; font-size: 9px; line-height: 1.3; margin-top: 3px; overflow-wrap: anywhere; background: #fafbf7; border-radius: 4px; padding: 2px 6px; }
+@keyframes hy-music-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .wedding-music-disc.is-playing { animation: none; } }
+.music-control.music-icon-only { z-index: 80; width: 52px; height: 52px; }
+.music-control.music-icon-only .wedding-music-toggle { display: grid; place-items: center; padding: 4px; width: 52px; height: 52px; border-radius: 50%; border: 1px solid #c5cdbb; background: #fafbf7; }
+.music-icon-only .wedding-music-disc { width: 40px; height: 40px; font-size: 15px; }

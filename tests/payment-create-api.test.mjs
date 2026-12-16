@@ -1,0 +1,92 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import ts from "typescript";
+import { z } from "zod";
+
+class PaymentCheckoutError extends Error {
+  constructor(code, details) { super(code); this.code = code; this.details = details; }
+}
+const preparationId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+function route({ authorization = { user: { id: "owner" } }, checkout = async () => ({ orderId: "order", qrCode: "qr" }) } = {}) {
+  const code = ts.transpileModule(readFileSync(new URL("../src/app/api/payments/create/route.ts", import.meta.url), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const module = { exports: {} };
+  vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((name) => {
+    if (name === "zod") return { z };
+    if (name === "@/lib/payment-test-server") return { authorizePaymentTest: async () => authorization };
+    if (name === "@/lib/payment-checkout") return { createPreparedCheckout: checkout, PaymentCheckoutError };
+    throw new Error(`Unknown import ${name}`);
+  }, module, module.exports);
+  return module.exports.POST;
+}
+function request(body, contentType = "application/json") {
+  return new Request("http://localhost:3000/api/payments/create", {
+    method: "POST", headers: { origin: "http://localhost:3000", "content-type": contentType },
+    body: typeof body === "string" ? body : JSON.stringify(body),
+  });
+}
+test("the shared authorization helper enforces development, origin, and session", async () => {
+  const code = ts.transpileModule(readFileSync(new URL("../src/lib/payment-test-server.ts", import.meta.url), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const module = { exports: {} };
+  let user = { id: "owner" };
+  vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((name) => {
+    if (name === "server-only") return {};
+    if (name === "@/lib/supabase/server") return { serverSupabase: async () => ({ auth: { getUser: async () => ({ data: { user }, error: null }) } }) };
+    throw new Error(`Unknown import ${name}`);
+  }, module, module.exports);
+  const previous = process.env.NODE_ENV;
+  try {
+    process.env.NODE_ENV = "production";
+    assert.equal((await module.exports.authorizePaymentTest(request({}))).error.status, 404);
+    process.env.NODE_ENV = "development";
+    const cross = new Request("http://localhost:3000/api/payments/create", { method: "POST", headers: { origin: "https://evil.test" } });
+    assert.equal((await module.exports.authorizePaymentTest(cross)).error.status, 403);
+    user = null;
+    assert.equal((await module.exports.authorizePaymentTest(request({}))).error.status, 401);
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previous;
+  }
+});
+test("accepts only a preparation ID and delegates using authenticated identity", async () => {
+  let calls = 0;
+  const post = route({ checkout: async (id, user) => { calls++; assert.equal(id, preparationId); assert.equal(user, "owner"); return { orderId: "order", qrCode: "qr" }; } });
+  const result = await post(request({ preparationId }));
+  assert.equal(result.status, 200);
+  assert.equal(result.headers.get("cache-control"), "no-store");
+  assert.deepEqual(await result.json(), { orderId: "order", qrCode: "qr" });
+  assert.equal((await post(request({ preparationId, amount: 1 }))).status, 400);
+  assert.equal((await post(request("{"))).status, 400);
+  assert.equal((await post(request("x".repeat(1025)))).status, 413);
+  assert.equal((await post(request({}, "text/plain"))).status, 415);
+  assert.equal(calls, 1);
+});
+test("rejects unauthorized requests and sanitizes service failures", async () => {
+  assert.equal((await route({ authorization: { error: Response.json({}, { status: 401 }) } })(request({ preparationId }))).status, 401);
+  for (const [code, status] of Object.entries({ not_found: 404, conflict: 409, unavailable: 503 })) {
+    const result = await route({ checkout: async () => { throw new PaymentCheckoutError(code); } })(request({ preparationId }));
+    assert.equal(result.status, status);
+    assert.equal(result.headers.get("cache-control"), "no-store");
+  }
+});
+
+test("returns structured plan-upgrade details before checkout", async () => {
+  const details = {
+    selectedPlan: "basic",
+    minimumPlan: "premium",
+    requiredAmount: 199000,
+    imageCount: 0,
+    upgradeReasons: [{ kind: "module", id: "rsvp", minimumPlan: "premium" }],
+  };
+  const result = await route({ checkout: async () => { throw new PaymentCheckoutError("plan_upgrade_required", details); } })(request({ preparationId }));
+  assert.equal(result.status, 422);
+  assert.deepEqual(await result.json(), {
+    code: "PLAN_UPGRADE_REQUIRED",
+    error: "The selected plan does not include all active invitation requirements.",
+    ...details,
+  });
+});

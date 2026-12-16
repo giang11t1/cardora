@@ -1,0 +1,174 @@
+.wedding-calendar { padding: clamp(52px, 8vw, 100px) 24px; max-width: 1150px; margin: auto; }
+.wedding-calendar .wedding-section-heading { text-align: center; margin-bottom: 36px; }
+.calendar-ornament { display: block; font-size: 40px; line-height: 1.3; color: var(--template-accent); }
+.wedding-months { display: flex; justify-content: center; flex-wrap: wrap; gap: 30px; }
+.wedding-month { width: min(100%, 360px); padding: 28px 20px; border-block: 1px solid currentColor; text-align: center; }
+.wedding-month h3 { margin-bottom: 24px; font-size: 26px; }
+.wedding-month h3 span { display: block; font-family: var(--font-body), sans-serif; font-size: 13px; margin-top: 6px; }
+.calendar-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px; }
+.calendar-week > span { min-height: 40px; display: grid; place-items: center; position: relative; font-size: 13px; font-variant-numeric: tabular-nums; isolation: isolate; }
+.calendar-week [role="columnheader"] { font-size: 11px; opacity: .8; }
+.calendar-day-special { font-weight: 700; }
+.calendar-day-special svg { position: absolute; width: 40px; height: 40px; color: #a32d43; stroke-width: 1.2; z-index: -1; animation: calendar-heart 3s ease-in-out infinite paused; }
+.calendar-motion-enabled .calendar-day-special svg { animation-play-state: running; }
+.wedding-month .lunar-date { margin-top: 18px; font-size: 11px; line-height: 1.7; color: inherit; }
+.invitation-theme .hero-lunar-date, .invitation-theme .event-lunar-date { display: block; font-family: inherit; font-size: 10px; font-weight: normal; line-height: 1.5; color: inherit; }
+.invitation-theme .venue-details .event-lunar-date { font-size: 11px; }
+.invitation-theme .saved-artwork-hero .hero-lunar-date { font-size: .75em; }
+.wedding-calendar .wedding-countdown { padding: 24px 0; border: 0; }
+.wedding-calendar .countdown-grid { margin: 14px 0 0; }
+.calendar-schedule { min-width: 0; max-width: 700px; margin: 24px auto 0; }
+.calendar-schedule-heading { margin: 0 0 12px; text-align: center; font-size: 22px; }
+.calendar-event-timeline { margin: 0; padding: 0; list-style: none; }
+.calendar-event-timeline > li { display: grid; grid-template-columns: 80px minmax(0, 1fr); gap: 16px; padding: 12px 0; }
+.calendar-event-timeline > li + li { border-top: 1px solid color-mix(in srgb, currentColor 20%, transparent); }
+.calendar-event-timeline time { display: block; min-width: 0; font-variant-numeric: tabular-nums; }
+.calendar-event-time, .calendar-event-date { display: block; }
+.calendar-event-time { font-size: 16px; font-weight: 600; }
+.calendar-event-date { margin-top: 2px; font-size: 12px; }
+.calendar-event-timeline h3 { font-size: 18px; overflow-wrap: anywhere; }
+.calendar-event-timeline p { font-size: 12px; margin: 4px 0 0; overflow-wrap: anywhere; }
+.calendar-event-timeline .event-lunar-date { margin-top: 4px; opacity: .8; overflow-wrap: anywhere; }
+.module-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.module-actions > :is(a, button) { display: inline-flex; gap: 6px; align-items: center; color: inherit; background: transparent; padding: 8px 0; font-size: 12px; border: 0; border-bottom: 1px solid currentColor; text-decoration: none; cursor: pointer; }
+.wedding-venues .wedding-events { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 28px; }
+.wedding-venues .venue-event { padding: 0; text-align: left; min-width: 0; border: 1px solid color-mix(in srgb, currentColor 20%, transparent); overflow: clip; }
+.venue-details { padding: 28px; }
+.venue-details h3 { margin: 14px 0; }
+.venue-details h4 { font-size: 18px; margin: 24px 0 10px; }
+.venue-details time { display: block; font-size: 12px; line-height: 1.8; }
+.venue-details p { display: flex; gap: 8px; align-items: start; font-size: 13px; line-height: 1.9; margin-bottom: 15px; }
+.venue-details p > svg { flex: 0 0 16px; margin-top: 5px; }
+.venue-map { min-height: 120px; background: color-mix(in srgb, currentColor 5%, transparent); }
+.venue-map iframe, .editor-map-preview { width: 100%; height: 270px; border: 0; display: block; }
+.venue-map-activate { display: block; background: transparent; color: inherit; border: 0; border-bottom: 1px solid currentColor; padding: 12px; font-size: 12px; width: 100%; cursor: pointer; min-height: 44px; }
+.venue-map > p, .venue-map > div { padding: 24px; font-size: 12px; line-height: 1.8; }
+.venue-notice { min-height: 24px; font-size: 13px; text-align: center; margin-top: 15px; }
+.module-photo { position: relative; width: 100%; overflow: hidden; background: #e6dfd5; color: #292323; }
+.module-photo > span { display: grid; place-items: center; height: 100%; padding: 15px; font-size: 12px; text-align: center; }
+.module-photo img { transition: transform .25s ease; }
+.module-gallery .module-gallery-images { display: grid; grid-template-columns: repeat(var(--gallery-columns, 3), minmax(0, 1fr)); gap: 20px; }
+.module-gallery-images > * { min-width: 0; }
+.module-gallery figure { margin: 0; }
+.module-gallery-open { width: 100%; display: block; background: none; border: 0; padding: 0; position: relative; color: inherit; cursor: zoom-in; }
+.module-gallery .module-gallery-images .module-gallery-open { height: auto; padding: 0; }
+.gallery-open-hint { position: absolute; bottom: 10px; right: 10px; display: flex; gap: 5px; align-items: center; background: #fff9f5; color: #292323; padding: 7px 10px; font-size: 10px; opacity: 0; transition: opacity .2s; }
+.module-gallery-open:is(:hover, :focus-visible) .gallery-open-hint { opacity: 1; }
+.module-gallery figcaption { font-size: 12px; padding: 10px 0; text-align: center; line-height: 1.6; }
+.layout-masonry .module-gallery-images { display: block; columns: var(--gallery-columns, 3); column-gap: 22px; }
+.layout-masonry .module-gallery-images > * { break-inside: avoid; margin-bottom: 22px; }
+.layout-polaroid figure, .layout-scrapbook figure { padding: 12px 12px 30px; background: #fffdf9; color: #292323; box-shadow: 0 4px 14px #29232314; transform: rotate(-2deg); }
+.layout-polaroid .module-gallery-images > :nth-child(even) figure, .layout-scrapbook .module-gallery-images > :nth-child(even) figure { transform: rotate(3deg); }
+.layout-scrapbook .module-gallery-images { gap: 36px; padding: 22px; }
+.layout-scrapbook figure { position: relative; }
+.layout-scrapbook figure::before { content: ""; position: absolute; top: -12px; left: 35%; width: 30%; height: 25px; background: #dec8a1b3; z-index: 1; transform: rotate(-6deg); }
+.layout-carousel .module-gallery-images, .layout-filmstrip .module-gallery-images, .layout-slideshow .module-gallery-images { display: flex; gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 10px 0 24px; }
+.layout-carousel .module-gallery-images > *, .layout-filmstrip .module-gallery-images > * { flex: 0 0 min(78vw, 350px); scroll-snap-align: center; }
+.layout-filmstrip .module-gallery-images { padding-block: 32px; background: #17191d; border-block: 10px dashed #ded4bf; }
+.layout-filmstrip figure { color: #f7f1e7; padding-inline: 8px; }
+.layout-slideshow .module-gallery-images > * { flex: 0 0 100%; scroll-snap-align: center; }
+.layout-editorial .module-gallery-images { grid-template-columns: 1.4fr 1fr; align-items: center; gap: 60px 35px; }
+.layout-editorial .module-gallery-images > :nth-child(3n) { grid-column: 1 / -1; width: 75%; justify-self: center; }
+.gallery-strip-controls { display: flex; gap: 10px; justify-content: flex-end; margin-bottom: 12px; }
+.gallery-strip-controls button { display: flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid currentColor; background: none; color: inherit; padding: 10px; min-height: 44px; cursor: pointer; font-size: 12px; }
+.wedding-gallery-dialog { padding: 18px !important; width: min(100vw, 1280px); height: 95dvh; max-height: 95dvh; background: #1b1819; color: #fff9f5; }
+.wedding-gallery-dialog::backdrop { background: #161214eb; }
+.gallery-dialog-toolbar, .gallery-dialog-navigation { display: flex; align-items: center; gap: 12px; justify-content: center; }
+.gallery-dialog-toolbar > span { margin-right: auto; font-size: 13px; }
+.wedding-gallery-dialog button { min-width: 44px; min-height: 44px; padding: 10px; background: transparent; color: #fff9f5; border: 1px solid #fff9f559; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.wedding-gallery-dialog button:disabled { opacity: .35; cursor: default; }
+.gallery-dialog-stage { height: calc(95dvh - 190px); width: 100%; margin-top: 12px; overflow: auto; touch-action: pan-y; }
+.gallery-dialog-stage .module-photo { height: 100%; aspect-ratio: auto !important; background: transparent; }
+.gallery-dialog-stage.is-zoomed { touch-action: auto; }
+.gallery-dialog-stage.is-zoomed .module-photo { overflow: auto; }
+.wedding-gallery-dialog .gallery-dialog-caption { font-size: 13px; line-height: 1.6; color: #fff9f5; min-height: 25px; margin-block: 10px; }
+.wedding-music-empty { max-width: 680px; padding: 24px; margin: 0 auto; text-align: center; font-size: 12px; line-height: 1.8; }
+.road-family small { display: block; max-width: 110px; font-size: 10px; line-height: 1.5; margin-top: 5px; }
+.music-compact .wedding-music-disc { width: 26px; height: 26px; animation: none; }
+.module-editor-fields { display: grid; gap: 16px; min-width: 0; margin-bottom: 25px; }
+.module-editor-fields > h3 { font-size: 24px; }
+.module-editor-fields label { display: grid; gap: 7px; font-size: 12px; min-width: 0; }
+.module-editor-fields label:has(> input[type="checkbox"]) { display: flex; align-items: start; gap: 10px; line-height: 1.6; }
+.module-editor-fields :is(input:not([type="checkbox"]), select, textarea) { width: 100%; min-width: 0; padding: 10px; border: 1px solid #a86b7066; background: #fffdfb; color: #292323; border-radius: 0; }
+.module-editor-fields input[type="range"] { padding-inline: 0; }
+.module-editor-fields input[type="checkbox"] { margin-top: 3px; flex: 0 0 auto; }
+.module-editor-fields textarea { min-height: 85px; }
+.module-editor-fields :is(button, a) { font-size: 12px; }
+.module-editor-fields button:not(.button, .module-gallery-open) { min-height: 36px; padding: 6px 10px; border: 1px solid #a86b7055; cursor: pointer; }
+.module-editor-fields button:disabled { opacity: .4; cursor: default; }
+.module-editor-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.module-editor-actions > span { flex: 1; }
+.module-event-editor, .module-photo-editor { border-block: 1px solid #a86b7044; padding-block: 18px; min-width: 0; }
+.module-photo-editor > :not(summary) { margin-top: 14px; }
+.module-photo-editor summary { cursor: pointer; font-size: 12px; overflow-wrap: anywhere; }
+.module-photo-editor .module-photo { max-height: 300px; }
+.gallery-drag-handle { display: flex; gap: 6px; align-items: center; touch-action: none; }
+.gallery-upload-zone { padding: 22px 12px; border: 1px dashed #a86b70; }
+.document-settings-grid > aside { min-width: 0; }
+.settings-tabs { flex-wrap: wrap; }
+.wedding-traditional .wedding-month { background: #8d292e; color: #fff1c9; border: 4px double #c49a54; position: relative; }
+.wedding-traditional .calendar-ornament::after { content: "囍"; margin-left: 14px; font-size: 32px; }
+.wedding-traditional .calendar-day-special svg { color: #ffe4a3; }
+.wedding-traditional .venue-event { border: 5px double #b58b40; background: #fff7e8; }
+.wedding-traditional .module-gallery figure { padding: 8px; border: 4px double #ab8136; }
+.wedding-letter .venue-event { background: #fffdf9; border: 8px solid transparent; border-image: repeating-linear-gradient(45deg, #a86b70 0 12px, #fffdf9 12px 24px, #688089 24px 36px, #fffdf9 36px 48px) 8; }
+.wedding-letter .wedding-month h3, .wedding-letter .lunar-date { font-family: var(--font-handwritten), cursive; font-size: 26px; }
+.wedding-dear .wedding-month { border: 0; padding: 20px; }
+.wedding-dear .venue-event { border: 0; border-top: 1px solid currentColor; }
+.wedding-dear .venue-details { padding-inline: 5px; }
+.wedding-dear .venue-event > .module-photo, .wedding-dear .venue-event > [data-invitation-image-id] { grid-column: 1 / -1; }
+.wedding-dear .venue-map { align-self: start; }
+.wedding-film .wedding-month { border: 1px solid #a79171; background: #1c1e22; color: #f7eee1; }
+.wedding-film .wedding-month h3 { font-size: 34px; font-style: italic; }
+.wedding-film .calendar-day-special svg { color: #e2bd82; }
+.wedding-film .wedding-venues .venue-event { background: #1c1e22; color: #f7eee1; --muted: #ded4bf; --template-accent: #e4c891; }
+.wedding-film .venue-map { background: #24262b; }
+.wedding-film .venue-details h4, .wedding-film .venue-details p { color: #f7eee1; }
+.wedding-journey .wedding-month { border: 2px dashed #718873; border-radius: 47% 47% 8px 8px; padding-top: 45px; background: #fffdf7; }
+.wedding-journey .calendar-day-special svg { transform: rotate(-14deg); stroke-dasharray: 4 2; }
+.wedding-journey .venue-event { border: 2px dashed #718873; border-radius: 50px 5px 50px 5px; }
+.wedding-vow .wedding-calendar { display: grid; grid-template-columns: 1fr 1fr; gap: 35px; align-items: start; }
+.wedding-vow .wedding-calendar > .wedding-section-heading { text-align: left; grid-column: 1 / -1; }
+.wedding-vow .wedding-calendar > .calendar-timezone { grid-column: 1 / -1; text-align: left; margin: 0; max-width: none; }
+.wedding-vow .wedding-months { justify-content: start; }
+.wedding-vow .calendar-schedule { width: 100%; margin-top: 0; }
+.wedding-vow .wedding-calendar > .wedding-countdown { grid-column: 1 / -1; }
+.wedding-vow .wedding-venues .wedding-events { display: block; }
+.wedding-vow .venue-event { display: grid; grid-template-columns: 1fr 1fr; border: 0; border-top: 1px solid; margin-bottom: 35px; }
+.wedding-vow .venue-event > .module-photo, .wedding-vow .venue-event > [data-invitation-image-id] { grid-row: span 2; }
+.wedding-garden .wedding-month { border: 1px solid #6b805c; border-radius: 45% 45% 0 0; padding-top: 50px; background: #f4f6ed; }
+.wedding-garden .calendar-ornament::after { content: "❧"; font-size: 40px; padding-left: 10px; }
+.wedding-garden .venue-event { border: 1px solid #6b805c; border-radius: 80px 80px 0 0; padding-top: 25px; }
+.wedding-amour .wedding-month h3 { font-family: var(--font-handwritten), cursive; font-size: 38px; }
+.wedding-amour .wedding-month { border: 1px solid #a86b70; background: #fff9f5; }
+.wedding-amour .calendar-ornament::after { content: "❦"; margin-left: 10px; }
+.wedding-amour .venue-event { border-block: 3px double #a86b70; border-inline: 0; }
+.wedding-eternity .wedding-month { border: 4px double #a38c53; padding: 30px; background: #fffdf5; }
+.wedding-eternity .calendar-day-special svg { color: #92743b; }
+.wedding-eternity .wedding-venues .venue-event { padding: 0; border: 1px solid #a38c53; outline: 1px solid #a38c5366; outline-offset: -8px; }
+.calendar-minimal .wedding-month { border: 0; background: transparent; border-radius: 0; }
+.calendar-handwritten .wedding-month h3 { font-family: var(--font-handwritten), cursive; font-size: 36px; }
+.calendar-classic .wedding-month { border: 1px solid currentColor; border-radius: 0; }
+@keyframes calendar-heart { 0%, 100% { opacity: .65; scale: .94; } 50% { opacity: 1; scale: 1.06; } }
+@media (max-width: 700px) {
+  .module-gallery .module-gallery-images { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .layout-masonry .module-gallery-images { columns: 2; }
+  .layout-polaroid figure, .layout-scrapbook figure { padding: 7px 7px 18px; }
+  .layout-scrapbook .module-gallery-images { gap: 20px; padding: 12px; }
+  .layout-editorial .module-gallery-images { gap: 22px 15px; }
+  .calendar-event-timeline > li { grid-template-columns: 64px minmax(0, 1fr); gap: 12px; }
+  .wedding-vow .wedding-calendar { display: block; }
+  .wedding-vow .wedding-months { justify-content: center; }
+  .wedding-vow .calendar-schedule { margin-top: 24px; }
+  .wedding-vow .venue-event { display: block; }
+  .wedding-calendar { padding-inline: 16px; }
+  .gallery-open-hint { display: none; }
+  .gallery-dialog-toolbar { gap: 8px; }
+  .wedding-gallery-dialog { padding: 12px !important; }
+  .venue-details { padding: 24px 18px; }
+  .wedding-dear .wedding-venues .venue-event { display: block; padding-block: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .calendar-day-special svg { animation: none; }
+  .module-photo img { transition: none; }
+}

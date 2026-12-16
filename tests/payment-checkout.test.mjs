@@ -1,0 +1,198 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import ts from "typescript";
+import { z } from "zod";
+import { randomInt } from "node:crypto";
+import { getPaymentPlan } from "../src/lib/payment-plans.ts";
+
+const user = "11111111-1111-4111-8111-111111111111";
+const prep = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const orderId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+function load(path, imports) {
+  const code = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const module = { exports: {} };
+  vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((name) => {
+    if (Object.hasOwn(imports, name)) return imports[name];
+    throw new Error(`Unknown import ${name}`);
+  }, module, module.exports);
+  return module.exports;
+}
+function harness(options = {}) {
+  const expiresAt = new Date((Math.floor(Date.now() / 1000) + 1800) * 1000).toISOString();
+  const snapshot = options.snapshot ?? {
+    id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    owner_id: user,
+    template_id: "example",
+    title: "Wedding",
+    content: { draft: {} },
+    theme_configuration: {},
+  };
+  const rawPreparation = options.preparation === undefined ? {
+    id: prep, user_id: user, invitation_id: snapshot.id, plan_key: "basic", payment_order_id: null,
+    status: "active", content_snapshot: snapshot,
+  } : options.preparation;
+  const order = { id: orderId, provider_order_code: 12345678901234, plan_key: "basic", amount: 99000, currency: "VND",
+    status: "pending", expires_at: expiresAt, provider_payment_link_id: null, checkout_url: null };
+  let created = options.existingLink ?? false, qr = options.existingLink ? "legacy-qr" : null, creates = 0, gets = 0, rpcCalls = 0;
+  if (options.existingLink) {
+    order.provider_payment_link_id = "legacy-link";
+    order.checkout_url = "https://pay.payos.vn/legacy-link";
+  }
+  const provider = { paymentRequests: {
+    create: async (request) => {
+      creates++;
+      assert.equal(request.amount, 99000);
+      assert.equal(request.orderCode, order.provider_order_code);
+      if (options.timeout) throw new Error("timeout");
+      return { paymentLinkId: "link", checkoutUrl: "https://pay.payos.vn/link", qrCode: "qr", amount: 99000,
+        orderCode: order.provider_order_code, currency: "VND", status: "PENDING", expiredAt: request.expiredAt };
+    },
+    get: async () => {
+      gets++;
+      if (options.lookupError) throw new Error("lookup failed");
+      return { id: options.existingLink ? "legacy-link" : "link", orderCode: order.provider_order_code, amount: 99000, status: options.providerStatus ?? "PENDING" };
+    },
+  } };
+  const admin = { rpc: async (name, args) => {
+    rpcCalls++;
+    if (name === "create_prepared_payment_order") {
+      if (options.rpcError) return { error: { code: options.rpcError }, data: null };
+      assert.equal(args.p_preparation_id, prep);
+      assert.equal(args.p_user_id, user);
+      const first = !created;
+      created = true;
+      return { data: { order_id: orderId, created: first, qr_code: qr }, error: null };
+    }
+    if (options.storeError) return { error: { message: "failed" } };
+    order.provider_payment_link_id = args.p_link_id;
+    order.checkout_url = args.p_checkout_url;
+    qr = args.p_qr_code;
+    return { error: null };
+  } };
+  const session = {
+    auth: { getUser: async () => ({ data: { user: { id: user } }, error: null }) },
+    from: () => ({ select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: rawPreparation, error: null }) }) }) }) }),
+  };
+  const service = load("../src/lib/payment-checkout.ts", {
+    "server-only": {}, "node:crypto": { randomInt }, zod: { z },
+    "@/lib/payos": { payosClient: () => provider },
+    "@/lib/supabase/admin": { adminSupabase: () => admin },
+    "@/lib/payment-repository": { findPaymentOrder: async () => order },
+    "@/lib/payment-plans": { getPaymentPlan },
+    "@/lib/supabase/server": { serverSupabase: async () => session },
+    "@/lib/cloud-invitation": { cloudRowSchema: { safeParse: (value) => ({ success: true, data: value }) } },
+    "@/lib/publishing-validation": { publishingValidationError: () => "" },
+    "@/lib/invitation-requirements": {
+      validateInvitationPlan: (saved) => options.entitlement ?? (saved.theme_configuration.removeBranding
+        ? { status: "upgrade_required", details: { selectedPlan: "basic", minimumPlan: "premium" } }
+        : { status: "valid", minimumPlan: "basic", imageCount: 0 }),
+    },
+  });
+  return { ...service, get creates() { return creates; }, get gets() { return gets; }, get rpcCalls() { return rpcCalls; } };
+}
+test("checkout rejects Basic branding removal but preserves legacy protected preparations", async () => {
+  const snapshot = {
+    id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", owner_id: user, template_id: "example",
+    title: "Wedding", content: { draft: {} }, theme_configuration: { removeBranding: true },
+  };
+  const current = harness({ snapshot: { ...snapshot, branding_entitlement_version: 1 } });
+  await assert.rejects(current.createPreparedCheckout(prep, user), { code: "plan_upgrade_required" });
+  assert.equal(current.rpcCalls, 0);
+  const legacy = harness({ snapshot });
+  await legacy.createPreparedCheckout(prep, user);
+  assert.equal(snapshot.theme_configuration.removeBranding, true);
+});
+const previous = { node: process.env.NODE_ENV, url: process.env.APP_BASE_URL };
+process.env.NODE_ENV = "development";
+process.env.APP_BASE_URL = "http://localhost:3000";
+test.after(() => {
+  if (previous.node === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previous.node;
+  if (previous.url === undefined) delete process.env.APP_BASE_URL; else process.env.APP_BASE_URL = previous.url;
+});
+
+test("creates one link and resumes it by verifying provider order", async () => {
+  const h = harness();
+  const first = await h.createPreparedCheckout(prep, user);
+  assert.equal(first.amount, 99000);
+  assert.equal(first.currency, "VND");
+  assert.equal(first.qrCode, "qr");
+  assert.equal(first.checkoutUrl, "https://pay.payos.vn/link");
+  assert.deepEqual(await h.createPreparedCheckout(prep, user), first);
+  assert.equal(h.creates, 1);
+  assert.equal(h.gets, 1);
+});
+
+test("legacy pending preparations with existing provider links remain resumable", async () => {
+  const h = harness({ existingLink: true });
+  const result = await h.createPreparedCheckout(prep, user);
+  assert.equal(result.qrCode, "legacy-qr");
+  assert.equal(result.checkoutUrl, "https://pay.payos.vn/legacy-link");
+  assert.equal(h.creates, 0);
+  assert.equal(h.gets, 1);
+});
+
+test("concurrent checkout calls make only one provider creation", async () => {
+  const h = harness();
+  const results = await Promise.allSettled([h.createPreparedCheckout(prep, user), h.createPreparedCheckout(prep, user)]);
+  assert.equal(h.creates, 1);
+  assert.equal(results.filter((result) => result.status === "fulfilled").length >= 1, true);
+});
+
+test("ambiguous create and persistence failures never trigger another create", async () => {
+  for (const options of [{ timeout: true }, { storeError: true }]) {
+    const h = harness(options);
+    await assert.rejects(h.createPreparedCheckout(prep, user), { code: "unavailable" });
+    await assert.rejects(h.createPreparedCheckout(prep, user), { code: "unavailable" });
+    assert.equal(h.creates, 1);
+    assert.equal(h.gets, 2);
+  }
+  const unavailable = harness({ timeout: true, lookupError: true });
+  await assert.rejects(unavailable.createPreparedCheckout(prep, user), { code: "unavailable" });
+  await assert.rejects(unavailable.createPreparedCheckout(prep, user), { code: "unavailable" });
+  assert.equal(unavailable.creates, 1);
+});
+
+test("reconciliation does not present paid or unavailable links", async () => {
+  const h = harness({ providerStatus: "PAID" });
+  await h.createPreparedCheckout(prep, user);
+  await assert.rejects(h.createPreparedCheckout(prep, user), { code: "conflict" });
+  assert.equal(h.creates, 1);
+  const denied = harness({ rpcError: "P0002" });
+  await assert.rejects(denied.createPreparedCheckout(prep, user), { code: "not_found" });
+  assert.equal(denied.creates, 0);
+});
+
+test("service refuses production", async () => {
+  const h = harness();
+  process.env.NODE_ENV = "production";
+  try { await assert.rejects(h.createPreparedCheckout(prep, user), { code: "not_found" }); }
+  finally { process.env.NODE_ENV = "development"; }
+  assert.equal(h.creates, 0);
+});
+
+test("stale unpaid preparations are revalidated before order creation or payOS", async () => {
+  const h = harness({ entitlement: {
+    status: "upgrade_required",
+    details: { selectedPlan: "basic", minimumPlan: "premium", requiredAmount: 199000, imageCount: 0, upgradeReasons: [{ kind: "module", id: "rsvp", minimumPlan: "premium" }] },
+  } });
+  await assert.rejects(h.createPreparedCheckout(prep, user), (error) => {
+    assert.equal(error.code, "plan_upgrade_required");
+    assert.equal(error.details.selectedPlan, "basic");
+    assert.equal(error.details.minimumPlan, "premium");
+    return true;
+  });
+  assert.equal(h.rpcCalls, 0);
+  assert.equal(h.creates, 0);
+  assert.equal(h.gets, 0);
+});
+
+test("invalid or unknown protected preparation snapshots are rejected before checkout", async () => {
+  const invalid = harness({ entitlement: { status: "invalid", imageCount: 0, issues: [{ code: "unknown_template", templateId: "unknown" }] } });
+  await assert.rejects(invalid.createPreparedCheckout(prep, user), { code: "conflict" });
+  assert.equal(invalid.rpcCalls, 0);
+  assert.equal(invalid.creates, 0);
+});

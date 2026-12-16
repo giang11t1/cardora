@@ -1,0 +1,13 @@
+Ngay chung doi - original procedural instrumental
+
+This recording and its original composition are dedicated to the public domain
+under CC0 1.0 Universal, to the extent permitted by law.
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Generated locally by scripts/generate-demo-music.mjs using mathematical
+oscillators and an original note sequence. No third-party recordings, samples,
+commercial songs or proprietary assets are used.
+
+Format: mono PCM WAV, 16-bit, 44100 Hz, 26 seconds.
+Purpose: temporary Hỷ Studio music playback demonstration and automated testing.
+No attribution is required. No warranty is provided.

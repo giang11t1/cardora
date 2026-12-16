@@ -1,0 +1,696 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from "react";
+import { ArrowLeft, ChevronDown, ChevronLeft, Eye, Image as ImageIcon, Layers3, LayoutTemplate, MapPin, MessageCircleHeart, Music2, Palette, Settings2, Sparkles } from "lucide-react";
+import { draftSchema, useDemoStorage } from "@/lib/demo-store";
+import { applyDraft, createInitialDraft } from "@/lib/draft";
+import { savedArtworkSchema } from "@/lib/atelier";
+import { weddingForTemplate, type WeddingData } from "@/lib/wedding";
+import type { TemplateInfo } from "@/lib/catalog";
+import { WeddingEditor } from "../wedding-editor";
+import { WeddingDocumentSettings, type DocumentTab } from "../editor/WeddingDocumentSettings";
+import { projectWeddingData, resolveWeddingDocument } from "@/lib/wedding-document";
+import { Logo } from "../logo";
+import { QuickImages } from "./quick-images";
+import { PublishingDialog } from "./publishing-dialog";
+import { scrollToGalleryImage, useGallerySelection } from "./gallery-selection";
+import { invitationImageKey, invitationImageOverridesSchema, invitationImages } from "@/lib/invitation-images";
+import { localImageRepository } from "@/lib/wedding-images";
+import { ModulePhoto } from "../wedding/modules/ModulePhoto";
+import { HeroBackgroundSettings } from "../editor/HeroBackgroundSettings";
+import { heroBackgroundDefaults, type HeroBackground } from "@/lib/hero-background";
+import { useTextSelection } from "./text-selection";
+import { useInvitationTextEditor } from "./text-editor";
+import { TextEditorPanel } from "../editor/TextEditorPanel";
+import { bindingValue, type CanvasSelection, type TextSelection } from "@/lib/invitation-text";
+import { useContinuousPreview } from "./continuous-preview";
+import { useSectionNavigation } from "./section-navigation";
+import { demoUrl } from "@/lib/demo-navigation";
+import { nameSchema, publishingValidationError } from "@/lib/publishing-validation";
+import { useVariantPresentation } from "../templates/use-variant-presentation";
+import { ThemeSwatches } from "../templates/template-theme";
+import { themeHref } from "@/lib/template-themes";
+import { browserSupabase } from "@/lib/supabase/browser";
+import { canonicalJson, cloudContentSchema, type CloudIdentity } from "@/lib/cloud-invitation";
+import { weddingPresentationSchema, presentationKey } from "@/lib/wedding-document";
+import { freshInvitationWedding, isDraftId } from "@/lib/wedding-drafts";
+import { localMusicRepository } from "@/lib/wedding-audio";
+import { suspendAllMusic } from "../wedding/music/playback";
+import { EditorAccountMenu } from "../auth/EditorAccountMenu";
+import { MinimumPlanIndicator, useMinimumPlan } from "./MinimumPlanIndicator";
+import { giftPublicationError } from "@/lib/invitation-requirements";
+import { useInitialEditorState } from "./use-initial-editor-state";
+import { beginCheckout, type CheckoutStage } from "@/lib/payment-checkout-browser";
+import type { PaymentPlanKey } from "@/lib/payment-plans";
+import type { WeddingDraft } from "@/lib/wedding-draft-schema";
+import { publishLoginUrl, publishSession } from "@/lib/publish-auth";
+import { useAccountSession } from "../auth/AccountNav";
+
+const MOBILE_VIEWPORT_WIDTH = 390;
+const MOBILE_PREVIEW_WIDTH = 460;
+const PREVIEW_GUTTER = 20;
+type SaveStatus = "local" | "unsynced" | "saving" | "saved" | "publishing" | "error";
+const saveStatusText: Record<SaveStatus, { label: string; detail: string }> = {
+  local: { label: "Lưu trên thiết bị", detail: "Bản nháp được lưu trên trình duyệt này, chưa lưu vào tài khoản." },
+  unsynced: { label: "Chưa đồng bộ", detail: "Có thay đổi mới chưa lưu vào tài khoản. Bản nháp vẫn được giữ trên thiết bị." },
+  saving: { label: "Đang lưu...", detail: "Đang lưu bản nháp vào tài khoản." },
+  saved: { label: "Đã lưu vào tài khoản", detail: "Bản nháp đã được đồng bộ với tài khoản." },
+  publishing: { label: "Đang xuất bản...", detail: "Đang đồng bộ ảnh, nhạc và xuất bản thiệp." },
+  error: { label: "Lỗi đồng bộ", detail: "Không thể lưu vào tài khoản. Bản nháp vẫn được giữ trên thiết bị." },
+};
+
+const subscribeViewport = (callback: () => void) => {
+  const media = window.matchMedia("(max-width: 700px)");
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+};
+const subscribeEditorLocation = () => () => {};
+const tools = [
+  { id: "cover", label: "Trang bìa", icon: Palette },
+  { id: "details", label: "Thông tin", icon: Settings2 },
+  { id: "gallery", label: "Hình ảnh", icon: ImageIcon },
+  { id: "events", label: "Tiện ích", icon: MapPin },
+  { id: "music", label: "Âm nhạc", icon: Music2 },
+  { id: "gift", label: "Quà mừng cưới", icon: LayoutTemplate },
+  { id: "wishes", label: "Lời chúc trực tiếp", icon: MessageCircleHeart },
+  { id: "animation", label: "Hiệu ứng", icon: Sparkles },
+] as const;
+type Tool = (typeof tools)[number]["id"];
+
+export function EditorWorkspace({ template, initialWedding, storageId, cloud }: { template: TemplateInfo; initialWedding?: WeddingData; storageId?: string; cloud?: CloudIdentity }) {
+  const router = useRouter();
+  const account = useAccountSession();
+  const editorLocation = useSyncExternalStore(subscribeEditorLocation, () => `${window.location.pathname}${window.location.search}${window.location.hash}`, () => "");
+  const mobileViewport = useSyncExternalStore(subscribeViewport, () => window.matchMedia("(max-width: 700px)").matches, () => false);
+  const initialEditorState = useInitialEditorState(storageId ?? template.slug);
+  const wedding = useMemo(() => initialWedding ?? (initialEditorState === "fresh" ? freshInvitationWedding(template) : weddingForTemplate(template)), [template, initialWedding, initialEditorState]);
+  const initialEditorWedding = wedding;
+  const initialDraft = useMemo(() => {
+    if (initialWedding || initialEditorState !== "fresh") return createInitialDraft(wedding);
+    return { ...createInitialDraft(initialEditorWedding), rsvpEnabled: initialEditorWedding.rsvp.enabled };
+  }, [initialWedding, initialEditorState, initialEditorWedding, wedding]);
+  const draft = useDemoStorage(`hy:draft:${storageId ?? template.slug}`, draftSchema, initialDraft);
+  const [editingDraft, setEditingDraft] = useState<WeddingDraft | null>(null);
+  const artwork = useDemoStorage(`hy:artwork:${storageId ?? template.slug}:v1`, savedArtworkSchema, null);
+  const presentation = useVariantPresentation(template, wedding, storageId ?? template.slug, true);
+  const presentationDefault = presentation.initial;
+  const overrides = useDemoStorage(invitationImageKey(storageId ?? template.slug), invitationImageOverridesSchema, {});
+  const projectName = useDemoStorage(`hy:project-name:${storageId ?? template.slug}:v1`, nameSchema, `Thiệp cưới ${template.name}`);
+  const minimumPlan = useMinimumPlan({ templateId: template.slug, content: { version: 1, wedding, draft: draft.value, artwork: artwork.value, images: overrides.value }, presentation: presentation.value, draft: editingDraft ?? draft.value, readError: initialEditorState === "pending" || initialEditorState === "unavailable" || !!(draft.readError || artwork.readError || overrides.readError || presentation.readError) });
+  const [name, setName] = useState<string | null>(null);
+  const [tool, setTool] = useState<Tool>("animation");
+  const [panelOpen, setPanelOpen] = useState<boolean | null>(null);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [publishing, setPublishing] = useState(false);
+  const [publishingInvitationId, setPublishingInvitationId] = useState<string | undefined>();
+  const [mode, setMode] = useState<"mobile" | "desktop">("mobile");
+  const [zoom, setZoom] = useState(100);
+  const revision = 0;
+  const [notice, setNotice] = useState("");
+  const [saveStatus, setSaveStatus] = useState<SaveStatus>(cloud ? "saved" : "local");
+  const saving = useRef(false);
+  const publishingInFlight = useRef(false);
+  const changeVersion = useRef(0);
+  const syncedVersion = useRef(0);
+  const identity = useRef<CloudIdentity | undefined>(cloud);
+  const markChanged = () => { changeVersion.current++; setSaveStatus((status) => status === "saved" ? "unsynced" : status); };
+  useEffect(() => {
+    const changed = () => { changeVersion.current++; setSaveStatus((status) => status === "saved" ? "unsynced" : status); };
+    window.addEventListener("hy-studio-storage", changed);
+    window.addEventListener("storage", changed);
+    return () => { window.removeEventListener("hy-studio-storage", changed); window.removeEventListener("storage", changed); };
+  }, []);
+  const [selection, setSelection] = useState<CanvasSelection>(null);
+  const selectedImage = selection?.kind === "image" ? selection.id : null;
+  const selectedText = selection?.kind === "text" ? selection : null;
+  const [imageHistory, setImageHistory] = useState<{ undo: { id: string; before: string; after: string }[]; redo: { id: string; before: string; after: string }[] }>({ undo: [], redo: [] });
+  const [heroHistory, setHeroHistory] = useState<{ undo: { settings: HeroBackground; override?: string }[]; redo: { settings: HeroBackground; override?: string }[] }>({ undo: [], redo: [] });
+  const frame = useRef<HTMLIFrameElement>(null);
+  const navigateSection = useSectionNavigation(frame);
+  const details = useRef<HTMLDivElement>(null);
+  const canvasScroll = useRef<HTMLDivElement>(null);
+  const preview = useContinuousPreview(frame, canvasScroll, initialEditorState !== "pending");
+  const phoneFrame = mode === "mobile" || mobileViewport;
+  const canvasWidth = phoneFrame ? MOBILE_VIEWPORT_WIDTH : 1000;
+  // 100% zoom shows the 390px mobile viewport at 460px; the frame never exceeds the workspace.
+  const baseScale = phoneFrame ? MOBILE_PREVIEW_WIDTH / MOBILE_VIEWPORT_WIDTH : 1;
+  const fitScale = Math.max(0.05, (preview.availableWidth - (mobileViewport ? 0 : PREVIEW_GUTTER * 2)) / canvasWidth);
+  const previewScale = Math.min(zoom / 100 * baseScale, fitScale);
+  const effectiveZoom = Math.round(previewScale / baseScale * 100);
+  const fitZoom = Math.max(25, Math.min(200, Math.floor(fitScale / baseScale * 100)));
+  const fileInput = useRef<HTMLInputElement>(null);
+  const replacementTarget = useRef<string | null>(null);
+  const replaceCurrent = useRef<(id: string, src: string) => boolean>(() => false);
+  const isPanelOpen = panelOpen ?? !mobileViewport;
+  const legacyData = applyDraft(wedding, draft.value);
+  const resolved = resolveWeddingDocument(legacyData, presentation.value, template.slug);
+  const data = projectWeddingData(legacyData, resolved);
+  const textEditor = useInvitationTextEditor({
+    draft, document: presentation, resolved, selection: selectedText, select: setSelection, templateSlug: template.slug,
+    defaults: { draft: initialDraft, data: wedding, document: resolveWeddingDocument(wedding, presentationDefault, template.slug) },
+  });
+  const selectText = (text: TextSelection | null) => {
+    if (!text) { setSelection(null); return null; }
+    const value = bindingValue(text.binding, draft.value, resolved, data) ?? text.content;
+    const next = { ...text, value };
+    setSelection(next);
+    return next;
+  };
+  const images = invitationImages(legacyData, resolved, overrides.value, presentation.value.useTemplateHero ? null : artwork.value);
+  const returnTo = cloud ? `/editor/cloud/${cloud.id}` : `/editor/${storageId ?? template.slug}`;
+  const previewEditorUrl = new URL(editorLocation || returnTo, "https://cardora.invalid");
+  previewEditorUrl.searchParams.delete("publish");
+  previewEditorUrl.searchParams.delete("localDraft");
+  if (cloud && storageId) previewEditorUrl.searchParams.set("localDraft", storageId);
+  const previewReturnTo = `${previewEditorUrl.pathname}${previewEditorUrl.search}${previewEditorUrl.hash}`;
+  const demoHref = themeHref(`${demoUrl(template.slug, { draftId: storageId, autoPreview: true, returnTo: cloud ? `/editor/${storageId ?? template.slug}` : previewReturnTo })}&freshEditor=${initialEditorState === "fresh"}${cloud ? `&${new URLSearchParams({ publishReturn: previewReturnTo })}` : ""}`, resolved.resolvedThemeVariant);
+  const editorPreview = `/demo/${template.slug}?${storageId ? `draft=${storageId}&` : ""}editorPreview=true&continuousEditor=true&freshEditor=${initialEditorState === "fresh"}`;
+  const settingsTab: DocumentTab = tool === "cover" || tool === "details" ? "animation" : tool;
+  const replayInvitation = () => {
+    const child = frame.current?.contentWindow;
+    if (!child) return;
+    canvasScroll.current?.scrollTo({ top: 0, behavior: "instant" });
+    child.dispatchEvent(new Event("hy-animation-restart"));
+  };
+  const chooseTool = (next: Tool) => {
+    setTool(next); setPanelOpen(true);
+    if (next === "cover") {
+      canvasScroll.current?.scrollTo({ top: 0, behavior: "smooth" });
+    }
+  };
+  const selectImage = (id: string, scroll = false) => {
+    setSelection({ kind: "image", id });
+    chooseTool(id === "hero-background" ? "cover" : "gallery");
+    if (scroll && !scrollToGalleryImage(frame.current, id)) setNotice("Không tìm thấy ảnh trong bản xem trước. Hãy bật phần album và mở thiệp.");
+  };
+  const openImageFile = (id: string) => {
+    replacementTarget.current = id;
+    fileInput.current?.click();
+  };
+  useGallerySelection(frame, selectedImage, (id) => selectImage(id), revision, openImageFile, initialEditorState !== "pending");
+  useTextSelection(frame, selection, selectText, textEditor.commit, (value) => { if (selectedText) setSelection({ ...selectedText, value }); }, initialEditorState !== "pending");
+  const replaceImage = (id: string, src: string, record = true) => {
+    const image = images.find((item) => item.id === id);
+    if (!image) { setNotice("Ảnh không còn trong thiệp."); return false; }
+    const resetBackground = id === "hero-background" && src === image.defaultSrc;
+    if (image.src === src && !(resetBackground && id in overrides.value)) return true;
+    if ((image.section === "Địa điểm" || image.section === "Quà mừng cưới") && !overrides.value[`default:${id}`] && !overrides.save({ ...overrides.value, [`default:${id}`]: image.src })) {
+      setNotice("Không lưu được ảnh mặc định. Hãy kiểm tra bộ nhớ trình duyệt.");
+      return false;
+    }
+    const saved = image.section === "Album ảnh"
+      ? presentation.save({ ...presentation.value, galleryImages: resolved.galleryImages.map((item) => `gallery:${item.id}` === id ? { ...item, src } : item) })
+      : image.section === "Địa điểm"
+      ? presentation.save({ ...presentation.value, weddingEvents: resolved.weddingEvents.map((event) => `venue:${event.id}` === id ? { ...event, image: src } : event) })
+      : image.section === "Quà mừng cưới"
+      ? (() => {
+        const [, side, field] = id.split(":");
+        if ((side !== "bride" && side !== "groom") || (field !== "avatar" && field !== "qr")) return false;
+        const recipients = resolved.giftSettings.recipients;
+        return presentation.save({ ...presentation.value, giftSettings: { ...resolved.giftSettings, recipients: { ...recipients, [side]: { ...recipients[side], [field === "qr" ? "qrImage" : "avatar"]: src } } } });
+      })()
+      : (() => {
+        const next = { ...overrides.value };
+        if (resetBackground) delete next[id];
+        else next[id] = src;
+        return overrides.save(next);
+      })();
+    if (!saved) {
+      setNotice("Không lưu được ảnh thay thế. Hãy kiểm tra bộ nhớ trình duyệt.");
+      return false;
+    }
+    if (record && id === "hero-background") setHeroHistory((history) => ({ undo: [...history.undo.slice(-49), { settings: presentation.value.heroBackground ?? heroBackgroundDefaults(template.slug), override: overrides.value[id] }], redo: [] }));
+    else if (record) setImageHistory((history) => ({ undo: [...history.undo.slice(-49), { id, before: image.src, after: src }], redo: [] }));
+    return true;
+  };
+  useLayoutEffect(() => { replaceCurrent.current = replaceImage; });
+  const moveImageHistory = (direction: "undo" | "redo") => {
+    const entry = imageHistory[direction].at(-1);
+    if (!entry) return;
+    const current = images.find((item) => item.id === entry.id);
+    if (!current || current.src !== (direction === "undo" ? entry.after : entry.before)) {
+      setNotice("Ảnh đã thay đổi ở nơi khác. Không thể áp dụng thao tác lịch sử này.");
+      return;
+    }
+    if (!replaceImage(entry.id, direction === "undo" ? entry.before : entry.after, false)) return;
+    setImageHistory((history) => direction === "undo"
+      ? { undo: history.undo.slice(0, -1), redo: [...history.redo, entry] }
+      : { undo: [...history.undo, entry], redo: history.redo.slice(0, -1) });
+    selectImage(entry.id);
+  };
+  const selected = images.find((item) => item.id === selectedImage);
+  const heroImage = images.find((item) => item.id === "hero-background")!;
+  const heroSettings = presentation.value.heroBackground ?? heroBackgroundDefaults(template.slug);
+  const displayedHeroImage = heroSettings.visible && overrides.value["hero-background"]
+    ? heroImage
+    : heroSettings.visible && template.slug === "the-eternity"
+      ? { ...heroImage, src: overrides.value.hero ?? data.couple.heroImage }
+      : null;
+  const saveHero = (value: HeroBackground) => {
+    if (presentation.save({ ...presentation.value, heroBackground: value })) setHeroHistory((history) => ({ undo: [...history.undo.slice(-49), { settings: heroSettings, override: overrides.value["hero-background"] }], redo: [] }));
+  };
+  const moveHeroHistory = (direction: "undo" | "redo") => {
+    const previous = heroHistory[direction].at(-1);
+    if (!previous) return;
+    if (previous.override !== overrides.value["hero-background"]) {
+      const next = { ...overrides.value };
+      if (previous.override === undefined) delete next["hero-background"];
+      else next["hero-background"] = previous.override;
+      if (!overrides.save(next)) { setNotice("Không lưu được ảnh nền; hãy kiểm tra lại."); return; }
+    }
+    if (!presentation.save({ ...presentation.value, heroBackground: previous.settings })) { setNotice("Không lưu được thiết lập ảnh nền; hãy kiểm tra lại."); return; }
+    const current = { settings: heroSettings, override: overrides.value["hero-background"] };
+    setHeroHistory((history) => direction === "undo" ? { undo: history.undo.slice(0, -1), redo: [...history.redo, current] } : { undo: [...history.undo, current], redo: history.redo.slice(0, -1) });
+  };
+  const saveName = () => {
+    if (name === null) return true;
+    if (!nameSchema.safeParse(name).success) { setNotice("Tên thiệp cần từ 1 đến 80 ký tự."); return false; }
+    if (!projectName.save(name)) { setNotice("Không lưu được tên thiệp. Kiểm tra bộ nhớ trình duyệt."); return false; }
+    setName(null); setNotice("Đã lưu tên thiệp trên thiết bị."); return true;
+  };
+  const saveInvitation = async (forPublishing = false) => {
+    if (saving.current) {
+      if (forPublishing) throw new Error("Đang lưu bản nháp. Vui lòng đợi lưu xong rồi xuất bản.");
+      return false;
+    }
+    saving.current = true;
+    setSaveStatus("saving");
+    try {
+      if (!saveName()) throw new Error("Không lưu được tên thiệp. Hãy kiểm tra lại.");
+      const form = details.current?.querySelector<HTMLFormElement>(".editor-form");
+      if (form && form.dataset.dirty === "true") {
+        form.dataset.saveResult = "failed";
+        form.requestSubmit();
+        if (form.dataset.saveResult !== "saved") {
+          chooseTool("details");
+          throw new Error("Thông tin buổi lễ chưa hợp lệ hoặc không lưu được trên thiết bị.");
+        }
+      }
+      if ([draft.readError, artwork.readError, presentation.readError, overrides.readError, projectName.readError].some(Boolean)) throw new Error("Không đọc được bản nháp trên thiết bị. Hãy kiểm tra bộ nhớ trình duyệt.");
+      const key = storageId ?? template.slug;
+      const read = (storageKey: string, fallback: unknown) => {
+        const raw = localStorage.getItem(storageKey);
+        return raw === null ? fallback : JSON.parse(raw);
+      };
+      const content = cloudContentSchema.parse({
+        version: 1, wedding,
+        draft: read(`hy:draft:${key}`, draft.value),
+        artwork: read(`hy:artwork:${key}:v1`, artwork.value),
+        images: read(invitationImageKey(key), overrides.value),
+      });
+      const theme = weddingPresentationSchema.parse(read(presentationKey(key), presentation.value));
+      const title = nameSchema.parse(name ?? projectName.value);
+      const savedVersion = changeVersion.current;
+      const client = browserSupabase();
+      if (!client) {
+        setSaveStatus("local");
+        setNotice("Các thiết lập được lưu trên thiết bị. Ảnh và nhạc tải lên chưa được đồng bộ.");
+        if (forPublishing) throw new Error("Hãy đăng nhập và lưu thiệp vào tài khoản trước khi xuất bản.");
+        return false;
+      }
+      const { data: { user }, error: authError } = await client.auth.getUser();
+      if (!user) {
+        if (authError && authError.name !== "AuthSessionMissingError") throw new Error("Không kiểm tra được tài khoản. Bản nháp vẫn lưu trên thiết bị.");
+        if (cloud) throw new Error("Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để lưu vào tài khoản.");
+        setSaveStatus("local");
+        setNotice("Các thiết lập được lưu trên thiết bị. Ảnh và nhạc tải lên chưa được đồng bộ.");
+        if (forPublishing) throw new Error("Hãy đăng nhập và lưu thiệp vào tài khoản trước khi xuất bản.");
+        return false;
+      }
+      if (identity.current && identity.current.ownerId !== user.id) throw new Error("Tài khoản đã thay đổi. Không thể lưu thiệp của tài khoản khác.");
+      const mappingKey = `hy:cloud-invitation:${user.id}:${key}`;
+      if (!identity.current) {
+        const stored = localStorage.getItem(mappingKey);
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (parsed.ownerId !== user.id || !isDraftId(parsed.id) || typeof parsed.updatedAt !== "string") throw new Error("Không đọc được thông tin đồng bộ. Hãy mở thiệp từ tài khoản.");
+          identity.current = parsed;
+        }
+      }
+      const record = { template_id: template.slug, title, content, theme_configuration: theme };
+      if (identity.current?.updatedAt === "") {
+        const { data: existing, error: lookupError } = await client.from("invitations").select("id, owner_id, template_id, title, content, theme_configuration, status, updated_at").eq("id", identity.current.id).eq("owner_id", user.id).maybeSingle();
+        if (lookupError) throw new Error("Không kiểm tra được bản lưu trước. Hãy thử lại.");
+        if (existing) {
+          const pendingRaw = localStorage.getItem(`${mappingKey}:pending`);
+          const previous = pendingRaw ? JSON.parse(pendingRaw) : null;
+          if (!previous || canonicalJson([existing.template_id, existing.title, existing.content, existing.theme_configuration, existing.status]) !== canonicalJson([previous.template_id, previous.title, previous.content, previous.theme_configuration, previous.status])) throw new Error("Không xác định được phiên bản đã lưu. Hãy mở lại thiệp từ tài khoản.");
+          identity.current = { id: existing.id, ownerId: user.id, updatedAt: existing.updated_at };
+        } else {
+          identity.current = undefined;
+        }
+      }
+      let result;
+      const creatingDraft = !identity.current;
+      if (identity.current) {
+        const update = client.from("invitations").update(record).eq("id", identity.current.id).eq("owner_id", user.id);
+        result = await (forPublishing ? update.eq("status", "draft") : update).eq("updated_at", identity.current.updatedAt).select("id, updated_at").maybeSingle();
+      } else {
+        const existingMapping = localStorage.getItem(mappingKey);
+        const id = existingMapping ? JSON.parse(existingMapping).id : crypto.randomUUID();
+        const pending = { id, ownerId: user.id, updatedAt: "" };
+        localStorage.setItem(`${mappingKey}:pending`, JSON.stringify(record));
+        localStorage.setItem(mappingKey, JSON.stringify(pending));
+        identity.current = pending;
+        result = await client.from("invitations").insert({ ...record, id, owner_id: user.id, local_draft_id: isDraftId(key) ? key : null }).select("id, updated_at").single();
+      }
+      if (result.error) throw new Error(creatingDraft
+        ? "Không thể tạo bản nháp trong tài khoản. Bản trên thiết bị vẫn còn; hãy thử lại."
+        : "Không thể cập nhật bản nháp trong tài khoản. Bản trên thiết bị vẫn còn; hãy thử lại.");
+      if (!result.data) throw new Error("Thiệp đã thay đổi ở nơi khác hoặc đã bị xóa. Hãy mở lại thiệp để tránh ghi đè.");
+      identity.current = { id: result.data.id, ownerId: user.id, updatedAt: result.data.updated_at };
+      setPublishingInvitationId(result.data.id);
+      localStorage.setItem(mappingKey, JSON.stringify(identity.current));
+      localStorage.removeItem(`${mappingKey}:pending`);
+      const changed = savedVersion !== changeVersion.current;
+      syncedVersion.current = savedVersion;
+      setSaveStatus(changed ? "unsynced" : "saved");
+      setNotice(changed ? "Đã lưu phiên bản trước; thiệp vừa thay đổi, hãy lưu lại. Ảnh và nhạc tải lên chưa được đồng bộ." : "Đã lưu vào tài khoản. Ảnh và nhạc tải lên chỉ lưu trên thiết bị, chưa đồng bộ.");
+      if (changed && forPublishing) throw new Error("Thiệp vừa thay đổi trong lúc lưu. Hãy lưu lại rồi thử xuất bản.");
+      return !changed;
+    } catch (failure) {
+      setSaveStatus("error");
+      setNotice(failure instanceof Error ? failure.message : "Không thể lưu. Bản nháp vẫn còn trên thiết bị.");
+      if (forPublishing) throw failure instanceof Error ? failure : new Error("Không thể lưu bản nháp trước khi xuất bản.");
+      return false;
+    } finally { saving.current = false; }
+  };
+  const publishInvitation = async (slug: string) => {
+    if (!(await saveInvitation(true))) throw new Error("Không thể lưu bản nháp trước khi xuất bản. Hãy thử lại.");
+    publishingInFlight.current = true;
+    setSaveStatus("publishing");
+    try {
+      await publishSavedInvitation(slug);
+    } catch (failure) {
+      setSaveStatus(syncedVersion.current === changeVersion.current ? "saved" : "unsynced");
+      throw failure;
+    } finally { publishingInFlight.current = false; }
+    suspendAllMusic();
+    router.push("/thiep-cua-toi");
+  };
+  const uploadSavedInvitationAssets = async (expectedUpdatedAt?: string) => {
+    const identityValue = identity.current;
+    const client = browserSupabase();
+      if (!client || !identityValue) {
+          throw new Error(
+              "Hãy lưu thiệp vào tài khoản trước khi xuất bản."
+          );
+      }
+
+      const {
+          data: { user },
+          error: authError,
+      } = await client.auth.getUser();
+
+      if (
+          authError ||
+          !user ||
+          identityValue.ownerId !== user.id ||
+          (cloud && cloud.ownerId !== user.id)
+      ) {
+          throw new Error(
+              "Bạn không có quyền xuất bản thiệp này."
+          );
+      }
+    const { data: row, error } = await client.from("invitations").select("id, owner_id, template_id, title, content, theme_configuration, updated_at").eq("id", identityValue.id).eq("owner_id", identityValue.ownerId).maybeSingle();
+    if (error || !row) throw new Error("Không đọc được bản nháp đã lưu. Hãy lưu lại rồi thử xuất bản.");
+    if (expectedUpdatedAt && row.updated_at !== expectedUpdatedAt) throw new Error("Thiệp đã thay đổi ở nơi khác. Hãy mở lại và lưu trước khi thanh toán.");
+    const pathMap: Record<string, string> = {};
+    const upload = async (blob: Blob, ext: string, contentType: string) => {
+      const path = `${identityValue.ownerId}/${identityValue.id}/${crypto.randomUUID()}.${ext}`;
+      const result = await client.storage.from("invitation-assets").upload(path, blob, { contentType, upsert: false });
+      if (result.error) throw new Error("Không đồng bộ được ảnh hoặc nhạc. Hãy thử lại.");
+      return path;
+    };
+    const localAssets = new Set<string>();
+    const findAssets = (value: unknown) => {
+      if (typeof value === "string" && /^(?:local-image|local):[0-9a-f-]{36}$/.test(value)) localAssets.add(value);
+      else if (Array.isArray(value)) value.forEach(findAssets);
+      else if (value && typeof value === "object") Object.values(value).forEach(findAssets);
+    };
+    findAssets(row.content);
+    findAssets(row.theme_configuration);
+    for (const assetId of localAssets) {
+      if (assetId.startsWith("local-image:")) {
+        const blob = await localImageRepository.read(assetId);
+        pathMap[assetId] = await upload(blob, blob.type === "image/png" ? "png" : blob.type === "image/webp" ? "webp" : "jpg", blob.type);
+      } else {
+        const local = await localMusicRepository.get(assetId);
+        if (!local) throw new Error("Không tìm thấy nhạc tải lên trên thiết bị này.");
+        pathMap[assetId] = await upload(local.blob, local.blob.type === "audio/wav" ? "wav" : local.blob.type === "audio/ogg" ? "ogg" : local.blob.type === "audio/mp4" ? "m4a" : "mp3", local.blob.type);
+      }
+    }
+    return { invitationId: identityValue.id, assetMap: pathMap };
+  };
+  const publishSavedInvitation = async (slug: string) => {
+    const giftError = giftPublicationError({ template_id: template.slug, content: { wedding: legacyData }, theme_configuration: presentation.value });
+    if (giftError) throw new Error(giftError);
+    const { invitationId, assetMap } = await uploadSavedInvitationAssets();
+    let response: Response;
+    try {
+      response = await fetch(`/api/invitations/${invitationId}/publish`, {
+        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, assetMap }),
+      });
+    } catch {
+      throw new Error("Không kết nối được với dịch vụ xuất bản. Bản nháp đã lưu vẫn được giữ nguyên.");
+    }
+    if (!response.ok) {
+      if (response.status === 409) throw new Error("Đường dẫn này vừa được sử dụng. Hãy chọn đường dẫn khác.");
+      if (response.status === 400 || response.status === 422) throw new Error("Thiệp chưa đủ điều kiện xuất bản. Hãy kiểm tra nội dung và các tệp đã tải lên.");
+      if (response.status === 401 || response.status === 403) throw new Error("Tài khoản chưa được cấp quyền xuất bản thiệp này.");
+      if (response.status === 404) throw new Error("Không tìm thấy bản nháp thuộc tài khoản của bạn.");
+      throw new Error("Máy chủ chưa thể xuất bản thiệp. Dữ liệu đã lưu vẫn được giữ nguyên; hãy thử lại sau.");
+    }
+  };
+  const checkoutInvitation = async (plan: PaymentPlanKey, slug: string, onStage: (stage: CheckoutStage) => void, resumeOnly = false) => {
+    if (!resumeOnly) {
+      const giftError = giftPublicationError({ template_id: template.slug, content: { wedding: legacyData }, theme_configuration: presentation.value });
+      if (giftError) throw new Error(giftError);
+      onStage("saving");
+      if (!(await saveInvitation(true))) throw new Error("Không thể lưu thiệp trước khi chuẩn bị thanh toán.");
+    }
+    if (!identity.current) throw new Error("Hãy mở thiệp đã lưu trong tài khoản để kiểm tra đơn.");
+    const expectedUpdatedAt = identity.current.updatedAt;
+    const savedVersion = syncedVersion.current;
+    const assertUnchanged = () => {
+      if (changeVersion.current !== savedVersion || identity.current?.updatedAt !== expectedUpdatedAt
+        || details.current?.querySelector('.editor-form[data-dirty="true"]')) {
+        throw new Error("Thiệp vừa thay đổi. Hãy lưu lại trước khi chuẩn bị thanh toán.");
+      }
+    };
+    publishingInFlight.current = true;
+    try {
+      return await beginCheckout({
+        invitationId: identity.current.id, plan, slug, expectedUpdatedAt, resumeOnly,
+        onStage: (stage) => { if (!resumeOnly && (stage === "preparing" || stage === "creating")) assertUnchanged(); onStage(stage); },
+        uploadAssets: async () => { assertUnchanged(); const assets = await uploadSavedInvitationAssets(expectedUpdatedAt); assertUnchanged(); return assets.assetMap; },
+      });
+    } finally { publishingInFlight.current = false; }
+  };
+  /** Commits pending inputs to local storage; returns false when something could not be preserved. */
+  const flushLocalDraft = () => {
+    if (name !== null && name !== projectName.value && !saveName()) return false;
+    const form = details.current?.querySelector<HTMLFormElement>(".editor-form");
+    if (form?.dataset.dirty === "true") {
+      form.dataset.saveResult = "failed";
+      form.requestSubmit();
+      if (form.dataset.saveResult !== "saved") return false;
+    }
+    return true;
+  };
+  const leaveRisk = () => {
+    if (saving.current || publishingInFlight.current) return "Thiệp đang được lưu hoặc xuất bản. Rời trang lúc này có thể làm gián đoạn và mất thay đổi.";
+    if (!flushLocalDraft()) return "Một số thay đổi chưa hợp lệ nên chưa được lưu trên thiết bị và sẽ bị mất.";
+    // Cloud sessions edit a temporary device copy that is replaced by the account version on reopen.
+    if (cloud && syncedVersion.current !== changeVersion.current) return "Thiệp có thay đổi chưa lưu vào tài khoản và sẽ bị mất khi mở lại.";
+    return null;
+  };
+  const leaveRiskRef = useRef(leaveRisk);
+  useLayoutEffect(() => { leaveRiskRef.current = leaveRisk; });
+  useEffect(() => {
+    const beforeUnload = (event: BeforeUnloadEvent) => {
+      if (!leaveRiskRef.current()) return;
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", beforeUnload);
+    return () => window.removeEventListener("beforeunload", beforeUnload);
+  }, []);
+  const beforeNavigate = () => {
+    const risk = leaveRisk();
+    if (risk && !window.confirm(`${risk}\n\nBạn vẫn muốn rời khỏi trình chỉnh sửa?`)) return false;
+    suspendAllMusic();
+    return true;
+  };
+  const guardLink = (event: ReactMouseEvent) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!beforeNavigate()) event.preventDefault();
+  };
+  const openPublish = () => {
+    if (!saveName()) return;
+    if (details.current?.querySelector('.editor-form[data-dirty="true"]')) {
+      chooseTool("details");
+      setNotice("Hãy lưu thông tin buổi lễ trước khi tiếp tục.");
+      return;
+    }
+    const error = publishingValidationError(draft.value, [draft.error, artwork.error, presentation.error, projectName.error], name);
+    if (error) {
+      setNotice(error);
+      return;
+    }
+    setPublishingInvitationId(identity.current?.id ?? cloud?.id);
+    setPublishing(true);
+  };
+  const publishClickInFlight = useRef(false);
+  const resumeStarted = useRef(false);
+  useEffect(() => {
+    if (!cloud || !storageId) return;
+    try {
+      localStorage.setItem(`hy:cloud-recovery:${storageId}`, JSON.stringify({ id: cloud.id, ownerId: cloud.ownerId, updatedAt: identity.current?.updatedAt ?? cloud.updatedAt }));
+    } catch {
+      const timer = window.setTimeout(() => setNotice("Không thể lưu thông tin khôi phục thiệp trên thiết bị."), 0);
+      return () => window.clearTimeout(timer);
+    }
+  }, [cloud, storageId, saveStatus]);
+  const resumePublish = useRef<() => Promise<void>>(async () => {});
+  const resumeActions = useRef({ save: () => saveInvitation(true), open: openPublish });
+  useLayoutEffect(() => {
+    resumeActions.current = { save: () => saveInvitation(true), open: openPublish };
+    resumePublish.current = async () => {
+      for (let attempt = 0; ; attempt++) {
+        try {
+          if (!(await resumeActions.current.save())) return;
+          break;
+        } catch (error) {
+          if (!(error instanceof Error) || error.message !== "Thiệp vừa thay đổi trong lúc lưu. Hãy lưu lại rồi thử xuất bản." || attempt >= 2) throw error;
+          await new Promise((resolve) => window.setTimeout(resolve, 100));
+        }
+      }
+      const url = new URL(window.location.href);
+      url.searchParams.delete("publish");
+      url.searchParams.delete("localDraft");
+      window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+      resumeActions.current.open();
+    };
+  });
+  useEffect(() => {
+    if (initialEditorState === "pending" || account.status === "loading" || resumeStarted.current) return;
+    if (new URL(window.location.href).searchParams.get("publish") !== "1") return;
+    if (account.status !== "user") {
+      if (account.status === "error") {
+        const timer = window.setTimeout(() => setNotice("Không kiểm tra được tài khoản. Hãy thử xuất bản lại."), 0);
+        return () => window.clearTimeout(timer);
+      }
+      return;
+    }
+    resumeStarted.current = true;
+    void resumePublish.current().catch((error: unknown) => {
+      setNotice(error instanceof Error ? error.message : "Không thể chuẩn bị bản nháp để xuất bản.");
+    });
+  }, [account.status, initialEditorState]);
+  const requestPublish = async () => {
+    if (publishClickInFlight.current) return;
+    publishClickInFlight.current = true;
+    try {
+      const session = await publishSession();
+      if (session === "error") {
+        setNotice("Không kiểm tra được tài khoản. Hãy thử lại.");
+      } else if (session === "guest") {
+        if (!flushLocalDraft() || [draft.error, artwork.error, presentation.error, overrides.error, projectName.error].some(Boolean)) {
+          setNotice("Không lưu được bản nháp trên thiết bị. Hãy kiểm tra lại trước khi đăng nhập.");
+          return;
+        }
+        if (cloud && storageId) {
+          try {
+            localStorage.setItem(`hy:cloud-recovery:${storageId}`, JSON.stringify({ id: cloud.id, ownerId: cloud.ownerId, updatedAt: identity.current?.updatedAt ?? cloud.updatedAt }));
+          } catch {
+            setNotice("Không thể lưu thông tin khôi phục thiệp trên thiết bị.");
+            return;
+          }
+        }
+        const editor = new URL(window.location.href);
+        if (cloud && storageId) editor.searchParams.set("localDraft", storageId);
+        suspendAllMusic();
+        router.push(publishLoginUrl(`${editor.pathname}${editor.search}${editor.hash}`));
+      } else {
+        openPublish();
+      }
+    } finally { publishClickInFlight.current = false; }
+  };
+  if (initialEditorState === "pending") return <main className="route-state" role="status">Đang mở bản nháp…</main>;
+  return <main id="main-content" className="storefront editor-app" onChangeCapture={markChanged}>
+    <header className="editor-topbar">
+      <Link href={`/templates/${template.slug}`} className="editor-back" aria-label="Về chi tiết mẫu" onClick={guardLink}><ArrowLeft size={18} /></Link>
+      <Link href="/" className="editor-brand" aria-label="Cardora — trang chủ" onClick={guardLink}><Logo /></Link>
+      <label className="editor-project-name"><span className="sr-only">Tên thiệp</span><input value={name ?? projectName.value} maxLength={80} onChange={(event) => setName(event.target.value)} onBlur={saveName} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} /></label>
+      <span className="editor-save-hint" role="status" data-status={saveStatus} title={saveStatusText[saveStatus].detail}>{saveStatusText[saveStatus].label}</span>
+      <div className="editor-top-actions">
+        <button type="button" className="editor-plain-button" aria-label="Lưu bản nháp" disabled={saveStatus === "saving" || saveStatus === "publishing"} onClick={() => void saveInvitation()}>Lưu bản nháp</button>
+        <Link href={demoHref} target="_blank" className="editor-preview-button"><Eye size={17} /> <span>Xem trước</span></Link>
+        <MinimumPlanIndicator result={minimumPlan} />
+        <button type="button" className="editor-publish-button" onClick={() => void requestPublish()}>Xuất bản</button>
+        <EditorAccountMenu returnTo={returnTo} beforeNavigate={beforeNavigate} />
+      </div>
+    </header>
+    <div className="editor-workarea">
+      <nav className="editor-toolrail" aria-label="Công cụ thiết kế">{tools.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={tool === id && isPanelOpen} onClick={() => { chooseTool(id); if (id === "cover") navigateSection("hero"); if (id === "details") navigateSection("couple"); if (id === "animation") window.dispatchEvent(new Event("hy-effects-navigation")); }}><Icon size={20} strokeWidth={1.6} /><span>{label}</span></button>)}</nav>
+      <aside className={`editor-toolpanel${isPanelOpen ? "" : " is-collapsed"}`} aria-label="Bảng công cụ">
+        <div className="editor-panel-heading"><div><span>Công cụ</span><h2>{tools.find((item) => item.id === tool)?.label}</h2></div><button type="button" onClick={() => setPanelOpen(false)} aria-label="Thu gọn bảng công cụ"><ChevronLeft size={20} /></button></div>
+        <div className="editor-panel-content">
+          {tool === "cover" && <><ThemeSwatches template={template} value={resolved.resolvedThemeVariant} resolved={resolved.invitationTheme} detail onColorChange={(accent) => {
+            if (presentation.value.themeVariant && presentation.value.themeVariant !== "original" && !presentation.save({ ...presentation.value, themeVariant: "original" })) { setNotice("Không lưu được bảng màu. Hãy kiểm tra bộ nhớ trình duyệt."); return; }
+            if (!draft.save({ ...draft.value, accent })) setNotice("Không lưu được màu thiệp. Hãy kiểm tra bộ nhớ trình duyệt.");
+          }} onChange={(themeVariant) => {
+            if (!presentation.save({ ...presentation.value, themeVariant })) { setNotice("Không lưu được bảng màu. Hãy kiểm tra bộ nhớ trình duyệt."); return; }
+            if (!draft.save({ ...draft.value, accent: template.theme.accent })) setNotice("Không lưu được màu thiệp. Hãy kiểm tra bộ nhớ trình duyệt.");
+          }} />{artwork.value && <div><p className="form-hint">Trang bìa tùy chỉnh cũ được giữ trong bản nháp. Chuyển sang trang bìa của mẫu để chỉnh ảnh nền.</p><button className="text-link" onClick={() => presentation.save({ ...presentation.value, useTemplateHero: !presentation.value.useTemplateHero })}>{presentation.value.useTemplateHero ? "Dùng lại trang bìa cũ" : "Dùng trang bìa của mẫu"}</button></div>}<HeroBackgroundSettings value={heroSettings} image={displayedHeroImage} themeColor={resolved.themeTokens.primary} onChange={saveHero} onUpload={() => openImageFile("hero-background")} onRestore={() => { if (replaceImage("hero-background", heroImage.defaultSrc)) saveHero(heroBackgroundDefaults(template.slug)); }} onUndo={() => moveHeroHistory("undo")} onRedo={() => moveHeroHistory("redo")} canUndo={heroHistory.undo.length > 0} canRedo={heroHistory.redo.length > 0} /></>}
+          <div ref={details} hidden={tool !== "details"}><WeddingEditor template={template} initialWedding={initialEditorWedding} storageId={storageId} onDraftChange={setEditingDraft} onNavigate={navigateSection} onOpenUtilities={() => {
+            chooseTool("events");
+            requestAnimationFrame(() => {
+              const panel = details.current?.closest<HTMLElement>(".editor-panel-content");
+              const target = panel?.querySelector<HTMLElement>(".utilities-event-settings .utilities-group");
+              if (target && panel) panel.scrollTo({ top: panel.scrollTop + target.getBoundingClientRect().top - panel.getBoundingClientRect().top, behavior: "instant" });
+            });
+          }} /></div>
+          <div hidden={tool === "cover" || tool === "details"}><WeddingDocumentSettings template={template} storageId={storageId} initialWedding={data} activeTab={settingsTab} previewFrame={frame} onReplay={replayInvitation} onNavigate={navigateSection} onSelectImage={(id) => selectImage(`gallery:${id}`, true)} canChangeRsvp={() => !details.current?.querySelector('.editor-form[data-dirty="true"]')} active={tool !== "cover" && tool !== "details"} /></div>
+        </div>
+      </aside>
+      {!isPanelOpen && <button className="editor-expand-panel" type="button" onClick={() => setPanelOpen(true)} aria-label="Mở bảng công cụ"><ChevronLeft size={18} /></button>}
+      <section className="editor-canvas" aria-label="Bản thiết kế thiệp">
+        <div className="editor-canvas-bar"><div><Layers3 size={16} /> {tool === "cover" ? "Thiết kế trang bìa" : "Thiệp hoàn chỉnh"} <span>· {template.name}</span></div><div className="editor-device-switch" role="group" aria-label="Kích thước xem trước"><button aria-pressed={mode === "mobile"} onClick={() => setMode("mobile")}>Điện thoại</button><button aria-pressed={mode === "desktop"} onClick={() => setMode("desktop")}>Máy tính</button></div></div>
+        <div className="editor-canvas-scroll" ref={canvasScroll} onClick={() => setSelection(null)}>
+          <div className="editor-preview-stage">
+            <div className={`editor-preview-frame ${mode}`} style={{ width: canvasWidth * previewScale }}>
+              <iframe key={revision} ref={frame} src={editorPreview} allow="autoplay" title="Xem trước hiệu ứng thiệp đang chỉnh sửa" style={{ width: canvasWidth, height: preview.height || undefined, zoom: previewScale }} />
+            </div>
+          </div>
+        </div>
+        <div className="editor-canvas-controls" role="group" aria-label="Thu phóng bản xem trước"><button onClick={replayInvitation} aria-label="Mở lại thiệp từ đầu">↻</button><button onClick={() => setZoom(Math.max(25, effectiveZoom - 25))} disabled={effectiveZoom <= 25} aria-label="Thu nhỏ">−</button><button onClick={() => setZoom(100)} aria-label="Đặt lại thu phóng">{effectiveZoom}%</button><button onClick={() => setZoom(Math.min(200, effectiveZoom + 25))} disabled={effectiveZoom >= Math.min(200, fitZoom)} aria-label="Phóng to">+</button><button onClick={() => setZoom(fitZoom)}>Vừa màn hình</button></div>
+        <div className={`editor-quick-panel${quickOpen ? " is-open" : ""}`}><button className="editor-quick-toggle" aria-expanded={quickOpen} onClick={() => setQuickOpen(!quickOpen)}><ImageIcon size={17} /> Thay ảnh nhanh <span>{images.length} ảnh</span><ChevronDown size={16} /></button><div hidden={!quickOpen}><QuickImages images={images} selectedId={selectedImage} onSelect={(id) => selectImage(id, true)} onReplace={replaceImage} /></div></div>
+      </section>
+      <aside className={`editor-inspector${selectedText ? " is-text-editing" : ""}`} aria-label="Thông tin thiệp">{selectedText ? <><button className="text-panel-close" aria-label="Đóng chỉnh sửa văn bản" onClick={() => setSelection(null)}>×</button><TextEditorPanel selection={selectedText} override={presentation.value.textElements?.[selectedText.id] ?? {}} error={textEditor.error} onContent={textEditor.content} onStyle={textEditor.style} onAnimation={textEditor.animation} onReset={textEditor.reset} onUndo={textEditor.undo} onRedo={textEditor.redo} canUndo={textEditor.canUndo} canRedo={textEditor.canRedo} /></> : selected && (tool === "gallery" || (tool === "cover" && selected.id === "hero-background")) ? <><h2>Thuộc tính ảnh</h2><p className="editor-inspector-intro">{selected.section} · {selected.alt}</p><ModulePhoto key={selected.src} image={selected} /><button className="button" onClick={() => openImageFile(selected.id)}>{selected.id === "hero-background" ? "Thay ảnh nền" : "Đổi ảnh"}</button><button className="text-link" disabled={selected.src === selected.defaultSrc} onClick={() => replaceImage(selected.id, selected.defaultSrc)}>Khôi phục ảnh mặc định</button>{tool === "gallery" && <div><button className="text-link" disabled={imageHistory.undo.length === 0} onClick={() => moveImageHistory("undo")}>Hoàn tác</button><button className="text-link" disabled={imageHistory.redo.length === 0} onClick={() => moveImageHistory("redo")}>Làm lại</button></div>}<p className="form-hint">Khung ảnh và hiệu ứng hiện tại được giữ nguyên.</p></> : <><h2>Thiệp của bạn</h2><p className="editor-inspector-intro">Mọi thay đổi được lưu riêng trên trình duyệt này.</p><details open><summary>Thông tin chung</summary><dl><div><dt>Mẫu</dt><dd>{template.name}</dd></div><div><dt>Danh mục</dt><dd>{template.category}</dd></div><div><dt>Trạng thái</dt><dd>Bản nháp trên thiết bị</dd></div><div><dt>Cặp đôi</dt><dd>{data.couple.groom.name} &amp; {data.couple.bride.name}</dd></div></dl><button className="text-link" onClick={() => chooseTool("details")}>Chỉnh sửa thông tin</button></details><details><summary>Kiểm tra thiệp</summary><p>{draft.error || presentation.error || artwork.error || projectName.error || overrides.error || "Thông tin mẫu đã sẵn sàng để xem trước. Hãy kiểm tra tên, ngày cưới và địa điểm trước khi chia sẻ."}</p></details><details><summary>Xem trước và xuất bản</summary><p>Bản xem trước chỉ hoạt động trên thiết bị này. Tính năng xuất bản chưa mở.</p></details></>}</aside>
+    </div>
+    {notice && <div className="editor-notice" role={saveStatus === "error" ? "alert" : "status"}><span>{notice}</span><button aria-label="Đóng thông báo" onClick={() => setNotice("")}>×</button></div>}
+    <input ref={fileInput} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Đổi ảnh đã chọn" onChange={async (event) => {
+      const file = event.target.files?.[0];
+      const id = replacementTarget.current;
+      event.target.value = "";
+      if (!file || !id) return;
+      let src: string | undefined;
+      try {
+        setNotice("Đang lưu ảnh…");
+        src = await localImageRepository.upload(file);
+        if (!replaceCurrent.current(id, src)) throw new Error("Không lưu được ảnh thay thế.");
+        if (id === "hero-background" && !heroSettings.visible) saveHero({ ...heroSettings, visible: true });
+        setNotice("Đã thay ảnh trên thiết bị.");
+      } catch (error) {
+        let message = error instanceof Error ? error.message : "Không thay được ảnh.";
+        if (src) try { await localImageRepository.remove(src); } catch { message += " Không dọn được ảnh đã tải lên."; }
+        setNotice(message);
+      }
+    }} />
+    {publishing && <PublishingDialog requirements={minimumPlan} brideName={data.couple.bride.name} groomName={data.couple.groom.name} invitationId={publishingInvitationId} localDraftKey={storageId ?? template.slug} onPublish={publishInvitation} onCheckout={checkoutInvitation} onClose={() => setPublishing(false)} />}
+  </main>;
+}

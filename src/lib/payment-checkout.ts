@@ -1,0 +1,148 @@
+import "server-only";
+import { randomInt } from "node:crypto";
+import { z } from "zod";
+import { payosClient } from "@/lib/payos";
+import { adminSupabase } from "@/lib/supabase/admin";
+import { findPaymentOrder } from "@/lib/payment-repository";
+import { getPaymentPlan } from "@/lib/payment-plans";
+import { serverSupabase } from "@/lib/supabase/server";
+import { cloudRowSchema } from "@/lib/cloud-invitation";
+import { publishingValidationError } from "@/lib/publishing-validation";
+import { validateInvitationPlan, type PlanUpgradeDetails } from "@/lib/invitation-requirements";
+
+const claimSchema = z.object({
+  order_id: z.string().uuid(),
+  created: z.boolean(),
+  qr_code: z.string().nullable(),
+});
+
+export class PaymentCheckoutError extends Error {
+  constructor(
+    public readonly code: "not_found" | "conflict" | "unavailable" | "plan_upgrade_required",
+    public readonly details?: PlanUpgradeDetails,
+  ) {
+    super(code);
+  }
+}
+
+export async function createPreparedCheckout(preparationId: string, userId: string) {
+  if (process.env.NODE_ENV !== "development") throw new PaymentCheckoutError("not_found");
+  const session = await serverSupabase();
+  if (!session) throw new PaymentCheckoutError("unavailable");
+  const { data: { user }, error: authError } = await session.auth.getUser();
+  if (authError || !user || user.id !== userId) throw new PaymentCheckoutError("not_found");
+  const { data: rawPreparation, error: preparationError } = await session.from("payment_preparations")
+    .select("id, user_id, invitation_id, plan_key, payment_order_id, status, content_snapshot")
+    .eq("id", preparationId).eq("user_id", userId).maybeSingle();
+  if (preparationError) throw new PaymentCheckoutError("unavailable");
+  const preparationSchema = z.object({
+    id: z.string().uuid(),
+    user_id: z.string().uuid(),
+    invitation_id: z.string().uuid(),
+    plan_key: z.enum(["basic", "premium", "luxury"]),
+    payment_order_id: z.string().uuid().nullable(),
+    status: z.enum(["active", "expired", "released"]),
+    content_snapshot: z.unknown(),
+  });
+  const preparation = preparationSchema.safeParse(rawPreparation);
+  if (!preparation.success || preparation.data.id !== preparationId || preparation.data.user_id !== userId) {
+    throw new PaymentCheckoutError("not_found");
+  }
+  const snapshot = cloudRowSchema.safeParse(preparation.data.content_snapshot);
+  if (!snapshot.success || snapshot.data.id !== preparation.data.invitation_id || snapshot.data.owner_id !== userId
+    || publishingValidationError(snapshot.data.content.draft, [], snapshot.data.title)) {
+    throw new PaymentCheckoutError("conflict");
+  }
+  const currentGiftRules = z.object({ gift_entitlement_version: z.literal(1) }).safeParse(preparation.data.content_snapshot).success;
+  const currentBrandingRules = z.object({ branding_entitlement_version: z.literal(1) }).safeParse(preparation.data.content_snapshot).success;
+  const protectedInvitation = currentBrandingRules ? snapshot.data : {
+    ...snapshot.data, theme_configuration: { ...snapshot.data.theme_configuration, removeBranding: false },
+  };
+  const entitlement = validateInvitationPlan(protectedInvitation, preparation.data.plan_key, !currentGiftRules);
+  if (entitlement.status === "invalid") throw new PaymentCheckoutError("conflict");
+  if (entitlement.status === "upgrade_required") {
+    throw new PaymentCheckoutError("plan_upgrade_required", entitlement.details);
+  }
+  const admin = adminSupabase();
+  if (!admin) throw new PaymentCheckoutError("unavailable");
+  let baseUrl: URL;
+  let provider: ReturnType<typeof payosClient>;
+  try {
+    baseUrl = new URL(process.env.APP_BASE_URL ?? "");
+    if (!["http:", "https:"].includes(baseUrl.protocol) || baseUrl.username || baseUrl.password) throw new Error();
+    provider = payosClient();
+  } catch {
+    throw new PaymentCheckoutError("unavailable");
+  }
+  const returnUrl = new URL("/", baseUrl).toString();
+  let claim: z.infer<typeof claimSchema> | undefined;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const { data, error } = await admin.rpc("create_prepared_payment_order", {
+      p_preparation_id: preparationId, p_user_id: userId,
+      p_order_code: randomInt(10_000_000_000_000, 100_000_000_000_000),
+    });
+    if (!error) {
+      claim = claimSchema.parse(data);
+      break;
+    }
+    if (error.code === "23505") continue;
+    if (error.code === "P0002") throw new PaymentCheckoutError("not_found");
+    if (error.code === "23514") throw new PaymentCheckoutError("conflict");
+    throw new PaymentCheckoutError("unavailable");
+  }
+  if (!claim) throw new PaymentCheckoutError("unavailable");
+  const order = await findPaymentOrder(claim.order_id, userId);
+  if (!order) throw new PaymentCheckoutError("unavailable");
+  const plan = getPaymentPlan(order.plan_key);
+  if (order.amount !== plan.amount || order.currency !== plan.currency || order.status !== "pending") {
+    throw new PaymentCheckoutError("conflict");
+  }
+  const expiresAt = Math.floor(new Date(order.expires_at).getTime() / 1000);
+  if (!Number.isSafeInteger(expiresAt) || expiresAt <= Math.floor(Date.now() / 1000)) {
+    throw new PaymentCheckoutError("conflict");
+  }
+
+  if (!claim.created) {
+    try {
+      const current = await provider.paymentRequests.get(order.provider_order_code);
+      if (current.orderCode !== order.provider_order_code || current.amount !== order.amount) throw new PaymentCheckoutError("conflict");
+      if (!order.provider_payment_link_id || !order.checkout_url || !claim.qr_code) throw new PaymentCheckoutError("unavailable");
+      if (current.id !== order.provider_payment_link_id || current.status !== "PENDING") throw new PaymentCheckoutError("conflict");
+      return { orderId: order.id, orderCode: order.provider_order_code, amount: order.amount, currency: order.currency,
+        checkoutUrl: order.checkout_url, qrCode: claim.qr_code, expiresAt: order.expires_at, status: order.status };
+    } catch (error) {
+      if (error instanceof PaymentCheckoutError) throw error;
+      throw new PaymentCheckoutError("unavailable");
+    }
+  }
+
+  try {
+    const link = await provider.paymentRequests.create({
+      orderCode: order.provider_order_code, amount: order.amount, description: "Cardora checkout",
+      cancelUrl: returnUrl, returnUrl, expiredAt: expiresAt,
+    });
+    if (link.orderCode !== order.provider_order_code || link.amount !== order.amount || link.currency !== order.currency
+      || link.status !== "PENDING" || !link.paymentLinkId || !link.qrCode || !link.checkoutUrl
+      || (link.expiredAt !== undefined && link.expiredAt !== expiresAt)
+      || new URL(link.checkoutUrl).protocol !== "https:") throw new Error("Invalid payment link.");
+    const { error } = await admin.rpc("store_prepared_payment_link", {
+      p_order_id: order.id, p_user_id: userId, p_link_id: link.paymentLinkId, p_checkout_url: link.checkoutUrl,
+      p_qr_code: link.qrCode, p_expires_at: order.expires_at,
+    });
+    if (error) throw new Error("Could not save payment link.", { cause: error });
+    return { orderId: order.id, orderCode: order.provider_order_code, amount: order.amount, currency: order.currency,
+      checkoutUrl: link.checkoutUrl, qrCode: link.qrCode, expiresAt: order.expires_at, status: order.status };
+  } catch {
+    // The lookup cannot recover the original checkout URL or QR; never create again.
+    let current: Awaited<ReturnType<typeof provider.paymentRequests.get>>;
+    try {
+      current = await provider.paymentRequests.get(order.provider_order_code);
+    } catch {
+      throw new PaymentCheckoutError("unavailable");
+    }
+    if (current.orderCode !== order.provider_order_code || current.amount !== order.amount) {
+      throw new PaymentCheckoutError("conflict");
+    }
+    throw new PaymentCheckoutError("unavailable");
+  }
+}

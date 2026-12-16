@@ -1,0 +1,88 @@
+"use client";
+
+import { useMemo } from "react";
+import { animationLabels, fallingLabels } from "@/config/animation-presets";
+import { getTemplate } from "@/lib/catalog";
+import { resolveEffectiveInvitation } from "@/lib/effective-invitation";
+import { draftSchema, type WeddingDraft } from "@/lib/wedding-draft-schema";
+import { extractInvitationRequirements, type UpgradeReason } from "@/lib/invitation-requirements";
+import { getPaymentPlan } from "@/lib/payment-plans";
+import type { CloudContent } from "@/lib/cloud-invitation";
+import type { WeddingPresentation } from "@/lib/wedding-document";
+import type { WeddingData } from "@/lib/wedding";
+
+const moduleLabels: Record<string, string> = {
+  rsvp: "Xác nhận tham dự (RSVP)",
+  weddingGiftQr: "Mã QR quà mừng cưới",
+  backgroundMusic: "Nhạc nền",
+  photoAlbum: "Album ảnh",
+  weddingSchedule: "Lịch cưới",
+  map: "Bản đồ",
+  guestManagement: "Quản lý khách mời",
+  brandingRemoval: "Ẩn thương hiệu",
+};
+const openingLabels: Record<string, string> = {
+  "silk-curtain": "Rèm lụa",
+  "cinematic-intro": "Mở màn điện ảnh",
+  "magazine-cover": "Bìa tạp chí",
+  "illustrated-card": "Thiệp minh họa",
+};
+
+export function reasonLabel(reason: UpgradeReason) {
+  const plan = reason.minimumPlan.charAt(0).toUpperCase() + reason.minimumPlan.slice(1);
+  if (reason.kind === "images") return reason.id === "gallery-plan"
+    ? `Giới hạn album ${reason.imageCount} ảnh cần gói ${plan}.`
+    : `${reason.imageCount} ảnh cần gói ${plan}.`;
+  if (reason.kind === "template") return `Mẫu ${getTemplate(reason.id)?.name ?? reason.id} cần gói ${plan}.`;
+  if (reason.kind === "module") return `${moduleLabels[reason.id] ?? reason.id} cần gói ${plan}.`;
+  const labels = reason.kind === "animation" ? animationLabels : reason.kind === "falling" ? fallingLabels : openingLabels;
+  const name = Object.entries(labels).find(([id]) => id === reason.id)?.[1] ?? reason.id;
+  return `Hiệu ứng ${name} cần gói ${plan}.`;
+}
+
+export function useMinimumPlan({ templateId, content, presentation, draft, readError }: {
+  templateId: string;
+  content: { version: 1; wedding: WeddingData; draft: WeddingDraft; artwork: CloudContent["artwork"]; images: CloudContent["images"] };
+  presentation: WeddingPresentation;
+  draft: WeddingDraft;
+  readError: boolean;
+}) {
+  const { wedding, artwork, images } = content;
+  return useMemo(() => {
+    if (readError || !draftSchema.safeParse(draft).success) return null;
+    try {
+      const liveContent = { version: 1, wedding, draft, artwork, images };
+      return extractInvitationRequirements(resolveEffectiveInvitation({
+        template_id: templateId,
+        content: liveContent,
+        theme_configuration: presentation,
+      }));
+    } catch (error) {
+      console.error("Không thể tính gói phù hợp cho thiệp.", error);
+      return null;
+    }
+  }, [templateId, wedding, artwork, images, presentation, draft, readError]);
+}
+
+export function MinimumPlanIndicator({ result }: { result: ReturnType<typeof useMinimumPlan> }) {
+  const imageLimit = getPaymentPlan("luxury").imageLimit;
+  const tooManyImages = result && result.requirements.imageCount > imageLimit;
+  const plan = result?.minimumPlan && !result.validationIssues.length ? getPaymentPlan(result.minimumPlan) : null;
+  const name = plan && plan.key.charAt(0).toUpperCase() + plan.key.slice(1);
+  const label = plan ? `Gói phù hợp: ${name} · ${new Intl.NumberFormat("vi-VN").format(plan.amount)}đ`
+    : tooManyImages ? `Vượt giới hạn ${imageLimit} ảnh` : "Chưa xác định được gói";
+
+  return <details className="editor-minimum-plan" data-invalid={!plan || undefined}>
+    <summary>{label}</summary>
+    <div className="editor-minimum-plan-tooltip" role="note">
+      {tooManyImages
+        ? <p>Thiệp có {result.requirements.imageCount} ảnh, vượt giới hạn {imageLimit} ảnh của gói cao nhất. Hãy giảm số ảnh trước khi xuất bản.</p>
+        : !plan || !result
+          ? <p>Không thể xác định gói từ dữ liệu hoặc thiết lập hiện tại. Hãy kiểm tra thông tin và thiết lập thiệp.</p>
+          : result.upgradeReasons.length
+            ? <><p>Gói phù hợp với các tính năng đang dùng:</p><ul>{result.upgradeReasons.map((reason) => <li key={`${reason.kind}:${reason.id}`}>{reasonLabel(reason)}</li>)}</ul></>
+            : <p>Các tính năng hiện tại phù hợp với gói Basic.</p>}
+      <p>Đây là ước tính theo bản đang chỉnh sửa; hệ thống sẽ kiểm tra lại khi xuất bản.</p>
+    </div>
+  </details>;
+}

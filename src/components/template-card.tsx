@@ -1,0 +1,51 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowUpRight, Eye } from "lucide-react";
+import type { TemplateInfo } from "@/lib/catalog";
+import { currency } from "@/lib/catalog";
+import { formatWeddingDate, mockWedding, type WeddingData } from "@/lib/wedding";
+import { Photo } from "./ui";
+import { useTemplatePreview } from "./templates/TemplatePreviewProvider";
+import { useThumbnailPreview } from "./templates/use-thumbnail-preview";
+import { useId, useState, type CSSProperties } from "react";
+import { resolveThemeVariant, themeHref, themeVariables } from "@/lib/template-themes";
+import { ThemeSwatches, useVariantFrame } from "./templates/template-theme";
+import { TemplateEntitlementLabel } from "./PlanEntitlementLabel";
+
+export function TemplateCover({ template, data = mockWedding, variant = "original" }: { template: TemplateInfo; data?: WeddingData; variant?: string }) {
+  const theme = resolveThemeVariant(template.slug, variant);
+  return <div className={`template-cover cover-${template.slug}`} data-theme-variant={theme.id} style={themeVariables(theme.tokens) as CSSProperties}>
+    <Photo src={template.image} alt={`Ảnh minh họa mẫu thiệp cưới ${template.name}`} sizes="(max-width: 700px) 90vw, 33vw" />
+    {template.slug === "hy-su" ? <div className="cover-traditional"><span className="double-happiness">囍</span><span>Trân trọng kính mời</span><h3>{data.couple.groom.name}<br /><small>&</small><br />{data.couple.bride.name}</h3><span>{formatWeddingDate(data.couple.date)}</span><div className="cover-seal">{template.name}</div></div>
+    : template.slug === "the-eternity" ? <div className="cover-luxury"><span>Ngày chúng mình chung đôi</span><h3>{data.couple.groom.name}<br /><small>&</small> {data.couple.bride.name}</h3><span>{formatWeddingDate(data.couple.date, { month: "long" })}</span><div className="cover-rule" /><span>Trân trọng mời bạn đến chung vui</span></div>
+    : <div className="cover-minimal"><span>Một ngày thật đẹp</span><h3>{data.couple.groom.name}<br />& {data.couple.bride.name}</h3><span>Chúng mình cưới nhé.<br />{formatWeddingDate(data.couple.date)}</span></div>}
+  </div>;
+}
+
+export function TemplateCard({ template, onPreview, previewEnabled = true }: { template: TemplateInfo; onPreview?: () => void; previewEnabled?: boolean }) {
+  const open = useTemplatePreview();
+  const [variant, setVariant] = useState("original");
+  const session = useId();
+  const detail = themeHref(`/templates/${template.slug}`, variant);
+  const preview = onPreview ?? (() => open(template, variant));
+  const { viewport, frame, mounted, ready, enter, stop, loaded, failed } = useThumbnailPreview(previewEnabled);
+  useVariantFrame(frame, template.slug, variant, session);
+  return <article className={`template-card${mounted ? " has-hover-preview" : ""}`} onPointerEnter={enter} onPointerLeave={stop}>
+    <div className="template-image-wrap">
+      <Link className="template-preview-thumbnail" href={detail} aria-label={`Xem chi tiết mẫu ${template.name}`} onClick={(event) => {
+        stop();
+        if (previewEnabled && window.matchMedia("(hover: none), (pointer: coarse)").matches) { event.preventDefault(); preview(); }
+      }}>
+        <div ref={viewport} className={`template-thumbnail-viewport${ready ? " is-ready" : ""}`}>
+          <TemplateCover template={template} variant={variant} />
+          {mounted && <iframe ref={frame} className="template-hover-frame" src={`/thumbnail/${template.slug}?previewSession=${encodeURIComponent(session)}`} title={`Thiệp thu nhỏ ${template.name}`} tabIndex={-1} aria-hidden="true" sandbox="allow-scripts allow-same-origin" allow="autoplay 'none'; camera 'none'; microphone 'none'" onLoad={loaded} onError={failed} />}
+        </div>
+        <TemplateEntitlementLabel id={template.slug} overlay />
+      </Link>
+      {template.badge && <span className="template-badge">{template.badge}</span>}
+      <div className="template-actions">{previewEnabled && <button onClick={() => { stop(); preview(); }}><Eye size={16} /> Xem trước</button>}<Link href={detail} aria-label={`Chọn mẫu ${template.name}`}><ArrowUpRight size={18} /></Link></div>
+    </div>
+    <div className="template-meta"><div><h3><Link href={detail}>{template.name}</Link></h3><span>{template.category}</span></div><div className="template-price"><span>Từ {currency(template.price)}</span><ThemeSwatches template={template} value={variant} onChange={setVariant} /></div></div>
+  </article>;
+}

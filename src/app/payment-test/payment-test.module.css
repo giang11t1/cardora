@@ -1,0 +1,9 @@
+.card { display: flex; flex-direction: column; align-items: flex-start; gap: 16px; }
+.card > p { margin: 0; }
+.payment { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; width: 100%; }
+.qr { align-self: center; padding: 14px; background: white; border: 1px solid #e8c5c5; }
+.qr svg { display: block; max-width: 100%; height: auto; }
+.details { width: 100%; margin: 0; font-size: 14px; }
+.details div { display: flex; justify-content: space-between; gap: 20px; padding: 10px 0; border-bottom: 1px solid #e8c5c5; }
+.details dd { margin: 0; text-align: right; overflow-wrap: anywhere; }
+.checkout { color: #792e3d; text-decoration: underline; overflow-wrap: anywhere; }

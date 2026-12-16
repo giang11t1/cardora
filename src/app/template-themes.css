@@ -1,0 +1,162 @@
+.color-swatches { gap: 14px; }
+.color-swatches .theme-swatch, .detail-palette .theme-swatch {
+  position: relative; display: inline-grid; place-items: center; flex: 0 0 10px;
+  width: 10px; height: 10px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer;
+}
+.theme-swatch::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
+.color-swatches .theme-swatch > span, .detail-palette .theme-swatch > span {
+  display: block; width: 10px; height: 10px; margin: 0; border-radius: 50%; border: 1px solid #0002;
+  transition: box-shadow 250ms ease;
+}
+.theme-swatch[aria-pressed=true] > span { box-shadow: 0 0 0 2px #fff, 0 0 0 3px #792e3d; }
+.theme-swatch:focus-visible { outline: 2px solid #792e3d; outline-offset: 5px; }
+.detail-palette .theme-swatch { flex-basis: 18px; width: 18px; height: 18px; margin-right: 8px; }
+.detail-palette .theme-swatch > span { width: 18px; height: 18px; }
+.detail-palette .theme-variant-name { width: auto; height: auto; border: 0; border-radius: 0; background: none; font-size: 12px; }
+
+.template-cover[data-theme-variant], .template-cover[data-theme-variant] > div,
+.invitation-theme :is(.wedding-template, section, article, blockquote, h1, h2, h3, p, button, input, textarea) {
+  transition: background-color 250ms ease, color 250ms ease, border-color 250ms ease;
+}
+.template-cover[data-theme-variant]:not([data-theme-variant=original]) { background-color: var(--invitation-background); color: var(--invitation-text); }
+.template-cover[data-theme-variant]:not([data-theme-variant=original]) :is(.cover-minimal, .cover-traditional) { color: var(--invitation-text); border-color: var(--invitation-primary); }
+.template-cover[data-theme-variant]:not([data-theme-variant=original]) .cover-seal { border-color: var(--invitation-border); }
+.template-cover[data-theme-variant]:not([data-theme-variant=original]) .cover-luxury { background: linear-gradient(transparent, var(--invitation-button-background)); color: var(--invitation-button-text); }
+.template-cover[data-theme-variant]:not([data-theme-variant=original]) .cover-minimal { background-color: var(--invitation-surface); }
+
+.invitation-theme { background-color: var(--wedding-background); color: var(--wedding-text); }
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .wedding-template {
+  --template-accent: var(--invitation-heading); --muted: var(--invitation-muted-text);
+  background-color: var(--invitation-background); color: var(--invitation-text);
+}
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .wedding-template :is(
+  .story-section, .rsvp-section, .gift-section, .wedding-countdown, .timeline-heart
+) { background-color: var(--invitation-secondary); color: var(--invitation-text); }
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .wedding-template :is(
+  .wedding-events article, .guestbook-entries blockquote, .letter-sheet, .letter-stamp,
+  .journey-ticket, .amour-letter, .wedding-month, .layout-polaroid figure, .layout-scrapbook figure,
+  .venue-event, .rsvp-form, .guestbook-form, .guestbook-entry, .letter-photograph, .amour-photo
+) { background-color: var(--invitation-surface); color: var(--invitation-text); border-color: var(--invitation-border); }
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .wedding-template :is(
+  h1, h2, h3, h4, .wedding-closing > svg, .botanical-wreath, .oriental-corner, .double-happiness
+) { color: var(--invitation-heading); }
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .wedding-template :is(
+  .wedding-section-heading p, .demo-disclaimer, .wedding-small, .countdown-grid span, .local-record
+) { color: var(--invitation-muted-text); }
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .wedding-template :is(
+  .traditional-hero, .wedding-closing
+) { background-color: var(--invitation-secondary); color: var(--invitation-text); }
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .wedding-template .wedding-closing p { color: var(--invitation-text); }
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .wedding-template .venue-details :is(h4, p) { color: var(--invitation-text); }
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .wedding-template .venue-event {
+  --muted: var(--invitation-muted-text); --template-accent: var(--invitation-heading);
+}
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .wedding-template :is(.venue-map, .layout-filmstrip .module-gallery-images) {
+  background-color: var(--invitation-secondary); color: var(--invitation-text); border-color: var(--invitation-border);
+}
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .wedding-template .layout-filmstrip figure { color: var(--invitation-text); }
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .wedding-letter .venue-event {
+  border-image: repeating-linear-gradient(45deg, var(--invitation-primary) 0 12px, var(--invitation-surface) 12px 24px, var(--invitation-muted-text) 24px 36px, var(--invitation-surface) 36px 48px) 8;
+}
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .wedding-template .film-frame { border-color: var(--invitation-primary); }
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .wedding-template .film-titles h1 { text-shadow: 0 2px 30px var(--invitation-background); }
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .traditional-invitation :is(p, h1 > span, .wedding-hero-link),
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .dear-side-note { color: var(--invitation-text); }
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .wedding-template .eternity-invitation,
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .wedding-template .eternity-invitation :is(h1, p) { color: #fffaf0; }
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .wedding-template :is(
+  .traditional-hero::before, .traditional-hero-photo, .couple-grid .photo, .garden-portrait,
+  .journey-photo, .love-timeline article, .vow-masthead, .vow-footnote
+) { border-color: var(--invitation-border); outline-color: var(--invitation-border); }
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .wedding-template :is(.wedding-button, .wedding-form button[type=submit]) {
+  background-color: var(--invitation-button-background); color: var(--invitation-button-text); border-color: var(--invitation-button-background);
+}
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .wedding-template :is(input, textarea, select) {
+  background-color: var(--invitation-surface); color: var(--invitation-text); border-color: var(--invitation-border);
+}
+.invitation-theme[data-theme-variant]:not([data-theme-variant=original]) .calendar-day-special svg { color: var(--invitation-calendar-accent); }
+
+.invitation-theme[data-custom-palette="true"] .wedding-template {
+  --template-accent: var(--invitation-dark);
+  --muted: var(--invitation-muted-text);
+  background-color: var(--invitation-background);
+  color: var(--invitation-text);
+}
+.invitation-theme[data-custom-palette="true"] .wedding-template :is(
+  .wedding-hero, .story-section, .rsvp-section, .gift-section, .wedding-closing,
+  .timeline-heart, .wedding-countdown, .venue-map, .layout-filmstrip .module-gallery-images
+) { background-color: var(--invitation-secondary); color: var(--invitation-text); }
+.invitation-theme[data-custom-palette="true"] .wedding-template :is(
+  .wedding-month, .venue-event, .wedding-events article, .guestbook-entries blockquote,
+  .guestbook-entry, .letter-sheet, .letter-stamp, .letter-photograph, .journey-ticket,
+  .amour-letter, .amour-photo, .layout-polaroid figure, .layout-scrapbook figure, .rsvp-event
+) {
+  background-color: var(--invitation-surface);
+  color: var(--invitation-text);
+  border-color: var(--invitation-border);
+}
+.invitation-theme[data-custom-palette="true"] .wedding-template :is(h1, h2, h3, h4, .calendar-ornament, .wedding-closing > svg) { color: var(--invitation-heading); }
+.invitation-theme[data-custom-palette="true"] .wedding-template :is(.wedding-section-heading p, .demo-disclaimer, .countdown-grid span, .local-record, .wedding-closing p, .venue-details p) { color: var(--invitation-text); }
+.invitation-theme[data-custom-palette="true"] .wedding-template :is(
+  .calendar-day-special svg, .timeline-heart, .event-family, .venue-details svg,
+  .wedding-hero-link, .module-actions > :is(a, button), .botanical-wreath, .oriental-corner, .double-happiness
+) { color: var(--invitation-decorative); }
+.invitation-theme[data-custom-palette="true"] .wedding-template :is(
+  .traditional-hero::before, .traditional-hero-photo, .couple-grid .photo, .garden-portrait,
+  .journey-photo, .love-timeline article, .vow-masthead, .vow-footnote, .module-gallery figure
+) { border-color: var(--invitation-border); outline-color: var(--invitation-border); }
+.invitation-theme[data-custom-palette="true"] .love-timeline article::after { background-color: var(--invitation-border); }
+.invitation-theme[data-custom-palette="true"] .wedding-template :is(.wedding-button, .wedding-form button[type=submit]) {
+  background-color: var(--invitation-button-background);
+  border-color: var(--invitation-button-background);
+  color: var(--invitation-button-text);
+}
+.invitation-theme[data-custom-palette="true"] .wedding-template :is(input, textarea, select) {
+  background-color: var(--invitation-surface); color: var(--invitation-text); border-color: var(--invitation-border);
+}
+.invitation-theme[data-custom-palette="true"] .wedding-letter .venue-event { border-image: repeating-linear-gradient(45deg, var(--invitation-primary) 0 12px, var(--invitation-surface) 12px 24px, var(--invitation-dark) 24px 36px, var(--invitation-surface) 36px 48px) 8; }
+.invitation-theme[data-custom-palette="true"] .wedding-road-scene :is([fill="#688f78"], [fill="#c56c7e"], [fill="#c47480"], [fill="#4c6658"]) { fill: var(--invitation-primary); }
+.invitation-theme[data-custom-palette="true"] .wedding-road-scene :is([fill="#e2ece1"], [fill="#fff9f5"], [fill="#f3d9a1"]) { fill: var(--invitation-surface); }
+.invitation-theme[data-custom-palette="true"] .wedding-road-scene :is([stroke="#385d48"], [stroke="#bd7258"]) { stroke: var(--invitation-dark); }
+.invitation-theme[data-custom-palette="true"] .wedding-road-scene [stroke="#cdd8bc"] { stroke: var(--invitation-light); }
+.invitation-theme[data-custom-palette="true"] .wedding-road-scene [stroke="#fff9f5"] { stroke: var(--invitation-surface); }
+.invitation-theme[data-custom-palette="true"] .wedding-gift-box {
+  --gift-paper: var(--invitation-primary); --gift-ribbon: var(--invitation-light);
+  --gift-dark: var(--invitation-dark); --gift-light: var(--invitation-surface);
+}
+.invitation-theme[data-custom-palette="true"] .floating-wish-bubble { border-color: var(--invitation-border); }
+.invitation-theme[data-custom-palette="true"] .wedding-music-toggle {
+  background-color: var(--invitation-button-background); color: var(--invitation-button-text);
+  border-color: var(--invitation-border);
+}
+.invitation-theme:is([data-custom-palette="true"], [data-theme-variant]:not([data-theme-variant="original"])) .wedding-template :is(.dear-hero, .letter-hero, .journey-hero, .film-hero) {
+  background-color: var(--invitation-background);
+  color: var(--invitation-text);
+}
+.invitation-theme:is([data-custom-palette="true"], [data-theme-variant]:not([data-theme-variant="original"])) .wedding-template .dear-hero-note {
+  border-color: var(--invitation-border);
+}
+.invitation-theme[data-custom-palette="true"] .wedding-template .eternity-invitation,
+.invitation-theme[data-custom-palette="true"] .wedding-template .eternity-invitation :is(h1, p) { color: #fffaf0; }
+.invitation-theme[data-custom-palette="true"] .wedding-template .film-frame { border-color: var(--invitation-primary); }
+.invitation-theme:is([data-custom-palette="true"], [data-theme-variant]:not([data-theme-variant="original"])) .eternity-hero:has(.hero-background[data-overlay-mode="auto"][data-image-visible="true"]) .eternity-overlay {
+  background: linear-gradient(180deg, #17120f33, #17120f77 55%, #17120f99);
+}
+.invitation-theme:is([data-custom-palette="true"], [data-theme-variant]:not([data-theme-variant="original"])) .eternity-invitation {
+  text-shadow: 0 2px 6px #000, 0 0 18px #000;
+}
+.invitation-theme .wedding-template .eternity-hero:has(.hero-background[data-image-visible="false"]) .eternity-invitation,
+.invitation-theme .wedding-template .eternity-hero:has(.hero-background[data-image-visible="false"]) .eternity-invitation :is(h1, p, a) {
+  color: var(--invitation-text); text-shadow: none;
+}
+.invitation-theme .traditional-hero:has(.hero-background[data-image-visible="true"]) .traditional-invitation {
+  color: var(--invitation-cover-text); text-shadow: 0 1px 5px #000b;
+}
+.invitation-theme .traditional-hero:has(.hero-background[data-image-visible="true"]) .traditional-invitation :is(h1, p, .traditional-date, .hero-lunar-date, .wedding-hero-link) { color: var(--invitation-cover-text); }
+.invitation-theme .traditional-hero:has(.hero-background[data-image-visible="true"]) .traditional-invitation :is(.double-happiness, h1 > span) { color: var(--invitation-cover-decorative); }
+.invitation-theme .traditional-hero:has(.hero-background[data-image-visible="true"]) :is(.oriental-corner, .traditional-hero-photo),
+.invitation-theme .traditional-hero:has(.hero-background[data-image-visible="true"])::before { border-color: var(--invitation-cover-decorative); }
+@media (prefers-reduced-motion: reduce) {
+  .template-cover[data-theme-variant], .template-cover[data-theme-variant] > div,
+  .invitation-theme :is(.wedding-template, section, article, blockquote, h1, h2, h3, p, button, input, textarea) { transition: none; }
+}

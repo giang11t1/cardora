@@ -1,0 +1,69 @@
+import { publishingPackages } from "../config/publishing-packages.ts";
+import { templatePlanMetadata } from "../config/payment-entitlement-metadata.ts";
+
+export type TemplateCategory = "Truyền thống" | "Sang trọng" | "Tối giản";
+export type TemplateSlug = "hy-su" | "the-eternity" | "dear-love" | "love-letter" | "our-film" | "just-married" | "the-vow" | "secret-garden" | "amour";
+
+export interface TemplateInfo {
+  slug: TemplateSlug;
+  name: string;
+  category: TemplateCategory;
+  description: string;
+  image: string;
+  price: number;
+  badge?: string;
+  colors: string[];
+  theme: { accent: string; background: string; text: string };
+}
+
+export function getTemplatePackage(slug: TemplateSlug) {
+  const minimumPlan = templatePlanMetadata[slug]?.minimumPlan;
+  const plan = publishingPackages.find(
+    (item) => item.id === minimumPlan
+  );
+
+  if (!plan) {
+    throw new Error(`Missing plan configuration for template: ${slug}`);
+  }
+
+  return plan;
+}
+
+export const templates: TemplateInfo[] = [
+  { slug: "hy-su", name: "Hỷ Sự", category: "Truyền thống", description: "Nét son truyền thống, gửi trọn lời hỷ. Dành cho ngày vui đậm bản sắc Việt.", image: "/images/flowers.jpg", price: getTemplatePackage("hy-su").price, colors: ["#8c252b", "#c7a35f", "#f6e9d2"], theme: { accent: "#85252d", background: "#fff7e8", text: "#702329" } },
+  { slug: "the-eternity", name: "The Eternity", category: "Sang trọng", description: "Một bản tình ca vượt thời gian. Tinh tế trong từng khoảng trắng và nét chữ.", image: "/images/wedding-hero.jpg", price: getTemplatePackage("the-eternity").price, badge: "Được yêu thích", colors: ["#b29a70", "#f3ece0", "#5e5449", "#202334", "#18362e"], theme: { accent: "#77613e", background: "#faf6ef", text: "#423b31" } },
+  { slug: "dear-love", name: "Dear Love", category: "Tối giản", description: "Nhẹ nhàng như một lá thư tay. Lưu lại những điều giản dị mà thật đẹp.", image: "/images/couple.jpg", price: getTemplatePackage("dear-love").price, badge: "Mẫu mới", colors: ["#75816a", "#e5e3d9", "#c7b8ad"], theme: { accent: "#49553b", background: "#f6f5f0", text: "#302f29" } },
+  { slug: "love-letter", name: "Love Letter", category: "Sang trọng", description: "Lá thư viết tay và cánh hồng, gửi một lời hẹn thật dịu dàng.", image: "/images/table.jpg", price: getTemplatePackage("love-letter").price, colors: ["#8b4b55", "#fff4ec"], theme: { accent: "#834551", background: "#fff4ec", text: "#50333a" } },
+  { slug: "our-film", name: "Our Film", category: "Tối giản", description: "Thước phim của hai chúng mình, với từng khung hình đáng nhớ.", image: "/images/wedding-hero.jpg", price: getTemplatePackage("our-film").price, colors: ["#242925", "#e5d7bd"], theme: { accent: "#d0b886", background: "#222622", text: "#f4ead8" } },
+  { slug: "just-married", name: "Just Married", category: "Tối giản", description: "Chuyến xe hạnh phúc đi qua hai mái nhà, cùng đến một ngày vui.", image: "/images/celebration.jpg", price: getTemplatePackage("just-married").price, colors: ["#5b7467", "#fff8e8", "#bd7258"], theme: { accent: "#4c6658", background: "#fff8e8", text: "#364c40" } },
+  { slug: "the-vow", name: "The Vow", category: "Sang trọng", description: "Một lời thề qua những trang tạp chí, tối giản và đầy cá tính.", image: "/images/couple.jpg", price: getTemplatePackage("the-vow").price, colors: ["#463b34", "#f2eee5"], theme: { accent: "#4d3e35", background: "#f2eee5", text: "#302b26" } },
+  { slug: "secret-garden", name: "Secret Garden", category: "Sang trọng", description: "Khu vườn riêng của hai người, nơi hoa nở cùng lời hẹn.", image: "/images/flowers.jpg", price: getTemplatePackage("secret-garden").price, colors: ["#43664c", "#edf3e6", "#d9b4a0"], theme: { accent: "#43664c", background: "#edf3e6", text: "#2c4935" } },
+  { slug: "amour", name: "Amour", category: "Sang trọng", description: "Nét mực hồng, dải lụa mềm và một tình yêu được viết thành lời.", image: "/images/ceremony.jpg", price: getTemplatePackage("amour").price, colors: ["#8f344b", "#fff0f2"], theme: { accent: "#8f344b", background: "#fff0f2", text: "#64313e" } },
+];
+
+const planDescriptions = {
+  basic: "Một lời mời đẹp, một ngày đáng nhớ.",
+  premium: "Mọi điều cần cho ngày chung đôi.",
+  luxury: "Câu chuyện của bạn, theo cách của bạn.",
+} as const;
+
+export const plans = publishingPackages.map((plan) => ({
+  id: plan.id,
+  name: plan.name,
+  price: plan.price,
+  description: planDescriptions[plan.id],
+  features: [
+    ...plan.features,
+    `Album tối đa ${plan.photoLimit} ảnh`,
+    `Website trong ${plan.validity}`,
+  ],
+  popular: plan.id === "premium",
+}));
+
+export function currency(value: number) {
+  return new Intl.NumberFormat("vi-VN").format(value) + "₫";
+}
+
+export function getTemplate(slug: string) {
+  return templates.find((template) => template.slug === slug);
+}

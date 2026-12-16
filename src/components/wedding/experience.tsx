@@ -1,0 +1,99 @@
+"use client";
+
+import { Suspense, useEffect, useMemo, useState } from "react";
+import { draftSchema, useDemoStorage } from "@/lib/demo-store";
+import { applyDraft, createInitialDraft } from "@/lib/draft";
+import { templateRegistry } from "@/lib/template-registry";
+import type { TemplateInfo } from "@/lib/catalog";
+import { readableAccent, type WeddingData } from "@/lib/wedding";
+import { savedArtworkSchema } from "@/lib/atelier";
+import { InvitationArtwork } from "../atelier/artwork";
+import { PersonalizedGreeting } from "./personalized-greeting";
+import { DemoPlaybackController } from "./DemoPlaybackController";
+import { demoInteractionKey } from "@/lib/preview-message-types";
+import { projectWeddingData, resolveWeddingDocument } from "@/lib/wedding-document";
+import { AnimationProvider } from "./animation/AnimationProvider";
+import { AnimatedSection } from "./animation/AnimatedSection";
+import { OpeningAnimation } from "./animation/OpeningAnimation";
+import { AmbientEffects } from "./effects/AmbientEffects";
+import { FloatingGuestbook } from "./effects/FloatingGuestbook";
+import { useRsvpVisible } from "./effects/use-rsvp-visible";
+import { WeddingGuestbookProvider } from "./effects/WeddingGuestbookProvider";
+import { WeddingMusicPlayer } from "./music/WeddingMusicPlayer";
+import { WeddingMotionControl } from "./animation/WeddingMotionControl";
+import { invitationImageKey, invitationImageOverridesSchema } from "@/lib/invitation-images";
+import { InvitationImageProvider } from "./InvitationPhoto";
+import { DemoHeader } from "./DemoHeader";
+import { nameSchema } from "@/lib/publishing-validation";
+import { InvitationTextProvider, InvitationText } from "./InvitationText";
+import { useInvitationVariant } from "../templates/template-theme";
+import { useVariantPresentation } from "../templates/use-variant-presentation";
+import { themeVariables } from "@/lib/template-themes";
+import { freshInvitationWedding } from "@/lib/wedding-drafts";
+import { CardoraBranding } from "./CardoraBranding";
+import { GiftPreviewContext } from "./gifts/GiftPreviewContext";
+import "@/app/template-themes.css";
+
+export function WeddingExperience({ template, wedding, embed = false, detailPreview = false, themeVariant, readOnly = false, autoPreview = false, previewSession = null, storageId, returnTo, editorPreview = false, freshEditor = false, published = false, legacyBranding = false }: { template: TemplateInfo; wedding: WeddingData; embed?: boolean; detailPreview?: boolean; themeVariant?: string | null; readOnly?: boolean; autoPreview?: boolean; previewSession?: string | null; storageId?: string; returnTo?: string | null; editorPreview?: boolean; freshEditor?: boolean; published?: boolean; legacyBranding?: boolean }) {
+  const [opened, setOpened] = useState(embed || editorPreview);
+  useEffect(() => {
+    if (!editorPreview) return;
+    const previewRoot = document.querySelector<HTMLElement>('.invitation-theme[data-continuous-editor="true"]');
+    if (!previewRoot) return;
+    previewRoot.dataset.editorPreviewHydrated = "true";
+    window.dispatchEvent(new Event("hy-editor-preview-hydrated"));
+    return () => { delete previewRoot.dataset.editorPreviewHydrated; };
+  }, [editorPreview]);
+  const rsvpVisible = useRsvpVisible();
+  const showcase = embed || readOnly;
+  const baseWedding = useMemo(() => freshEditor && !storageId && !showcase && !published ? freshInvitationWedding(template) : wedding, [freshEditor, storageId, showcase, published, template, wedding]);
+  const initial = useMemo(() => {
+    return createInitialDraft(baseWedding);
+  }, [baseWedding]);
+  const storage = useDemoStorage(embed ? `hy:preview-settings:${template.slug}` : `hy:draft:${storageId ?? template.slug}`, draftSchema, initial);
+  const artwork = useDemoStorage(embed ? `hy:preview-artwork:${template.slug}` : `hy:artwork:${storageId ?? template.slug}:v1`, savedArtworkSchema, null);
+  const presentation = useVariantPresentation(template, baseWedding, embed ? `preview:${template.slug}` : storageId ?? template.slug, !showcase);
+  useEffect(() => {
+    if (editorPreview) window.dispatchEvent(new CustomEvent("hy-editor-preview-committed", {
+      detail: { draft: JSON.stringify(storage.value), presentation: JSON.stringify(presentation.value) },
+    }));
+  }, [editorPreview, storage.value, presentation.value]);
+  const presentationDefault = presentation.initial;
+  const previewVariant = useInvitationVariant(template.slug, themeVariant);
+  const imageOverrides = useDemoStorage(invitationImageKey(storageId ?? template.slug), invitationImageOverridesSchema, {});
+  const projectName = useDemoStorage(`hy:project-name:${storageId ?? template.slug}:v1`, nameSchema, `Thiệp cưới ${template.name}`);
+  const draftData = showcase ? wedding : applyDraft(baseWedding, storage.value);
+  const legacyData = !showcase && !published && (editorPreview || autoPreview || !!storageId || returnTo?.startsWith("/editor/")) && draftData.gift.demo
+    ? { ...draftData, gift: { ...draftData.gift, demo: false } }
+    : draftData;
+  const settings = resolveWeddingDocument(legacyData, showcase ? { ...presentationDefault, themeVariant: previewVariant } : presentation.value, template.slug);
+  const data = projectWeddingData(legacyData, settings);
+  const cover = showcase || settings.useTemplateHero ? null : artwork.value;
+  const accent = readableAccent(data.theme.accent);
+  const customPalette = settings.invitationTheme.custom ? settings.themeTokens : null;
+  const Template = templateRegistry[template.slug];
+  return <GiftPreviewContext.Provider value={!published && !showcase && (editorPreview || autoPreview)}><WeddingGuestbookProvider initialEntries={data.guestbook.entries} allowSubmissions={settings.liveWishes.guestbookEnabled && settings.liveWishes.allowSubmissions} editor={editorPreview}><InvitationTextProvider elements={showcase ? {} : settings.textElements} editor={editorPreview}><AnimationProvider slug={template.slug} document={settings}>
+    {opened && !embed && !editorPreview && !published && <DemoHeader template={template} storageId={storageId} returnTo={returnTo} themeVariant={settings.resolvedThemeVariant} draft={readOnly ? initial : storage.value} projectName={projectName.value} errors={[storage.error, artwork.error, presentation.error, projectName.error, imageOverrides.error]} saveDraft={() => readOnly || storage.save(storage.value)} />}
+    {!showcase && storage.error && <div className="demo-storage-error form-error" role="alert">{storage.error}<button onClick={storage.reset}>Xóa bản lưu</button></div>}
+    {!showcase && artwork.error && <div className="demo-storage-error form-error" role="alert">{artwork.error}<button onClick={artwork.reset}>Xóa trang bìa lỗi</button></div>}
+    {opened && <DemoPlaybackController slug={template.slug} session={previewSession} embed={embed} autoPreview={autoPreview} musicAvailable={data.music.enabled && settings.music.enabled && !!settings.music.trackId} />}
+    {opened && !detailPreview && <WeddingMotionControl />}
+    {opened && <AmbientEffects />}
+    <div className="invitation-theme" data-custom-palette={customPalette ? "true" : undefined} data-continuous-editor={editorPreview ? "true" : undefined} data-editor-opening-hidden={editorPreview && !data.sections.hero ? "true" : undefined} data-template={template.slug} data-rsvp-visible={rsvpVisible} data-theme-variant={settings.resolvedThemeVariant} data-live-wishes-enabled={settings.liveWishes.enabled && settings.effects.guestbook} style={{ ...themeVariables(customPalette ?? settings.themeTokens), "--wedding-accent": data.theme.accent, "--wedding-accent-text": customPalette?.heading ?? accent.text, "--wedding-button-text": customPalette?.buttonText ?? accent.buttonText, "--wedding-background": customPalette?.background ?? data.theme.background, "--wedding-text": customPalette?.text ?? data.theme.text } as React.CSSProperties}>
+    <InvitationImageProvider value={showcase ? {} : imageOverrides.value}>
+    {!opened && <OpeningAnimation style={settings.effects.opening} data={data} onOpen={() => { window.scrollTo({ top: 0, behavior: "instant" }); setOpened(true); }} />}
+    {opened && <main id="main-content">
+      {!embed && <Suspense fallback={null}><PersonalizedGreeting /></Suspense>}
+      {(!data.sections.hero || cover) && <h1 className="sr-only">Thiệp cưới {data.couple.groom.name} và {data.couple.bride.name}</h1>}
+        {cover && (data.sections.hero || editorPreview) && <AnimatedSection section="hero"><section className="saved-artwork-hero"><div className="saved-artwork-wrap"><InvitationArtwork document={editorPreview && !data.sections.hero ? { ...cover, layers: cover.layers.filter((layer) => layer.binding !== "headline") } : cover} data={data} invitationImage /></div><p>Trang bìa tùy chỉnh · Bản demo</p></section></AnimatedSection>}
+        <Template data={cover || editorPreview ? { ...data, sections: { ...data.sections, hero: !cover } } : data} storageKey={demoInteractionKey(template.slug, data.id, showcase, storageId)} />
+    </main>}
+    </InvitationImageProvider>
+    {data.music.enabled && <WeddingMusicPlayer settings={settings.music} openingLocked={!opened} />}
+    {opened && data.guestbook.enabled && settings.liveWishes.enabled && settings.effects.guestbook && (editorPreview || settings.liveWishes.guestbookEnabled) && <FloatingGuestbook settings={customPalette && !presentation.value.liveWishes ? { ...settings.liveWishes, backgroundColor: customPalette.wishBubbleBackground, textColor: customPalette.wishBubbleText } : settings.liveWishes} rsvpVisible={rsvpVisible} editor={editorPreview} demo={!published} />}
+    </div>
+    {!showcase && presentation.error && <p className="demo-storage-error form-error" role="alert">{presentation.error}</p>}
+    {!showcase && imageOverrides.error && <p className="demo-storage-error form-error" role="alert">{imageOverrides.error}</p>}
+    {opened && (!settings.removeBranding || legacyBranding || (!published && !embed)) && <footer className="wedding-footer">{(!settings.removeBranding || legacyBranding) && <CardoraBranding legacy={legacyBranding} />}{!published && !embed && <InvitationText as="p" textId="footer.disclaimer">Dữ liệu hư cấu · Ảnh minh họa · Không nhận thanh toán</InvitationText>}</footer>}
+  </AnimationProvider></InvitationTextProvider></WeddingGuestbookProvider></GiftPreviewContext.Provider>;
+}

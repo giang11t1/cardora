@@ -1,0 +1,39 @@
+"use client";
+
+import Image from "next/image";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { ImageOff } from "lucide-react";
+import { localImageRepository } from "@/lib/wedding-images";
+
+const ImageOverrides = createContext<Record<string, string>>({});
+export function useInvitationImageOverride(id: string) {
+  return useContext(ImageOverrides)[id];
+}
+export function InvitationImageProvider({ value, children }: { value: Record<string, string>; children: ReactNode }) {
+  return <ImageOverrides.Provider value={value}>{children}</ImageOverrides.Provider>;
+}
+
+export function InvitationPhoto({ src, alt, imageId = "hero", className = "", sizes = "(max-width: 768px) 100vw, 50vw", preload = false }: { src: string; alt: string; imageId?: string; className?: string; sizes?: string; preload?: boolean }) {
+  const overrides = useContext(ImageOverrides);
+  const source = overrides[imageId] ?? src;
+  return <div className={`photo ${className}`} data-invitation-image-id={imageId}>
+    <InvitationPhotoContent key={source} source={source} alt={alt} sizes={sizes} preload={preload} />
+  </div>;
+}
+
+function InvitationPhotoContent({ source, alt, sizes, preload }: { source: string; alt: string; sizes: string; preload: boolean }) {
+  const [local, setLocal] = useState<{ source: string; url?: string; error?: string } | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  useEffect(() => {
+    if (!source.startsWith("local-image:")) return;
+    let active = true;
+    let url: string | undefined;
+    localImageRepository.read(source).then((blob) => {
+      if (active) { url = URL.createObjectURL(blob); setLocal({ source, url }); }
+    }).catch((error: unknown) => { if (active) setLocal({ source, error: error instanceof Error ? error.message : "Không đọc được ảnh." }); });
+    return () => { active = false; if (url) URL.revokeObjectURL(url); };
+  }, [source]);
+  const result = local?.source === source ? local : null;
+  const resolved = source.startsWith("local-image:") ? result?.url : source;
+  return failed === source || result?.error ? <div className="photo-fallback" role="img" aria-label={alt}><ImageOff size={24} /><span>{result?.error ?? "Không tải được ảnh"}</span></div> : resolved && <Image src={resolved} alt={alt} fill sizes={sizes} preload={preload} unoptimized={source.startsWith("local-image:")} onError={() => setFailed(source)} />;
+}

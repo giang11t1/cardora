@@ -1,0 +1,133 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
+import { createHash, timingSafeEqual } from "node:crypto";
+import ts from "typescript";
+import { z } from "zod";
+
+function load(path, imports, env) {
+  const code = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const loadedModule = { exports: {} };
+  vm.runInThisContext(`(function(require,module,exports,process){${code}\n})`)((name) => {
+    if (Object.hasOwn(imports, name)) return imports[name];
+    throw new Error(`Unexpected dependency ${name}`);
+  }, loadedModule, loadedModule.exports, { env });
+  return loadedModule.exports;
+}
+
+function route(recover, env = { NODE_ENV: "development", CRON_SECRET: "test-secret" }) {
+  return load("../src/app/api/cron/payment-recovery/route.ts", {
+    "node:crypto": { createHash, timingSafeEqual },
+    "@/lib/payment-fulfillment-recovery": { recoverPaymentFulfillments: recover },
+  }, env);
+}
+
+function request(authorization) {
+  return new Request("http://localhost:3000/api/cron/payment-recovery", {
+    headers: authorization === undefined ? {} : { authorization },
+  });
+}
+
+async function check(response, status, body) {
+  assert.equal(response.status, status);
+  assert.match(response.headers.get("cache-control"), /no-store/);
+  assert.deepEqual(await response.json(), body);
+}
+
+test("requires the configured bearer credential without a customer session", async () => {
+  let calls = 0;
+  const api = route(async () => { calls++; return { dispatched: 0, completed: 0, pending: 0 }; });
+  for (const header of [undefined, "", "Bearer wrong", "Basic test-secret", "Bearer test-secret-extra"]) {
+    const response = await api.GET(request(header));
+    assert.equal(response.headers.get("www-authenticate"), "Bearer");
+    await check(response, 401, { error: "Unauthorized." });
+  }
+  assert.equal(calls, 0);
+  await check(await api.GET(request("Bearer test-secret")), 200, { dispatched: 0, completed: 0, pending: 0 });
+  assert.equal(calls, 1);
+});
+
+test("missing secret fails closed and production is disabled", async () => {
+  let calls = 0;
+  for (const secret of [undefined, "", "   "]) {
+    const api = route(async () => { calls++; }, { NODE_ENV: "development", CRON_SECRET: secret });
+    await check(await api.GET(request("Bearer test-secret")), 503, { error: "Recovery is unavailable." });
+  }
+  const api = route(async () => { calls++; }, { NODE_ENV: "production", CRON_SECRET: "test-secret" });
+  await check(await api.GET(request("Bearer test-secret")), 404, { error: "Not found." });
+  assert.equal(calls, 0);
+});
+
+test("awaits recovery and only returns sanitized counts", async () => {
+  let finish;
+  const api = route(() => new Promise((resolve) => { finish = resolve; }));
+  let settled = false;
+  const response = api.GET(request("Bearer test-secret")).then((value) => { settled = true; return value; });
+  await Promise.resolve();
+  assert.equal(settled, false);
+  finish({ dispatched: 2, completed: 1, pending: 1, customer: "private", assetPath: "private" });
+  await check(await response, 200, { dispatched: 2, completed: 1, pending: 1 });
+});
+
+test("service failures are retryable and do not expose internal errors", async () => {
+  const api = route(async () => { throw new Error("private provider details"); });
+  await check(await api.GET(request("Bearer test-secret")), 503, { error: "Recovery is temporarily unavailable." });
+});
+
+test("HEAD does not dispatch recovery", async () => {
+  let calls = 0;
+  const response = route(async () => { calls++; }).HEAD();
+  assert.equal(response.status, 405);
+  assert.equal(response.headers.get("allow"), "GET");
+  assert.match(response.headers.get("cache-control"), /no-store/);
+  assert.equal(calls, 0);
+});
+
+test("concurrent authorized requests delegate to the shared dispatch and await fulfillment", async () => {
+  const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  let dispatched = false, finish;
+  const fulfilled = [];
+  const recover = load("../src/lib/payment-fulfillment-recovery.ts", {
+    "server-only": {}, zod: { z },
+    "@/lib/supabase/admin": { adminSupabase: () => ({ rpc: async () => {
+      if (dispatched) return { data: [], error: null };
+      dispatched = true;
+      return { data: [id], error: null };
+    } }) },
+    "@/lib/payment-fulfillment": { fulfillPayment: async (orderId) => {
+      fulfilled.push(orderId);
+      await new Promise((resolve) => { finish = resolve; });
+      return { status: "completed" };
+    } },
+  }, { NODE_ENV: "development" }).recoverPaymentFulfillments;
+  const api = route(recover);
+  const first = api.GET(request("Bearer test-secret"));
+  const second = api.GET(request("Bearer test-secret"));
+  await check(await second, 200, { dispatched: 0, completed: 0, pending: 0 });
+  assert.deepEqual(fulfilled, [id]);
+  finish();
+  await check(await first, 200, { dispatched: 1, completed: 1, pending: 0 });
+});
+
+test("proxy exempts only the scheduler path from customer authentication", async () => {
+  let calls = 0;
+  let adminCalls = 0;
+  const proxy = load("../src/proxy.ts", {
+    "@supabase/ssr": { createServerClient: () => ({ auth: { getClaims: async () => { calls++; } } }) },
+    "next/server": { NextResponse: { next: () => ({ cookies: { set() {} }, headers: new Headers() }), json: (body, options) => Response.json(body, options) } },
+    "@/lib/supabase/config": { supabaseConfig: () => ({ url: "http://localhost", key: "public" }) },
+    "@/lib/admin-authorization": { authorizeAdmin: async () => { adminCalls++; return { status: "forbidden" }; } },
+  }, {}).proxy;
+  const req = (pathname) => ({ nextUrl: { pathname }, cookies: { getAll: () => [] } });
+  await proxy(req("/api/cron/payment-recovery"));
+  assert.equal(calls, 0);
+  await proxy(req("/api/cron/payment-recovery/other"));
+  assert.equal(calls, 1);
+  const denied = await proxy(req("/api/admin/payments"));
+  assert.equal(denied.status, 403);
+  assert.equal(adminCalls, 1);
+  assert.equal(calls, 1);
+});

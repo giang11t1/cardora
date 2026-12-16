@@ -1,0 +1,5 @@
+Noto Emoji 3D images, copyright Google LLC.
+Source: https://github.com/googlefonts/noto-emoji/tree/3f09871afd5de7289104b2feb6192f5c196af32a/3D/png/128
+Files: emoji_u1f38a.png and emoji_u1f98b.png, unmodified.
+Licensed under the Apache License, Version 2.0:
+https://www.apache.org/licenses/LICENSE-2.0

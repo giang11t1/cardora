@@ -5,7 +5,7 @@ import { findPaymentOrderByProviderCode, recordPaymentEvent } from "@/lib/paymen
 import { PaymentStatusError, reconcilePaymentStatus } from "@/lib/payment-status";
 
 const webhookSchema = z.object({
-  code: z.string(), desc: z.string(), success: z.boolean(),
+  code: z.string(), desc: z.string(), success: z.boolean().optional(),
   signature: z.string().regex(/^[a-f0-9]{64}$/),
   data: z.object({
     orderCode: z.number().int().safe().positive(), amount: z.number().int().safe().positive(),
@@ -23,12 +23,21 @@ const webhookFieldPaths = new Set([
   ...Object.keys(webhookSchema.shape.data.shape).map((field) => `data.${field}`),
 ]);
 
+function successFieldInfo(payload: unknown) {
+  if (payload === null || typeof payload !== "object" || !Object.hasOwn(payload, "success")) {
+    return { present: false, type: "missing" };
+  }
+  const value = (payload as Record<string, unknown>).success;
+  return { present: true, type: value === null ? "null" : Array.isArray(value) ? "array" : typeof value };
+}
+
 function isWebhookPayload(payload: unknown): payload is z.infer<typeof webhookSchema> {
   const result = webhookSchema.safeParse(payload);
   if (!result.success) {
     console.warn({
       stage: "schema_validation",
       code: "INVALID_WEBHOOK_SCHEMA",
+      success: successFieldInfo(payload),
       issues: result.error.issues.slice(0, 20).map((issue) => {
         const path = issue.path.join(".");
         return { path: webhookFieldPaths.has(path) ? path : "$", code: issue.code };
@@ -36,6 +45,11 @@ function isWebhookPayload(payload: unknown): payload is z.infer<typeof webhookSc
     });
   }
   return result.success;
+}
+
+function verifyWebhook(provider: ReturnType<typeof payosClient>, payload: z.infer<typeof webhookSchema>) {
+  // SDK 2.0.6 requires success in its type but verifies only the original data and signature.
+  return provider.webhooks.verify(payload as Parameters<typeof provider.webhooks.verify>[0]);
 }
 
 export async function POST(request: Request) {
@@ -68,16 +82,16 @@ export async function POST(request: Request) {
   try { provider = payosClient(); }
   catch { return Response.json({ error: "Service unavailable." }, { status: 503, headers }); }
   let data: Awaited<ReturnType<typeof provider.webhooks.verify>>;
-  try { data = await provider.webhooks.verify(payload); }
+  try { data = await verifyWebhook(provider, payload); }
   catch {
-    console.warn({ stage: "signature_verification", code: "WEBHOOK_VERIFICATION_FAILED" });
+    console.warn({ stage: "signature_verification", code: "WEBHOOK_VERIFICATION_FAILED", success: successFieldInfo(payload) });
     return Response.json({ error: "Invalid webhook." }, { status: 400, headers });
   }
 
   if (data.orderCode === 123 && data.amount === 3000 && data.currency === "VND"
     && data.description === "VQRIO123" && data.reference === "TF230204212323"
     && data.paymentLinkId === "124c33293c43417ab7879e14c8d9eb18" && data.code === "00") {
-    console.info({ stage: "confirmation_sample", code: "SIGNED_SAMPLE_RECOGNIZED" });
+    console.info({ stage: "confirmation_sample", code: "SIGNED_SAMPLE_RECOGNIZED", success: successFieldInfo(payload) });
     return Response.json({ received: true }, { headers });
   }
   try {

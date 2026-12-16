@@ -148,6 +148,56 @@ test("signed registration sample acknowledges without looking up or modifying an
   assert.equal((await h.post(request({ ...(await signed(sample)), signature: "0".repeat(64) }))).status, 400);
 });
 
+test("production confirmation without success verifies the original signed payload and has no side effects", async () => {
+  const logs = [];
+  const h = harness({ logger: { warn: (entry) => logs.push(entry), info: (entry) => logs.push(entry) } });
+  const payload = await signed({ ...sample, extraSignedField: "preserved" });
+  delete payload.success;
+  payload.extraWrapperField = "preserved";
+  process.env.NODE_ENV = "production";
+  try {
+    assert.equal((await h.post(request(payload))).status, 200);
+    assert.deepEqual(h.verifiedWebhook, payload);
+    assert.equal(h.verifies, 1);
+    assert.equal(h.lookups + h.gets + h.writes.length + h.events.size + h.fulfillments.length + h.publications, 0);
+    assert.deepEqual(logs[0], { stage: "confirmation_sample", code: "SIGNED_SAMPLE_RECOGNIZED",
+      success: { present: false, type: "missing" } });
+    assert.equal((await h.post(request({ ...payload, signature: "0".repeat(64) }))).status, 400);
+    assert.equal((await h.post(request({ ...payload, data: { ...payload.data, amount: 3001 } }))).status, 400);
+    assert.equal(h.lookups + h.gets + h.writes.length + h.events.size + h.fulfillments.length + h.publications, 0);
+  } finally { process.env.NODE_ENV = "development"; }
+});
+
+test("success is optional but rejects non-boolean types with safe diagnostics", async () => {
+  const logs = [];
+  const h = harness({ logger: { warn: (entry) => logs.push(entry), info: (entry) => logs.push(entry) } });
+  const payload = await signed(sample);
+  for (const [value, type] of [[null, "null"], ["private-success-value", "string"], [0, "number"], [{}, "object"], [[], "array"]]) {
+    assert.equal((await h.post(request({ ...payload, success: value }))).status, 400);
+    const log = logs.at(-1);
+    assert.equal(log.stage, "schema_validation");
+    assert.deepEqual(log.success, { present: true, type });
+    assert.deepEqual(log.issues, [{ path: "success", code: "invalid_type" }]);
+  }
+  assert.equal(h.verifies + h.lookups + h.gets + h.writes.length + h.events.size + h.fulfillments.length, 0);
+  assert.doesNotMatch(JSON.stringify(logs), /private-success-value/);
+  assert.equal((await h.post(request({ ...payload, success: false }))).status, 200);
+  assert.deepEqual(logs.at(-1).success, { present: true, type: "boolean" });
+});
+
+test("signed real payment without success retains reconciliation and idempotency", async () => {
+  const h = harness();
+  const payload = await signed();
+  delete payload.success;
+  for (let i = 0; i < 2; i++) assert.equal((await h.post(request(payload))).status, 200);
+  assert.deepEqual(h.verifiedWebhook, payload);
+  assert.equal(h.gets, 2);
+  assert.equal(h.writes.length, 2);
+  assert.equal(h.writes[0].eventKey, h.writes[1].eventKey);
+  assert.equal(h.publications, 1);
+  assert.deepEqual([...h.events.values()].sort(), ["payment.verified", "payment.webhook"]);
+});
+
 test("confirmation accepts optional fields omitted, null or empty and verifies all original signed fields", async () => {
   const optional = ["counterAccountBankId", "counterAccountBankName", "counterAccountName",
     "counterAccountNumber", "virtualAccountName", "virtualAccountNumber"];

@@ -15,6 +15,8 @@ import { projectWeddingData, resolveWeddingDocument } from "@/lib/wedding-docume
 import { Logo } from "../logo";
 import { QuickImages } from "./quick-images";
 import { PublishingDialog } from "./publishing-dialog";
+import { RepublishingDialog } from "./republishing-dialog";
+import { editorPublicationLabel, publicationStateSchema, republicationResultSchema, type InvitationPublicationState, type RepublicationResult } from "@/lib/invitation-publication";
 import { scrollToGalleryImage, useGallerySelection } from "./gallery-selection";
 import { invitationImageKey, invitationImageOverridesSchema, invitationImages } from "@/lib/invitation-images";
 import { localImageRepository } from "@/lib/wedding-images";
@@ -47,6 +49,7 @@ import type { PaymentPlanKey } from "@/lib/payment-plans";
 import type { WeddingDraft } from "@/lib/wedding-draft-schema";
 import { publishLoginUrl, publishSession } from "@/lib/publish-auth";
 import { useAccountSession } from "../auth/AccountNav";
+import { InvitationSaveError, updateInvitationDraft } from "@/lib/invitation-save";
 
 const MOBILE_VIEWPORT_WIDTH = 390;
 const MOBILE_PREVIEW_WIDTH = 460;
@@ -115,23 +118,85 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
   const [quickOpen, setQuickOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishingInvitationId, setPublishingInvitationId] = useState<string | undefined>();
+  const [publication, setPublication] = useState<InvitationPublicationState | null>(null);
+  const [publicationLoading, setPublicationLoading] = useState(!!cloud);
+  const [localChangeCount, setLocalChangeCount] = useState(0);
+  const [savedChangeCount, setSavedChangeCount] = useState(0);
+  const [savedEditorRevision, setSavedEditorRevision] = useState<string | null>(cloud?.editorRevision ?? null);
+  const editorRevision = canonicalJson([template.slug, name ?? projectName.value, liveDraft, artwork.value, presentation.value, overrides.value]);
+  const hasLocalChanges = savedEditorRevision !== null ? editorRevision !== savedEditorRevision : localChangeCount !== savedChangeCount || name !== null;
   const [mode, setMode] = useState<"mobile" | "desktop">("mobile");
   const [zoom, setZoom] = useState(100);
   const revision = 0;
   const [notice, setNotice] = useState("");
   const [saveStatus, setSaveStatus] = useState<SaveStatus>(cloud ? "saved" : "local");
   const saving = useRef(false);
+  const activeSave = useRef<Promise<CloudIdentity | false> | null>(null);
+  const latestSave = useRef<(forPublishing: boolean) => Promise<CloudIdentity | false>>(async () => false);
+  const [saveConflict, setSaveConflict] = useState(false);
   const publishingInFlight = useRef(false);
   const changeVersion = useRef(0);
   const syncedVersion = useRef(0);
   const identity = useRef<CloudIdentity | undefined>(cloud);
-  const markChanged = () => { changeVersion.current++; setSaveStatus((status) => status === "saved" ? "unsynced" : status); };
+  const markChanged = () => { changeVersion.current++; setLocalChangeCount(changeVersion.current); setSaveStatus((status) => status === "saved" ? "unsynced" : status); };
   useEffect(() => {
-    const changed = () => { changeVersion.current++; setSaveStatus((status) => status === "saved" ? "unsynced" : status); };
+    const changed = () => { changeVersion.current++; setLocalChangeCount(changeVersion.current); setSaveStatus((status) => status === "saved" ? "unsynced" : status); };
     window.addEventListener("hy-studio-storage", changed);
     window.addEventListener("storage", changed);
     return () => { window.removeEventListener("hy-studio-storage", changed); window.removeEventListener("storage", changed); };
   }, []);
+  const refreshPublication = async (id = identity.current?.id, acceptPublishedRevision = false) => {
+    if (!id) return null;
+    const response = await fetch(`/api/invitations/${id}/publication`, { cache: "no-store" });
+    if (!response.ok) throw new Error("Không tải được trạng thái xuất bản. Hãy thử lại.");
+    const state = publicationStateSchema.parse(await response.json());
+    setPublication(state);
+    if (acceptPublishedRevision && identity.current?.id === id && state.draftRevision === identity.current.draftRevision) {
+      identity.current = { ...identity.current, updatedAt: state.updatedAt };
+      const client = browserSupabase();
+      const { data: { user } } = client ? await client.auth.getUser() : { data: { user: null } };
+      if (user?.id === identity.current.ownerId) localStorage.setItem(`hy:cloud-invitation:${user.id}:${storageId ?? template.slug}`, JSON.stringify(identity.current));
+    }
+    return state;
+  };
+  const refreshPublicationRef = useRef(refreshPublication);
+  useLayoutEffect(() => { refreshPublicationRef.current = refreshPublication; });
+  useEffect(() => {
+    let active = true;
+    const timer = window.setTimeout(() => {
+      void (async () => {
+        let id = cloud?.id;
+        if (!id) {
+          const client = browserSupabase();
+          if (!client) return;
+          const { data: { user } } = await client.auth.getUser();
+          if (!user) return;
+          const raw = localStorage.getItem(`hy:cloud-invitation:${user.id}:${storageId ?? template.slug}`);
+          if (!raw) return;
+          const mapping: unknown = JSON.parse(raw);
+          if (!mapping || typeof mapping !== "object" || !("id" in mapping) || typeof mapping.id !== "string"
+            || !isDraftId(mapping.id) || !("ownerId" in mapping) || mapping.ownerId !== user.id) throw new Error("Thông tin thiệp đã lưu không hợp lệ.");
+          id = mapping.id;
+          if ("updatedAt" in mapping && typeof mapping.updatedAt === "string" && "draftRevision" in mapping && typeof mapping.draftRevision === "string") {
+            const editorRevision = "editorRevision" in mapping && typeof mapping.editorRevision === "string" ? mapping.editorRevision : undefined;
+            identity.current = { id, ownerId: user.id, updatedAt: mapping.updatedAt, draftRevision: mapping.draftRevision, editorRevision };
+            if (editorRevision) setSavedEditorRevision(editorRevision);
+          }
+        }
+        if (active) await refreshPublicationRef.current(id, true);
+      })().catch((error) => { if (active) setNotice(error instanceof Error ? error.message : "Không tải được trạng thái xuất bản."); })
+        .finally(() => { if (active) setPublicationLoading(false); });
+    }, 0);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [cloud?.id, storageId, template.slug]);
+  useEffect(() => {
+    if (!publication?.paid || !publication.expiresAt || publication.expired) return;
+    const expiresAt = Date.parse(publication.expiresAt);
+    const timer = window.setInterval(() => {
+      if (Date.now() >= expiresAt) setPublication((previous) => previous ? { ...previous, expired: true } : previous);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [publication?.paid, publication?.expiresAt, publication?.expired]);
   const [selection, setSelection] = useState<CanvasSelection>(null);
   const selectedImage = selection?.kind === "image" ? selection.id : null;
   const selectedText = selection?.kind === "text" ? selection : null;
@@ -304,13 +369,9 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     if (!projectName.save(name)) { setNotice("Không lưu được tên thiệp. Kiểm tra bộ nhớ trình duyệt."); return false; }
     setName(null); setNotice("Đã lưu tên thiệp trên thiết bị."); return true;
   };
-  const saveInvitation = async (forPublishing = false) => {
-    if (saving.current) {
-      if (forPublishing) throw new Error("Đang lưu bản nháp. Vui lòng đợi lưu xong rồi xuất bản.");
-      return false;
-    }
+  const performSaveInvitation = async (forPublishing = false) => {
     saving.current = true;
-    setSaveStatus("saving");
+    setSaveStatus(forPublishing && publishingInFlight.current ? "publishing" : "saving");
     try {
       if (!saveName()) throw new Error("Không lưu được tên thiệp. Hãy kiểm tra lại.");
       const form = details.current?.querySelector<HTMLFormElement>(".editor-form");
@@ -365,13 +426,13 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
       }
       const record = { template_id: template.slug, title, content, theme_configuration: theme };
       if (identity.current?.updatedAt === "") {
-        const { data: existing, error: lookupError } = await client.from("invitations").select("id, owner_id, template_id, title, content, theme_configuration, status, updated_at").eq("id", identity.current.id).eq("owner_id", user.id).maybeSingle();
+        const { data: existing, error: lookupError } = await client.from("invitations").select("id, owner_id, template_id, title, content, theme_configuration, status, updated_at, draft_revision").eq("id", identity.current.id).eq("owner_id", user.id).maybeSingle();
         if (lookupError) throw new Error("Không kiểm tra được bản lưu trước. Hãy thử lại.");
         if (existing) {
           const pendingRaw = localStorage.getItem(`${mappingKey}:pending`);
           const previous = pendingRaw ? JSON.parse(pendingRaw) : null;
           if (!previous || canonicalJson([existing.template_id, existing.title, existing.content, existing.theme_configuration, existing.status]) !== canonicalJson([previous.template_id, previous.title, previous.content, previous.theme_configuration, previous.status])) throw new Error("Không xác định được phiên bản đã lưu. Hãy mở lại thiệp từ tài khoản.");
-          identity.current = { id: existing.id, ownerId: user.id, updatedAt: existing.updated_at };
+          identity.current = { id: existing.id, ownerId: user.id, updatedAt: existing.updated_at, draftRevision: existing.draft_revision };
         } else {
           identity.current = undefined;
         }
@@ -379,8 +440,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
       let result;
       const creatingDraft = !identity.current;
       if (identity.current) {
-        const update = client.from("invitations").update(record).eq("id", identity.current.id).eq("owner_id", user.id);
-        result = await (forPublishing ? update.eq("status", "draft") : update).eq("updated_at", identity.current.updatedAt).select("id, updated_at").maybeSingle();
+        result = { data: await updateInvitationDraft(client, identity.current, record), error: null };
       } else {
         const existingMapping = localStorage.getItem(mappingKey);
         const id = existingMapping ? JSON.parse(existingMapping).id : crypto.randomUUID();
@@ -388,34 +448,56 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
         localStorage.setItem(`${mappingKey}:pending`, JSON.stringify(record));
         localStorage.setItem(mappingKey, JSON.stringify(pending));
         identity.current = pending;
-        result = await client.from("invitations").insert({ ...record, id, owner_id: user.id, local_draft_id: isDraftId(key) ? key : null }).select("id, updated_at").single();
+        result = await client.from("invitations").insert({ ...record, id, owner_id: user.id, local_draft_id: isDraftId(key) ? key : null }).select("id, updated_at, draft_revision").single();
       }
       if (result.error) throw new Error(creatingDraft
         ? "Không thể tạo bản nháp trong tài khoản. Bản trên thiết bị vẫn còn; hãy thử lại."
         : "Không thể cập nhật bản nháp trong tài khoản. Bản trên thiết bị vẫn còn; hãy thử lại.");
-      if (!result.data) throw new Error("Thiệp đã thay đổi ở nơi khác hoặc đã bị xóa. Hãy mở lại thiệp để tránh ghi đè.");
-      identity.current = { id: result.data.id, ownerId: user.id, updatedAt: result.data.updated_at };
+      if (!result.data || typeof result.data.draft_revision !== "string") throw new Error("Máy chủ chưa trả về phiên bản lưu thiệp hợp lệ. Hãy kiểm tra migration; bản nháp trên thiết bị vẫn được giữ.");
+      const savedEditorRevision = canonicalJson([template.slug, title, content.draft, content.artwork, theme, content.images]);
+      identity.current = { id: result.data.id, ownerId: user.id, updatedAt: result.data.updated_at, draftRevision: result.data.draft_revision, editorRevision: savedEditorRevision };
       setPublishingInvitationId(result.data.id);
       localStorage.setItem(mappingKey, JSON.stringify(identity.current));
       localStorage.removeItem(`${mappingKey}:pending`);
       const changed = savedVersion !== changeVersion.current;
       syncedVersion.current = savedVersion;
-      setSaveStatus(changed ? "unsynced" : "saved");
+      setSavedChangeCount(savedVersion);
+      setSavedEditorRevision(savedEditorRevision);
+      setSaveConflict(false);
+      await refreshPublication(result.data.id);
+      if (!publishingInFlight.current) setSaveStatus(changed ? "unsynced" : "saved");
       setNotice(changed ? "Đã lưu phiên bản trước; thiệp vừa thay đổi, hãy lưu lại. Ảnh và nhạc tải lên chưa được đồng bộ." : "Đã lưu vào tài khoản. Ảnh và nhạc tải lên chỉ lưu trên thiết bị, chưa đồng bộ.");
       if (changed && forPublishing) throw new Error("Thiệp vừa thay đổi trong lúc lưu. Hãy lưu lại rồi thử xuất bản.");
-      return !changed;
+      return changed ? false : { ...identity.current };
     } catch (failure) {
+      if (failure instanceof InvitationSaveError && failure.code === "revision_mismatch") {
+        setSaveConflict(true);
+        setPublishingInvitationId(identity.current?.id);
+      }
       setSaveStatus("error");
       setNotice(failure instanceof Error ? failure.message : "Không thể lưu. Bản nháp vẫn còn trên thiết bị.");
       if (forPublishing) throw failure instanceof Error ? failure : new Error("Không thể lưu bản nháp trước khi xuất bản.");
       return false;
     } finally { saving.current = false; }
   };
+  useLayoutEffect(() => { latestSave.current = performSaveInvitation; });
+  const saveInvitation = async (forPublishing = false) => {
+    if (publishingInFlight.current && !forPublishing) {
+      setNotice("Thiệp đang được xuất bản. Hãy đợi cập nhật hoàn tất trước khi lưu tiếp.");
+      return false;
+    }
+    while (activeSave.current) await activeSave.current;
+    const pending = latestSave.current(forPublishing);
+    activeSave.current = pending;
+    try { return await pending; }
+    finally { if (activeSave.current === pending) activeSave.current = null; }
+  };
   const publishInvitation = async (slug: string) => {
-    if (!(await saveInvitation(true))) throw new Error("Không thể lưu bản nháp trước khi xuất bản. Hãy thử lại.");
+    if (publishingInFlight.current) throw new Error("Thiệp đang được xuất bản.");
     publishingInFlight.current = true;
     setSaveStatus("publishing");
     try {
+      if (!(await saveInvitation(true))) throw new Error("Không thể lưu bản nháp trước khi xuất bản. Hãy thử lại.");
       await publishSavedInvitation(slug);
     } catch (failure) {
       setSaveStatus(syncedVersion.current === changeVersion.current ? "saved" : "unsynced");
@@ -523,6 +605,43 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
       });
     } finally { publishingInFlight.current = false; }
   };
+  const republishInvitation = async (slug: string): Promise<RepublicationResult> => {
+    if (publishingInFlight.current) throw new Error("Thiệp đang được xuất bản.");
+    publishingInFlight.current = true;
+    setSaveStatus("publishing");
+    try {
+      const savedIdentity = await saveInvitation(true);
+      if (!savedIdentity) throw new Error("Không thể lưu bản nháp trước khi xuất bản lại.");
+      const savedVersion = syncedVersion.current;
+      setSaveStatus("publishing");
+      const { invitationId, assetMap } = await uploadSavedInvitationAssets(savedIdentity.updatedAt);
+      if (changeVersion.current !== savedVersion) throw new Error("Thiệp vừa thay đổi. Hãy lưu lại trước khi xuất bản.");
+      const response = await fetch(`/api/invitations/${invitationId}/republish`, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ slug, assetMap, expectedUpdatedAt: savedIdentity.updatedAt, expectedDraftRevision: savedIdentity.draftRevision }),
+      });
+      const body: unknown = await response.json();
+      if (!response.ok) {
+        if (body && typeof body === "object" && "code" in body && body.code === "revision_mismatch") setSaveConflict(true);
+        const message = body && typeof body === "object" && "error" in body && typeof body.error === "string" ? body.error : "Không thể xuất bản lại. Bản công khai trước vẫn được giữ nguyên.";
+        throw new Error(message);
+      }
+      const result = republicationResultSchema.parse(body);
+      identity.current = { ...savedIdentity, updatedAt: result.updatedAt, draftRevision: result.draftRevision };
+      localStorage.setItem(`hy:cloud-invitation:${savedIdentity.ownerId}:${storageId ?? template.slug}`, JSON.stringify(identity.current));
+      setPublication((previous) => previous ? { ...previous, status: "published", slug: result.slug,
+        updatedAt: result.updatedAt, draftRevision: result.draftRevision, publishedRevision: result.publishedRevision } : previous);
+      setNotice("Đã cập nhật thiệp cưới. Gói đã mua và ngày hết hạn giữ nguyên.");
+      setSaveStatus(syncedVersion.current === changeVersion.current ? "saved" : "unsynced");
+      return result;
+    } catch (failure) {
+      if (failure instanceof InvitationSaveError && failure.code === "revision_mismatch") setSaveConflict(true);
+      setSaveStatus("error");
+      throw failure;
+    } finally {
+      publishingInFlight.current = false;
+    }
+  };
   /** Commits pending inputs to local storage; returns false when something could not be preserved. */
   const flushLocalDraft = () => {
     if (name !== null && name !== projectName.value && !saveName()) return false;
@@ -562,13 +681,10 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (!beforeNavigate()) event.preventDefault();
   };
-  const openPublish = () => {
+  const openPublish = (state = publication) => {
+    if (state?.expired) { setNotice("Thiệp mời đã hết thời hạn hiển thị"); return; }
     if (!saveName()) return;
-    if (details.current?.querySelector('.editor-form[data-dirty="true"]')) {
-      chooseTool("details");
-      setNotice("Hãy lưu thông tin buổi lễ trước khi tiếp tục.");
-      return;
-    }
+    if (!flushLocalDraft()) { chooseTool("details"); setNotice("Thông tin chưa hợp lệ hoặc không lưu được trên thiết bị."); return; }
     const error = publishingValidationError(draft.value, [draft.error, artwork.error, presentation.error, projectName.error], name);
     if (error) {
       setNotice(error);
@@ -649,12 +765,13 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
         suspendAllMusic();
         router.push(publishLoginUrl(`${editor.pathname}${editor.search}${editor.hash}`));
       } else {
-        openPublish();
+        try { openPublish(await refreshPublication() ?? publication); }
+        catch (error) { setNotice(error instanceof Error ? error.message : "Không tải được trạng thái xuất bản."); }
       }
     } finally { publishClickInFlight.current = false; }
   };
   if (initialEditorState === "pending") return <main className="route-state" role="status">Đang mở bản nháp…</main>;
-  return <main id="main-content" className="storefront editor-app" onChangeCapture={markChanged}>
+  return <main id="main-content" className="storefront editor-app" onChangeCapture={(event) => { if (!(event.target instanceof Element) || !event.target.closest(".publishing-dialog")) markChanged(); }}>
     <header className="editor-topbar">
       <Link href={`/templates/${template.slug}`} className="editor-back" aria-label="Về chi tiết mẫu" onClick={guardLink}><ArrowLeft size={18} /></Link>
       <Link href="/" className="editor-brand" aria-label="Cardora — trang chủ" onClick={guardLink}><Logo /></Link>
@@ -664,10 +781,20 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
         <button type="button" className="editor-plain-button" aria-label="Lưu bản nháp" disabled={saveStatus === "saving" || saveStatus === "publishing"} onClick={() => void saveInvitation()}>Lưu bản nháp</button>
         <Link href={demoHref} target="_blank" className="editor-preview-button" onClick={(event) => { if (!flushLocalDraft()) { event.preventDefault(); chooseTool("details"); setNotice("Thông tin chưa hợp lệ hoặc không lưu được trên thiết bị."); } }}><Eye size={17} /> <span>Xem trước</span></Link>
         <MinimumPlanIndicator result={minimumPlan} />
-        <button type="button" className="editor-publish-button" onClick={() => void requestPublish()}>Xuất bản</button>
+        {publication?.status === "published" && publication.paid && !publication.expired && <button type="button" className="editor-plain-button editor-republication-button" aria-label="Cập nhật đường dẫn"
+          disabled={saveStatus === "publishing"} onClick={() => void requestPublish()}>Cập nhật đường dẫn</button>}
+        <button type="button" className="editor-publish-button" disabled={publicationLoading || saveStatus === "publishing" || publication?.expired}
+          onClick={() => {
+            if (editorPublicationLabel(publication, hasLocalChanges, false) === "Xem thiệp cưới" && publication?.slug) {
+              window.open(`/w/${publication.slug}`, "_blank", "noopener,noreferrer");
+            } else void requestPublish();
+          }}>{editorPublicationLabel(publication, hasLocalChanges, saveStatus === "publishing")}</button>
         <EditorAccountMenu returnTo={returnTo} beforeNavigate={beforeNavigate} />
       </div>
     </header>
+    {saveConflict && <div className="publishing-notice" role="alert">Bản nháp có thay đổi từ phiên khác. Bản trên thiết bị chưa bị ghi đè.
+      <a className="text-link" href={`/editor/cloud/${publishingInvitationId ?? cloud?.id ?? ""}`} target="_blank" rel="noopener noreferrer">Mở bản tài khoản trong tab mới để đối chiếu</a>
+    </div>}
     <div className="editor-workarea">
       <nav className="editor-toolrail" aria-label="Công cụ thiết kế">{tools.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={tool === id && isPanelOpen} onClick={() => { chooseTool(id); if (id === "cover") navigateSection("hero"); if (id === "details") navigateSection("couple"); if (id === "animation") window.dispatchEvent(new Event("hy-effects-navigation")); }}><Icon size={20} strokeWidth={1.6} /><span>{label}</span></button>)}</nav>
       <aside className={`editor-toolpanel${isPanelOpen ? "" : " is-collapsed"}`} aria-label="Bảng công cụ">
@@ -725,6 +852,10 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
         setNotice(message);
       }
     }} />
-    {publishing && <PublishingDialog requirements={minimumPlan} brideName={data.couple.bride.name} groomName={data.couple.groom.name} invitationId={publishingInvitationId} localDraftKey={storageId ?? template.slug} onPublish={publishInvitation} onCheckout={checkoutInvitation} onClose={() => setPublishing(false)} />}
+    {publishing && (publication?.status === "published" && publication.paid
+      ? <RepublishingDialog publication={publication} onPublish={republishInvitation} onClose={() => setPublishing(false)} />
+      : <PublishingDialog requirements={minimumPlan} brideName={data.couple.bride.name} groomName={data.couple.groom.name} invitationId={publishingInvitationId} localDraftKey={storageId ?? template.slug} onPublish={publishInvitation} onCheckout={checkoutInvitation}
+        onPublished={() => { void refreshPublication(undefined, true).catch((error) => setNotice(error instanceof Error ? error.message : "Không tải được trạng thái xuất bản.")); }}
+        onClose={() => setPublishing(false)} />)}
   </main>;
 }

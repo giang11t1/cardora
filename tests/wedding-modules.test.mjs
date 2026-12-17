@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { dateParts, eventIcs, googleCalendarUrl, localDateTime, lunarDateLabel, lunarWeddingDateLabel, monthCells, zonedDateTimeToIso } from "../src/lib/wedding-calendar.ts";
-import { directionsUrl, eventSchema, galleryImageSchema, isGoogleMapsUrl, reorderItems } from "../src/lib/wedding-modules.ts";
+import { directionsUrl, eventSchema, galleryImageSchema, imageSourceSchema, isGoogleMapsUrl, isPublicInvitationAssetUrl, reorderItems } from "../src/lib/wedding-modules.ts";
 import { validateImageFile, MAX_IMAGE_BYTES } from "../src/lib/wedding-images.ts";
 import { defaultPresentation, projectWeddingData, resolveWeddingDocument, weddingPresentationSchema } from "../src/lib/wedding-document.ts";
 import { formatWeddingDate, mockWedding } from "../src/lib/wedding.ts";
@@ -9,6 +9,23 @@ import { templates } from "../src/lib/catalog.ts";
 import { weddingDataSchema } from "../src/lib/wedding-drafts.ts";
 import { applyDraft, createInitialDraft } from "../src/lib/draft.ts";
 import { artworkText, createArtwork } from "../src/lib/atelier.ts";
+
+test("public invitation asset URLs are canonical and cannot widen image sources", () => {
+  const path = "12345678-1234-1234-1234-123456789abc/12345678-1234-1234-1234-123456789abc/12345678-1234-1234-1234-123456789abc.png";
+  const url = `/api/public-invitation-asset?path=${encodeURIComponent(path)}`;
+  assert.equal(isPublicInvitationAssetUrl(url), true);
+  assert.equal(imageSourceSchema.safeParse(url).success, true);
+  for (const invalid of [
+    `${url}&extra=1`, `${url}#fragment`, `${url}%`, url.replace("%2F", "/"),
+    url.replace("public-invitation-asset", "other"), `https://example.com${url}`,
+    "/api/public-invitation-asset?path=../../secret.png",
+  ]) {
+    assert.equal(isPublicInvitationAssetUrl(invalid), false, invalid);
+    assert.equal(imageSourceSchema.safeParse(invalid).success, false, invalid);
+  }
+  assert.equal(imageSourceSchema.safeParse("/images/couple.jpg").success, true);
+  assert.equal(imageSourceSchema.safeParse("local-image:12345678-1234-1234-1234-123456789abc").success, true);
+});
 
 test("calendar is Monday-first, correctly handles leap years and rejects invalid months", () => {
   const feb2024 = monthCells(2024, 2);

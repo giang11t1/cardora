@@ -4,6 +4,7 @@ import Image from "next/image";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { ImageOff } from "lucide-react";
 import { localImageRepository } from "@/lib/wedding-images";
+import { isPublicInvitationAssetUrl } from "@/lib/wedding-modules";
 
 const ImageOverrides = createContext<Record<string, string>>({});
 export function useInvitationImageOverride(id: string) {
@@ -35,5 +36,5 @@ function InvitationPhotoContent({ source, alt, sizes, preload }: { source: strin
   }, [source]);
   const result = local?.source === source ? local : null;
   const resolved = source.startsWith("local-image:") ? result?.url : source;
-  return failed === source || result?.error ? <div className="photo-fallback" role="img" aria-label={alt}><ImageOff size={24} /><span>{result?.error ?? "Không tải được ảnh"}</span></div> : resolved && <Image src={resolved} alt={alt} fill sizes={sizes} preload={preload} unoptimized={source.startsWith("local-image:")} onError={() => setFailed(source)} />;
+  return failed === source || result?.error ? <div className="photo-fallback" role="img" aria-label={alt}><ImageOff size={24} /><span>{result?.error ?? "Không tải được ảnh"}</span></div> : resolved && <Image src={resolved} alt={alt} fill sizes={sizes} preload={preload} unoptimized={source.startsWith("local-image:") || isPublicInvitationAssetUrl(source)} onError={() => setFailed(source)} />;
 }

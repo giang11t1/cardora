@@ -5,6 +5,20 @@ import { authorizeAdmin } from "@/lib/admin-authorization";
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
+  if (path === "/_next/image") {
+    const source = request.nextUrl.searchParams.get("url");
+    if (source) {
+      try {
+        const url = new URL(source, request.url);
+        if (url.origin === request.nextUrl.origin && url.pathname === "/api/public-invitation-asset") {
+          return new NextResponse(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
+        }
+      } catch {
+        // The image optimizer will reject invalid URLs.
+      }
+    }
+    return NextResponse.next();
+  }
   const adminPage = path === "/admin" || path.startsWith("/admin/");
   const adminApi = path === "/api/admin" || path.startsWith("/api/admin/");
   if (request.nextUrl.pathname === "/api/payments/webhook" || request.nextUrl.pathname === "/api/cron/payment-recovery") return NextResponse.next({ request });
@@ -46,5 +60,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/api/admin/:path*", "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|mp3|wav)$).*)"],
+  matcher: ["/_next/image", "/admin/:path*", "/api/admin/:path*", "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|mp3|wav)$).*)"],
 };

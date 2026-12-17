@@ -30,6 +30,7 @@ function harness(plan, removeBranding) {
   const module = { exports: {} };
   const dependencies = {
     "next/server": { NextResponse: { json: (body, options) => ({ body, status: options?.status ?? 200 }) } },
+    "next/cache": { revalidatePath: () => {} },
     zod: { z },
     "@/lib/supabase/server": { serverSupabase: async () => session },
     "@/lib/supabase/admin": { adminSupabase: () => admin },
@@ -37,7 +38,7 @@ function harness(plan, removeBranding) {
     "@/lib/publication-snapshot": { createPublicInvitationSnapshot: () => ({ snapshot: {}, assetPaths: [] }), publishRequestSchema: z.object({ slug: z.string(), assetMap: z.record(z.string(), z.string()) }) },
     "@/lib/publication-assets": { validateAssetMap: () => [] },
     "@/lib/effective-invitation": { resolveEffectiveInvitation: (data) => data },
-    "@/lib/invitation-requirements": { giftPublicationError: () => "" },
+    "@/lib/invitation-requirements": { giftPublicationError: () => "", validateInvitationPlan: () => ({ status: "valid" }) },
     "@/lib/payment-plans": { planSupportsFeature },
   };
   vm.runInThisContext(`(function(require,module,exports){${compiled}\n})`)((name) => {
@@ -47,11 +48,11 @@ function harness(plan, removeBranding) {
   return { post: module.exports.POST, get published() { return published; } };
 }
 
-test("direct publication checks the paid plan before hiding branding", async () => {
+test("paid invitations cannot bypass fulfillment and republication using the development publisher", async () => {
   const oldMode = process.env.NODE_ENV;
   process.env.NODE_ENV = "production";
   try {
-    for (const [plan, hidden, expected] of [["basic", true, 403], ["basic", false, 200], ["premium", true, 200], ["unknown", true, 403]]) {
+    for (const [plan, hidden, expected] of [["basic", true, 409], ["basic", false, 409], ["premium", true, 409], ["unknown", true, 409]]) {
       const h = harness(plan, hidden);
       const request = new Request(`https://cardora.test/api/invitations/${invitation}/publish`, {
         method: "POST", headers: { origin: "https://cardora.test", "content-type": "application/json" },

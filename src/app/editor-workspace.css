@@ -467,6 +467,7 @@
   .editor-preview-button span { display: none; }
   .editor-top-actions .editor-plain-button { font-size: 0; }
   .editor-top-actions .editor-plain-button::after { content: "Lưu"; font-size: 12px; }
+  .editor-top-actions .editor-republication-button::after { content: "URL"; }
   .editor-save-hint { flex: none; gap: 0; font-size: 0; }
   .editor-top-actions .editor-account-trigger { padding: 2px 4px 2px 2px; }
   .editor-account-avatar { flex-basis: 30px; width: 30px; height: 30px; font-size: 11px; }

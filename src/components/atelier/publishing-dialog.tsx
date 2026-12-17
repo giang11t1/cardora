@@ -15,7 +15,7 @@ import { startPaymentStatusPolling, type PaymentStatus } from "@/lib/payment-sta
 import { publishedInvitationUrl, sharePublishedInvitation } from "@/lib/payment-publication";
 import { isDraftId } from "@/lib/wedding-drafts";
 
-export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = "chú rể", invitationId, localDraftKey, onPublish, onCheckout, requirements }: { onClose: () => void; brideName?: string; groomName?: string; invitationId?: string; localDraftKey?: string; onPublish?: (slug: string) => Promise<void>; onCheckout?: (plan: PaymentPlanKey, slug: string, onStage: (stage: CheckoutStage) => void, resumeOnly?: boolean) => Promise<CheckoutDetails>; requirements?: ReturnType<typeof useMinimumPlan> }) {
+export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = "chú rể", invitationId, localDraftKey, onPublish, onCheckout, onPublished, requirements }: { onClose: () => void; brideName?: string; groomName?: string; invitationId?: string; localDraftKey?: string; onPublish?: (slug: string) => Promise<void>; onCheckout?: (plan: PaymentPlanKey, slug: string, onStage: (stage: CheckoutStage) => void, resumeOnly?: boolean) => Promise<CheckoutDetails>; onPublished?: () => void; requirements?: ReturnType<typeof useMinimumPlan> }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
   const [selected, setSelected] = useState<PaymentPlanKey>(() => requirements?.minimumPlan ?? "premium");
@@ -49,6 +49,13 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
   const inFlight = useRef(false);
   const stopPolling = useRef<(() => void) | null>(null);
   const verifiedRef = useRef<PaymentStatus | null>(null);
+  const notifiedPublication = useRef<string | null>(null);
+  useEffect(() => {
+    if (verified?.status === "paid" && verified.fulfillmentStatus === "completed" && notifiedPublication.current !== verified.orderId) {
+      notifiedPublication.current = verified.orderId;
+      onPublished?.();
+    }
+  }, [verified, onPublished]);
   const developmentPayment = process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_CARDORA_DEV_PAYMENTS === "true" && !!onCheckout;
   const paymentEnabled = !!onCheckout && (process.env.NODE_ENV === "production" || developmentPayment);
   const developmentPublishing = process.env.NODE_ENV === "development" && !!onPublish && !developmentPayment;

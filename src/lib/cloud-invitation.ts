@@ -20,9 +20,10 @@ export const cloudRowSchema = z.object({
   content: cloudContentSchema,
   theme_configuration: weddingPresentationSchema,
   updated_at: z.string(),
+  draft_revision: z.string().optional(),
 });
 export type CloudContent = z.infer<typeof cloudContentSchema>;
-export type CloudIdentity = { id: string; ownerId: string; updatedAt: string };
+export type CloudIdentity = { id: string; ownerId: string; updatedAt: string; draftRevision?: string; editorRevision?: string };
 
 export function canonicalJson(value: unknown): string {
   const normalize = (item: unknown): unknown => {

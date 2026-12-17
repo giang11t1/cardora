@@ -1,17 +1,29 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
+    cacheComponents: true,
+    partialPrefetching: true,
+
+    images: {
+        localPatterns: [
+            {
+                pathname: "/**",
+                search: "",
+            },
+            {
+                pathname: "/api/public-invitation-asset",
+            },
+        ],
     },
-  },
+
+    turbopack: {
+        rules: {
+            "*.css": {
+                loaders: ["@tailwindcss/turbopack"],
+                as: "*.css",
+            },
+        },
+    },
 };
 
 export default nextConfig;

@@ -24,13 +24,54 @@ export function isGoogleMapsUrl(value: string, embed = false): boolean {
 }
 const mapsUrl = z.string().max(8000).refine((value) => !value || isGoogleMapsUrl(value), "Chỉ nhận liên kết HTTPS Google Maps.");
 const embedUrl = z.string().max(8000).refine((value) => !value || isGoogleMapsUrl(value, true), "Dùng URL https://www.google.com/maps/embed?pb=… từ tính năng Nhúng bản đồ.");
+
+export function isPublicInvitationAssetUrl(value: string): boolean {
+    const prefix = "/api/public-invitation-asset?path=";
+
+    if (!value.startsWith(prefix)) return false;
+
+    try {
+        const encodedPath = value.slice(prefix.length);
+        const path = decodeURIComponent(encodedPath);
+
+        const validPath =
+            /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp|mp3|wav|ogg|m4a)$/.test(path);
+
+        return (
+            validPath &&
+            value === `${prefix}${encodeURIComponent(path)}`
+        );
+    } catch {
+        return false;
+    }
+}
+
 export const imageSourceSchema = z.string().refine((value) => {
-  if (/^\/images\/[\w-]+\.(jpg|jpeg|png|webp)$/.test(value) || /^local-image:[0-9a-f-]{36}$/.test(value)) return true;
-  try {
-    const parsed = new URL(value);
-    const configured = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    return !!configured && parsed.origin === new URL(configured).origin && /^\/storage\/v1\/object\/sign\/invitation-assets\/[a-f0-9-]{36}\/[a-f0-9-]{36}\/[a-f0-9-]{36}\.(?:jpg|png|webp|mp3|wav|ogg|m4a)$/.test(parsed.pathname) && parsed.searchParams.has("token");
-  } catch { return false; }
+    if (
+        /^\/images\/[\w-]+\.(jpg|jpeg|png|webp)$/.test(value) ||
+        /^local-image:[0-9a-f-]{36}$/.test(value)
+    ) {
+        return true;
+    }
+
+    // Accept strictly formatted public invitation asset URLs.
+    if (isPublicInvitationAssetUrl(value)) {
+        return true;
+    }
+
+    try {
+        const parsed = new URL(value);
+        const configured = process.env.NEXT_PUBLIC_SUPABASE_URL;
+
+        return (
+            !!configured &&
+            parsed.origin === new URL(configured).origin &&
+            /^\/storage\/v1\/object\/sign\/invitation-assets\/[a-f0-9-]{36}\/[a-f0-9-]{36}\/[a-f0-9-]{36}\.(?:jpg|png|webp|mp3|wav|ogg|m4a)$/.test(parsed.pathname) &&
+            parsed.searchParams.has("token")
+        );
+    } catch {
+        return false;
+    }
 }, "Ảnh phải là ảnh mẫu hoặc tệp đã xác thực trên thiết bị.");
 export const eventSchema = z.object({
   id: z.string().min(1).max(80), family: z.enum(["bride", "groom", "both"]),

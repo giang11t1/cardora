@@ -16,6 +16,11 @@ export const publishRequestSchema = z.object({
 
 export function createPublicInvitationSnapshot(row: unknown, assetMap: Record<string, string>, options: { legacyBranding?: boolean } = {}) {
   const invitation = cloudRowSchema.parse(row);
+  const music = invitation.theme_configuration.music;
+  if (invitation.content.wedding.music.enabled && music.enabled && music.trackId?.startsWith("local:") &&
+    !/\.(?:mp3|wav|ogg|m4a)$/.test(assetMap[music.trackId] ?? "")) {
+    throw new Error("Tệp nhạc tải lên không hợp lệ. Hãy tải lại tệp âm thanh trước khi xuất bản.");
+  }
   const paths = validateAssetMap(assetMap, invitation.owner_id, invitation.id);
   const usedAssets = new Set<string>();
   rewriteAssetReferences(invitation.content, assetMap, usedAssets);

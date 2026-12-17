@@ -2,26 +2,18 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { CalendarClock, FileText, Layers3, MoreHorizontal, Plus, Search, Send } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import { z } from "zod";
 import { getTemplate } from "@/lib/catalog";
 import { browserSupabase } from "@/lib/supabase/browser";
-import { lifecycleDisplay, lifecycleSchema, type InvitationLifecycle } from "@/lib/invitation-lifecycle";
+import { lifecycleDisplay } from "@/lib/invitation-lifecycle";
 import { imageSourceSchema } from "@/lib/wedding-modules";
 import { localImageRepository } from "@/lib/wedding-images";
+import { invitationDisplayName } from "@/lib/invitation-display";
+import { currentDashboardCache, dashboardCache, invalidateInvitationDashboard, refreshInvitationDashboard, subscribeDashboard, updateDashboardInvitation, type DashboardInvitation } from "@/lib/invitation-dashboard-cache";
 
-const invitationSchema = z.object({
-  id: z.string().uuid(), title: z.string(), template_id: z.string(),
-  status: z.enum(["draft", "published"]),
-  wedding_slug: z.string().nullable(),
-  updated_at: z.string().refine((value) => Number.isFinite(Date.parse(value))),
-  created_at: z.string().refine((value) => Number.isFinite(Date.parse(value))).optional(),
-  content: z.object({ images: z.record(z.string(), z.string()).catch({}).optional(), artwork: z.object({ photo: z.string() }).nullish().catch(undefined) }).passthrough().nullish().catch(undefined),
-  theme_configuration: z.object({ heroBackground: z.object({ visible: z.boolean().optional() }).nullish() }).passthrough().nullish().catch(undefined),
-});
-type Invitation = z.infer<typeof invitationSchema>;
+type Invitation = DashboardInvitation;
 
 function CoverImage({ source, fallback, name }: { source?: string; fallback: string; name: string }) {
   const [local, setLocal] = useState<{ source: string; url: string } | null>(null);
@@ -44,92 +36,58 @@ function CoverImage({ source, fallback, name }: { source?: string; fallback: str
 }
 
 export function InvitationDashboard({ ownerId }: { ownerId: string }) {
-  const [items, setItems] = useState<Invitation[]>([]);
-  const [lifecycle, setLifecycle] = useState<InvitationLifecycle[]>([]);
-  const [now, setNow] = useState(() => Date.now());
-  const [loading, setLoading] = useState(true);
+  const [initial] = useState(() => typeof window === "undefined" ? null : dashboardCache(ownerId));
+  const [data, setData] = useState(() => initial?.data ?? null);
+  const items = data?.items ?? [];
+  const lifecycle = data?.lifecycle ?? [];
+  const [now, setNow] = useState(() => initial?.data ? initial.data.serverTime + performance.now() - initial.data.receivedAt : Date.now());
+  const [loading, setLoading] = useState(() => !initial?.data);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [title, setTitle] = useState("");
   const [deleting, setDeleting] = useState<string | null>(null);
-  const [filter, setFilter] = useState<"all" | "draft" | "published" | "expired">("all");
-  const [search, setSearch] = useState("");
-  const [sort, setSort] = useState<"updated" | "created" | "name">("updated");
+  const [filter, setFilter] = useState<"all" | "draft" | "published" | "expired">(() => initial?.view.filter ?? "all");
+  const [search, setSearch] = useState(() => initial?.view.search ?? "");
+  const [sort, setSort] = useState<"updated" | "created" | "name">(() => initial?.view.sort ?? "updated");
   const [menu, setMenu] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
-  const loadVersion = useRef(0);
-  const clock = useRef<{ serverTime: number; receivedAt: number } | null>(null);
-
   const load = useCallback(async () => {
-    const version = ++loadVersion.current;
-    setLoading(true);
+    const entry = currentDashboardCache(ownerId);
+    if (!entry) return;
+    if (!entry.data) setLoading(true);
     setError("");
-    setItems([]);
-    setLifecycle([]);
-    const client = browserSupabase();
-    if (!client) {
-      setError("Dịch vụ tài khoản chưa được cấu hình.");
-      setLoading(false);
-      return;
-    }
     try {
-      const { data: { user }, error: authError } = await client.auth.getUser();
-      if (authError || user?.id !== ownerId) throw new Error("Phiên đăng nhập đã thay đổi. Hãy đăng nhập lại.");
-      const { data, error: queryError } = await client.from("invitations")
-        .select("id, title, template_id, status, wedding_slug, updated_at, created_at, content, theme_configuration")
-        .eq("owner_id", ownerId).order("updated_at", { ascending: false });
-      if (queryError) throw new Error("Không tải được danh sách thiệp. Hãy thử lại.");
-      const parsed = z.array(invitationSchema).safeParse(data);
-      if (!parsed.success) throw new Error("Dữ liệu thiệp không hợp lệ. Hãy liên hệ hỗ trợ.");
-      if (version === loadVersion.current) { setItems(parsed.data); setLifecycle([]); }
-      const response = await fetch("/api/invitations/lifecycle", { cache: "no-store" });
-      if (!response.ok) throw new Error("Không tải được thông tin gói thiệp. Hãy thử lại.");
-      const lifecycleResult = z.object({ serverTime: z.number().finite(), invitations: z.array(lifecycleSchema) }).safeParse(await response.json());
-      if (!lifecycleResult.success || parsed.data.some((item) => !lifecycleResult.data.invitations.some((entry) => entry.invitationId === item.id))) throw new Error("Thông tin gói thiệp không hợp lệ. Hãy tải lại.");
-      if (version === loadVersion.current) {
-        clock.current = { serverTime: lifecycleResult.data.serverTime, receivedAt: performance.now() };
-        setItems(parsed.data); setLifecycle(lifecycleResult.data.invitations); setNow(lifecycleResult.data.serverTime);
-      }
+      await refreshInvitationDashboard(entry);
     } catch (failure) {
-      if (version === loadVersion.current) {
-        setLifecycle([]);
-        setError(failure instanceof Error ? failure.message : "Không tải được danh sách thiệp. Hãy thử lại.");
-      }
-    } finally { if (version === loadVersion.current) setLoading(false); }
+      if (currentDashboardCache(ownerId) === entry) setError(failure instanceof Error ? failure.message : "Không tải được danh sách thiệp. Hãy thử lại.");
+    } finally { if (currentDashboardCache(ownerId) === entry) setLoading(false); }
   }, [ownerId]);
 
   useEffect(() => {
-    const versionRef = loadVersion;
-    const client = browserSupabase();
-    if (!client) {
-      const timer = window.setTimeout(() => { void load(); }, 0);
-      return () => window.clearTimeout(timer);
-    }
-    let timer: number | undefined;
-    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
-      window.clearTimeout(timer);
-      if (session?.user.id === ownerId) {
-        // Supabase auth callbacks must not await another auth operation.
-        timer = window.setTimeout(() => { void load(); }, 0);
-      } else {
-        ++versionRef.current;
-        setItems([]);
-        setLifecycle([]);
+    const entry = dashboardCache(ownerId);
+    const unsubscribe = subscribeDashboard(() => {
+      if (currentDashboardCache(ownerId) !== entry) {
+        setData(null);
         setLoading(false);
         setError("Phiên đăng nhập đã thay đổi. Hãy đăng nhập lại.");
+      } else {
+        setData(entry.data);
       }
     });
-    return () => { window.clearTimeout(timer); ++versionRef.current; subscription.unsubscribe(); };
+    const timer = window.setTimeout(() => { if (entry.dirty) void load(); }, 0);
+    const savedScroll = entry.data ? entry.view.scrollY : 0;
+    const scrollFrame = savedScroll ? requestAnimationFrame(() => window.scrollTo({ top: savedScroll, behavior: "instant" })) : undefined;
+    const rememberScroll = () => { entry.view.scrollY = window.scrollY; };
+    window.addEventListener("scroll", rememberScroll, { passive: true });
+    return () => { window.clearTimeout(timer); if (scrollFrame !== undefined) cancelAnimationFrame(scrollFrame); window.removeEventListener("scroll", rememberScroll); unsubscribe(); };
   }, [load, ownerId]);
   useEffect(() => {
     const timer = window.setInterval(() => {
-      if (clock.current) setNow(clock.current.serverTime + performance.now() - clock.current.receivedAt);
+      if (data) setNow(data.serverTime + performance.now() - data.receivedAt);
     }, 1000);
-    const refresh = () => { if (document.visibilityState === "visible") void load(); };
-    document.addEventListener("visibilitychange", refresh);
-    return () => { window.clearInterval(timer); document.removeEventListener("visibilitychange", refresh); };
-  }, [load]);
+    return () => window.clearInterval(timer);
+  }, [data]);
 
   async function mutate(item: Invitation, action: "rename" | "delete") {
     if (busy) return;
@@ -153,6 +111,9 @@ export function InvitationDashboard({ ownerId }: { ownerId: string }) {
       if (!result.data) throw new Error("Thiệp đã thay đổi hoặc không còn tồn tại. Hãy tải lại danh sách.");
       setEditing(null);
       setDeleting(null);
+      if (action === "delete") updateDashboardInvitation(ownerId, item.id, null);
+      else if ("updated_at" in result.data && typeof result.data.updated_at === "string") updateDashboardInvitation(ownerId, item.id, { title: nextTitle, updatedAt: result.data.updated_at });
+      else invalidateInvitationDashboard(ownerId);
       await load();
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : "Không thể cập nhật thiệp. Hãy thử lại.");
@@ -165,7 +126,7 @@ export function InvitationDashboard({ ownerId }: { ownerId: string }) {
     setBusy(item.id); setError("");
     const { data, error: actionError } = await client.rpc("unpublish_wedding_invitation", { target_id: item.id });
     if (actionError || !data) setError("Không thể gỡ xuất bản thiệp. Hãy thử lại.");
-    else await load();
+    else { invalidateInvitationDashboard(ownerId); await load(); }
     setBusy(null);
   }
 
@@ -174,7 +135,7 @@ export function InvitationDashboard({ ownerId }: { ownerId: string }) {
     return details ? lifecycleDisplay(details, item.status, now) : null;
   };
   const matches = (item: Invitation, value: typeof filter) => value === "all" || (value === "draft" ? item.status === "draft" : value === "expired" ? item.status === "published" && stateFor(item)?.expired : item.status === "published" && stateFor(item) !== null && !stateFor(item)?.expired);
-  const visible = items.filter((item) => matches(item, filter) && item.title.toLocaleLowerCase("vi").includes(search.trim().toLocaleLowerCase("vi"))).sort((a, b) => sort === "name" ? a.title.localeCompare(b.title, "vi") : Date.parse(sort === "created" ? b.created_at ?? b.updated_at : b.updated_at) - Date.parse(sort === "created" ? a.created_at ?? a.updated_at : a.updated_at));
+  const visible = items.filter((item) => matches(item, filter) && [invitationDisplayName(item.content, item.title), item.title, getTemplate(item.template_id)?.name ?? item.template_id].some((value) => value.toLocaleLowerCase("vi").includes(search.trim().toLocaleLowerCase("vi")))).sort((a, b) => sort === "name" ? invitationDisplayName(a.content, a.title).localeCompare(invitationDisplayName(b.content, b.title), "vi") : Date.parse(sort === "created" ? b.created_at ?? b.updated_at : b.updated_at) - Date.parse(sort === "created" ? a.created_at ?? a.updated_at : a.updated_at));
   const groups = [["all", "Tất cả", Layers3], ["draft", "Bản nháp", FileText], ["published", "Đã xuất bản", Send], ["expired", "Hết hạn", CalendarClock]] as const;
   const copyLink = async (slug: string) => {
     try { await navigator.clipboard.writeText(`${window.location.origin}/w/${slug}`); setNotice("Đã sao chép liên kết thiệp."); }
@@ -198,9 +159,9 @@ export function InvitationDashboard({ ownerId }: { ownerId: string }) {
       </div>
       <div className="invitation-dashboard-toolbar">
         <div className="invitation-dashboard-tabs" role="group" aria-label="Lọc thiệp">
-          {groups.map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => setFilter(value)}>{label}</button>)}
+          {groups.map(([value, label]) => <button key={value} type="button" aria-pressed={filter === value} onClick={() => { dashboardCache(ownerId).view.filter = value; setFilter(value); }}>{label}</button>)}
         </div>
-        <div className="invitation-dashboard-filters"><label className="invitation-dashboard-search"><Search size={16} aria-hidden="true" /><input aria-label="Tìm theo tên thiệp" placeholder="Tìm tên thiệp" value={search} onChange={(event) => setSearch(event.target.value)} /></label><label><span className="sr-only">Sắp xếp thiệp</span><select aria-label="Sắp xếp thiệp" value={sort} onChange={(event) => setSort(event.target.value as typeof sort)}><option value="updated">Cập nhật gần đây</option><option value="created">Tạo gần đây</option><option value="name">Tên thiệp</option></select></label></div>
+        <div className="invitation-dashboard-filters"><label className="invitation-dashboard-search"><Search size={16} aria-hidden="true" /><input aria-label="Tìm theo tên thiệp" placeholder="Tìm tên thiệp" value={search} onChange={(event) => { dashboardCache(ownerId).view.search = event.target.value; setSearch(event.target.value); }} /></label><label><span className="sr-only">Sắp xếp thiệp</span><select aria-label="Sắp xếp thiệp" value={sort} onChange={(event) => { const value = event.target.value as typeof sort; dashboardCache(ownerId).view.sort = value; setSort(value); }}><option value="updated">Cập nhật gần đây</option><option value="created">Tạo gần đây</option><option value="name">Tên thiệp</option></select></label></div>
       </div>
       {error && <div className="account-error" role="alert">{error} <button type="button" onClick={() => void load()}>Tải lại</button></div>}
       {notice && <p role="status">{notice}</p>}
@@ -211,15 +172,16 @@ export function InvitationDashboard({ ownerId }: { ownerId: string }) {
           const state = details ? lifecycleDisplay(details, item.status, now) : null;
           const date = (value: string) => new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(value));
           const images = item.content?.images;
+          const displayName = invitationDisplayName(item.content, item.title);
           const cover = (item.theme_configuration?.heroBackground?.visible !== false ? images?.["hero-background"] : undefined) || images?.cover || images?.hero || item.content?.artwork?.photo;
           return <article className="invitation-card" key={item.id}>
             <div className="invitation-card-cover">
-              <CoverImage key={cover} source={cover} fallback={template?.image ?? "/images/flowers.jpg"} name={item.title} />
+              <CoverImage key={cover} source={cover} fallback={template?.image ?? "/images/flowers.jpg"} name={displayName} />
               <span className={`invitation-card-status ${state?.expired ? "is-expired" : ""}`}>{state?.label ?? (item.status === "draft" ? "Bản nháp" : "Không xác định")}</span>
             </div>
             <div className="invitation-card-content">
               <div className="invitation-card-title-row">
-              {editing === item.id ? <form onSubmit={(event) => { event.preventDefault(); void mutate(item, "rename"); }}><label>Tên thiệp<input autoFocus maxLength={200} required value={title} onChange={(event) => setTitle(event.target.value)} /></label><div className="invitation-card-actions"><button disabled={!!busy}>Lưu tên</button><button type="button" disabled={!!busy} onClick={() => setEditing(null)}>Hủy</button></div></form> : <h2>{item.title}</h2>}
+              {editing === item.id ? <form onSubmit={(event) => { event.preventDefault(); void mutate(item, "rename"); }}><label>Tên thiệp<input autoFocus maxLength={200} required value={title} onChange={(event) => setTitle(event.target.value)} /></label><div className="invitation-card-actions"><button disabled={!!busy}>Lưu tên</button><button type="button" disabled={!!busy} onClick={() => setEditing(null)}>Hủy</button></div></form> : <h2>{displayName}</h2>}
               <div className="invitation-card-menu" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenu(null); }} onKeyDown={(event) => { if (event.key === "Escape") { setMenu(null); event.currentTarget.querySelector("button")?.focus(); } }}>
                 <button type="button" className="invitation-menu-trigger" aria-label={`Tùy chọn ${item.title}`} aria-expanded={menu === item.id} onClick={() => setMenu(menu === item.id ? null : item.id)}><MoreHorizontal size={20} /></button>
                 {menu === item.id && <div className="invitation-menu">
@@ -229,7 +191,7 @@ export function InvitationDashboard({ ownerId }: { ownerId: string }) {
                   <button className="invitation-menu-delete" disabled={!!busy} onClick={() => { setDeleting(item.id); setMenu(null); }}>Xóa</button>
                 </div>}
               </div></div>
-              <p>{template?.name ?? item.template_id}</p><p>Cập nhật {new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.updated_at))}</p>
+              <p>Mẫu {template?.name ?? item.template_id}</p><p>Cập nhật {new Intl.DateTimeFormat("vi-VN", { dateStyle: "medium", timeStyle: "short" }).format(new Date(item.updated_at))}</p>
               {item.status === "draft" && details?.processing && <p>Đã thanh toán, đang xử lý xuất bản.</p>}
               {item.status === "published" && details && state && details.source !== "none" && <div className="invitation-validity">
                 <strong>{details.source === "payment" ? `Gói ${details.plan ? details.plan[0].toUpperCase() + details.plan.slice(1) : "không xác định"}` : details.source === "development" ? "Xuất bản thử nghiệm" : "Thiệp xuất bản trước đây"}</strong>
@@ -239,10 +201,10 @@ export function InvitationDashboard({ ownerId }: { ownerId: string }) {
                   <div><dt>Ngày xuất bản</dt><dd>{details.publishedAt ? date(details.publishedAt) : "Không có dữ liệu"}</dd></div>
                   <div><dt>Hết hạn</dt><dd>{details.expiresAt ? date(details.expiresAt) : "Không có dữ liệu"}</dd></div>
                 </dl>}
-                {details.source === "payment" && state.progress !== null && <progress max={100} value={state.progress} aria-label="Thời hạn còn lại" />}
+                {details.source === "payment" && state.progress !== null && <progress className={state.expired || (state.remaining !== null && state.remaining <= 30) ? "is-warning" : undefined} max={100} value={state.progress} aria-label="Thời hạn còn lại" />}
                 {details.source === "payment" && <p>{details.entitlementStatus === "revoked" ? "Quyền hiển thị công khai không khả dụng. Bạn vẫn có thể chỉnh sửa bản lưu." : state.expired ? "Thiệp đã hết hạn hiển thị công khai. Bạn vẫn có thể chỉnh sửa bản lưu." : state.remaining === null ? "Không xác định được thời hạn." : state.remaining <= 30 ? `Thiệp sắp hết hạn · Còn ${state.remaining} ngày` : `Còn ${state.remaining} ngày`}</p>}
               </div>}
-              <div className="invitation-card-actions"><Link className="invitation-edit-action" href={`/editor/cloud/${item.id}`}>{item.status === "draft" ? "Chỉnh sửa thiệp" : "Chỉnh sửa"}</Link>{state?.canShare && item.wedding_slug && <Link href={`/w/${item.wedding_slug}`} target="_blank" aria-label="Xem thiệp đã xuất bản">Xem thiệp</Link>}</div>
+              <div className="invitation-card-actions invitation-card-primary-actions"><Link className="invitation-edit-action" href={`/editor/cloud/${item.id}`}>{item.status === "draft" ? "Chỉnh sửa thiệp" : "Chỉnh sửa"}</Link>{state?.canShare && item.wedding_slug && <Link href={`/w/${item.wedding_slug}`} target="_blank" aria-label="Xem thiệp đã xuất bản">Xem thiệp</Link>}</div>
               <Link className="invitation-guests-link" href={`/thiep-cua-toi/${item.id}/khach-moi`}>Quản lý khách mời</Link>
               {deleting === item.id && <div className="invitation-delete-confirm"><p>Xóa thiệp này? Thao tác không thể hoàn tác. Các tệp đã tải lên chưa được xóa tự động.</p><button disabled={!!busy} onClick={() => void mutate(item, "delete")}>{busy === item.id ? "Đang xóa…" : "Xác nhận xóa"}</button><button disabled={!!busy} onClick={() => setDeleting(null)}>Hủy</button></div>}
             </div>

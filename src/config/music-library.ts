@@ -28,6 +28,8 @@ export interface MusicTrack {
   license: string;
   attribution: string;
   availablePlans: readonly string[];
+  publication: "allowed" | "demo-only" | "user-authorized";
+  rightsConfirmed?: true;
 }
 
 export const DEMO_MUSIC_TRACK_ID = "demo:ngay-chung-doi";
@@ -62,6 +64,7 @@ const suppliedTracks: readonly MusicTrack[] = ([
   license: "Chưa có hồ sơ quyền phân phối",
   attribution: "Chỉ thử nghiệm cục bộ; cần xác minh quyền sử dụng và phân phối trước khi phát hành.",
   availablePlans: ["demo"],
+  publication: "demo-only" as const,
 }));
 
 export const musicLibrary: readonly MusicTrack[] = Object.freeze([...suppliedTracks, {
@@ -74,6 +77,7 @@ export const musicLibrary: readonly MusicTrack[] = Object.freeze([...suppliedTra
   coverImage: null,
   license: "CC0-1.0",
   attribution: "Giai điệu gốc tạo bằng mã, không dùng bản thu hoặc mẫu âm thanh bên ngoài. Chỉ minh họa tính năng.",
-  availablePlans: ["demo"],
+  availablePlans: ["basic", "premium", "luxury", "demo"],
+  publication: "allowed",
 }]);
 import type { TemplateSlug } from "../lib/catalog";

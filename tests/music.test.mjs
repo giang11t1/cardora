@@ -19,7 +19,7 @@ test("the registry preserves original WAV licensing and registers all seven supp
   const mp3s = musicLibrary.filter((track) => track.audioUrl.endsWith(".mp3"));
   assert.equal(mp3s.length, 7);
   for (const track of mp3s) {
-    const bytes = await readFile(new URL(`../public${track.audioUrl}`, import.meta.url));
+    const bytes = await readFile(new URL(`../private/demo-music/${track.audioUrl.split("/").at(-1)}`, import.meta.url));
     assert.ok(bytes.length > 100000);
     assert.ok(track.duration > 0);
     assert.notEqual(track.license, "CC0-1.0");
@@ -28,7 +28,8 @@ test("the registry preserves original WAV licensing and registers all seven supp
   const track = musicLibrary.find((track) => track.id === DEMO_MUSIC_TRACK_ID);
   assert.equal(track.id, DEMO_MUSIC_TRACK_ID);
   assert.equal(track.license, "CC0-1.0");
-  assert.match(track.title, /thử nghiệm/);
+  assert.equal(track.publication, "allowed");
+  assert.deepEqual(track.availablePlans, ["basic", "premium", "luxury", "demo"]);
   const wav = await readFile(new URL(`../public${track.audioUrl}`, import.meta.url));
   assert.equal(wav.toString("ascii", 0, 4), "RIFF");
   assert.equal(wav.toString("ascii", 8, 16), "WAVEfmt ");
@@ -106,11 +107,30 @@ test("unavailable storage and absent curated tracks produce actionable errors", 
   await assert.rejects(resolveMusicTrack("missing-curated"), /chọn lại/);
 });
 
+test("published audio resolution accepts only canonical public audio and appropriately licensed tracks", async () => {
+  const originalFetch = globalThis.fetch;
+  const fixture = musicLibrary.find((track) => track.id === DEMO_MUSIC_TRACK_ID);
+  globalThis.fetch = async () => Response.json([{ ...fixture, audioUrl: `/api/music-library/audio?id=${encodeURIComponent(fixture.id)}` }]);
+  try {
+  const path = "12345678-1234-1234-1234-123456789abc/12345678-1234-1234-1234-123456789abc/12345678-1234-1234-1234-123456789abc.wav";
+  const url = `/api/public-invitation-asset?path=${encodeURIComponent(path)}`;
+  assert.equal((await resolveMusicTrack(url, true)).track.audioUrl, url);
+  assert.equal((await resolveMusicTrack(DEMO_MUSIC_TRACK_ID, true)).track.license, "CC0-1.0");
+  await assert.rejects(resolveMusicTrack("demo:love-paradise", true), /không khả dụng/);
+  for (const invalid of [`${url}&x=1`, url.replace(".wav", ".png"), url.replace("public-invitation-asset", "other"),
+    `https://example.com${url}`, "https://example.com/music.mp3", "local:owner-track"]) {
+    await assert.rejects(resolveMusicTrack(invalid, true), undefined, invalid);
+  }
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 // Serve only this feature's modules and Zod. No app routes or fixture files are needed.
 async function browserFixture() {
   const root = resolve(import.meta.dirname, "..");
   const sources = new Set([
     "/src/lib/wedding-audio.ts",
+    "/src/lib/wedding-modules.ts",
+    "/src/lib/wedding-slug.ts",
     "/src/config/music-library.ts",
     "/src/components/wedding/music/playback.ts",
   ]);
@@ -149,6 +169,26 @@ async function browserFixture() {
     },
   };
 }
+
+test("published route eligibility is exact and follows navigation", async (t) => {
+  const fixture = await browserFixture();
+  t.after(() => fixture.close());
+  const results = await fixture.page.evaluate(async () => {
+    const { musicRouteEligible } = await import("/src/components/wedding/music/playback.ts");
+    const checks = [];
+    for (const [path, owner] of [
+      ["/w/dinh-quan-ngoc-anh", "/w/dinh-quan-ngoc-anh"],
+      ["/w/minh-hang-thanh-hoa", "/w/minh-hang-thanh-hoa"],
+      ["/w/a", "/w/a"], ["/w/not--valid", "/w/not--valid"],
+      ["/w/other-wedding", "/w/dinh-quan-ngoc-anh"], ["/templates", "/w/dinh-quan-ngoc-anh"],
+    ]) {
+      history.replaceState(null, "", path);
+      checks.push(musicRouteEligible(owner));
+    }
+    return checks;
+  });
+  assert.deepEqual(results, [true, true, false, false, false, false]);
+});
 
 test("real browser: decoding, IndexedDB, playback ownership, fades and cleanup", async (t) => {
   const fixture = await browserFixture();
@@ -209,6 +249,7 @@ test("real browser: decoding, IndexedDB, playback ownership, fades and cleanup",
     assert.equal(result.count, 1);
     assert.equal(result.isBlob, true);
     assert.ok(result.bytes > 44);
+    assert.equal(result.track.rightsConfirmed, true);
     assert.equal(result.missing, null);
     assert.deepEqual(result.localStorageKeys, []);
     for (const key of ["id", "title", "artist", "category", "audioUrl", "duration", "coverImage", "license", "attribution", "availablePlans"]) {

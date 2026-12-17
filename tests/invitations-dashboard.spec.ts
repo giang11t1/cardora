@@ -12,7 +12,7 @@ const session = { access_token: token, refresh_token: "mock-refresh", expires_at
 test.describe("owner dashboard with mock Supabase", () => {
   test.skip(process.env.NEXT_PUBLIC_SUPABASE_URL !== mockUrl, "Requires a build configured for the local mock Supabase URL.");
   let server: Server;
-  let rows: { id: string; owner_id: string; title: string; template_id: string; status: string; updated_at: string; created_at?: string; content?: { images: Record<string, string> }; wedding_slug: string | null; published_at: string | null }[];
+  let rows: { id: string; owner_id: string; title: string; template_id: string; status: string; updated_at: string; created_at?: string; content?: { images?: Record<string, string>; draft?: { groomName: string; brideName: string }; wedding?: { events?: { id: string; title: string }[]; couple: { groom: { name: string }; bride: { name: string } } } }; theme_configuration?: object; wedding_slug: string | null; published_at: string | null }[];
   let entitlements: Record<string, unknown>[];
   let orders: Record<string, unknown>[];
   let lifecycleFilters: string[];
@@ -35,11 +35,13 @@ test.describe("owner dashboard with mock Supabase", () => {
         response.end(JSON.stringify(records.filter((item) => filter === `eq.${item[isEntitlement ? "owner_id" : "user_id"]}`)));
         return;
       }
+      if (request.url?.startsWith("/rest/v1/invitation_rsvps")) { response.end("[]"); return; }
       if (!request.url?.startsWith("/rest/v1/invitations")) { response.writeHead(404).end("{}"); return; }
       const url = new URL(request.url, mockUrl);
       if (request.method === "GET") {
         if (failList) { response.writeHead(503).end('{"message":"offline"}'); return; }
-        response.end(JSON.stringify(rows.filter((item) => item.owner_id === owner && url.searchParams.get("owner_id") === `eq.${owner}`)));
+        const found = rows.filter((item) => item.owner_id === owner && url.searchParams.get("owner_id") === `eq.${owner}` && (!url.searchParams.has("id") || url.searchParams.get("id") === `eq.${item.id}`));
+        response.end(JSON.stringify(request.headers.accept?.includes("vnd.pgrst.object") ? found[0] ?? null : found));
         return;
       }
       const match = rows.find((item) => item.owner_id === owner && url.searchParams.get("owner_id") === `eq.${owner}` && url.searchParams.get("id") === `eq.${item.id}` && url.searchParams.get("updated_at") === `eq.${item.updated_at}`);
@@ -93,6 +95,168 @@ test.describe("owner dashboard with mock Supabase", () => {
     await page.getByRole("button", { name: "Xác nhận xóa" }).click();
     await expect(page.getByText("Chưa có thiệp trong mục này")).toBeVisible();
     expect(rows.map((item) => item.owner_id)).toEqual([other]);
+  });
+
+  test("keeps cards mounted and avoids refetching on tab changes and same-user auth events", async ({ page, context }) => {
+    let requests = 0;
+    page.on("request", (request) => { if (request.url().includes("/rest/v1/invitations?")) requests++; });
+    await page.goto("/thiep-cua-toi");
+    const card = page.locator(".invitation-card").first();
+    await expect(card).toBeVisible();
+    await page.getByLabel("Tìm theo tên thiệp").fill("Mai");
+    await page.getByLabel("Sắp xếp thiệp").selectOption("name");
+    await page.getByRole("button", { name: "Bản nháp", exact: true }).click();
+    await card.evaluate((element) => { element.setAttribute("data-test-mounted", "yes"); });
+    const initialRequests = requests;
+    const second = await context.newPage();
+    await second.goto("about:blank");
+    for (let i = 0; i < 3; i++) {
+      await second.bringToFront();
+      await page.bringToFront();
+      await page.evaluate(() => { document.dispatchEvent(new Event("visibilitychange")); window.dispatchEvent(new Event("focus")); });
+    }
+    await page.evaluate((currentSession) => {
+      const channel = new BroadcastChannel("sb-127-auth-token");
+      channel.postMessage({ event: "TOKEN_REFRESHED", session: currentSession });
+      channel.postMessage({ event: "SIGNED_IN", session: currentSession });
+      channel.close();
+    }, session);
+    await page.waitForTimeout(500);
+    await expect(card).toHaveAttribute("data-test-mounted", "yes");
+    await expect(page.getByText("Đang tải thiệp…")).toHaveCount(0);
+    await expect(page.getByLabel("Tìm theo tên thiệp")).toHaveValue("Mai");
+    await expect(page.getByLabel("Sắp xếp thiệp")).toHaveValue("name");
+    await expect(page.getByRole("button", { name: "Bản nháp", exact: true })).toHaveAttribute("aria-pressed", "true");
+    await expect.poll(() => requests, { timeout: 1000 }).toBe(initialRequests);
+    await second.close();
+    await page.getByRole("navigation", { name: "Điều hướng tài khoản" }).getByRole("link", { name: "Thông tin tài khoản" }).click();
+    await page.getByRole("navigation", { name: "Điều hướng tài khoản" }).getByRole("link", { name: "Thiệp của tôi" }).click();
+    await expect(page.locator(".invitation-card")).toHaveCount(1);
+    await expect(page.getByLabel("Tìm theo tên thiệp")).toHaveValue("Mai");
+    await expect(page.getByLabel("Sắp xếp thiệp")).toHaveValue("name");
+    await expect(page.getByRole("button", { name: "Bản nháp", exact: true })).toHaveAttribute("aria-pressed", "true");
+    expect(requests).toBe(initialRequests);
+  });
+
+  test("restores dashboard scroll after account navigation", async ({ page }) => {
+    const base = rows[0];
+    rows = Array.from({ length: 12 }, (_, index) => ({ ...base, id: `${String(index + 1).padStart(8, "0")}-aaaa-4aaa-8aaa-aaaaaaaaaaaa`, title: `Thiệp ${index}` }));
+    await page.goto("/thiep-cua-toi");
+    await expect(page.locator(".invitation-card")).toHaveCount(12);
+    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+    const scroll = await page.evaluate(() => window.scrollY);
+    expect(scroll).toBeGreaterThan(100);
+    await page.getByRole("navigation", { name: "Điều hướng tài khoản" }).getByRole("link", { name: "Thông tin tài khoản" }).evaluate((element: HTMLAnchorElement) => element.click());
+    await page.getByRole("navigation", { name: "Điều hướng tài khoản" }).getByRole("link", { name: "Thiệp của tôi" }).click();
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(scroll);
+  });
+
+  test("clears cached cards when authentication changes", async ({ page }) => {
+    await page.goto("/thiep-cua-toi");
+    await expect(page.locator(".invitation-card")).toHaveCount(1);
+    await page.evaluate((otherUser) => {
+      const channel = new BroadcastChannel("sb-127-auth-token");
+      channel.postMessage({ event: "SIGNED_IN", session: otherUser });
+      channel.close();
+    }, { ...session, user: { ...user, id: other } });
+    await expect(page.locator(".invitation-card")).toHaveCount(0);
+    await expect(page.locator(".invitation-dashboard [role=alert]")).toContainText("Phiên đăng nhập đã thay đổi");
+  });
+
+  test("retains updated cards when background revalidation fails", async ({ page }) => {
+    await page.goto("/thiep-cua-toi");
+    await expect(page.getByRole("heading", { name: "Thiệp của Mai" })).toBeVisible();
+    failList = true;
+    await page.getByRole("button", { name: "Tùy chọn Thiệp của Mai" }).click();
+    await page.getByRole("button", { name: "Đổi tên" }).click();
+    await page.getByLabel("Tên thiệp", { exact: true }).fill("Thiệp mới");
+    await page.getByRole("button", { name: "Lưu tên" }).click();
+    await expect(page.getByRole("heading", { name: "Thiệp mới" })).toBeVisible();
+    await expect(page.locator(".invitation-dashboard [role=alert]")).toContainText("Không tải được");
+    await expect(page.getByText("Đang tải thiệp…")).toHaveCount(0);
+    failList = false;
+    await page.getByRole("button", { name: "Tải lại" }).click();
+    await expect(page.locator(".invitation-dashboard [role=alert]")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: "Thiệp mới" })).toBeVisible();
+  });
+
+  test("shows saved couple names, searches and centers the responsive workspace", async ({ page }) => {
+    const base = rows[0];
+    const wedding = { couple: { groom: { name: "Tên mẫu" }, bride: { name: "Cô dâu mẫu" } } };
+    rows = [
+      { ...base, title: "Thiệp gốc", content: { wedding, draft: { groomName: "Đình Quân", brideName: "Ngọc Anh" } } },
+      { ...base, id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", status: "published", wedding_slug: "thu", title: "Bản lưu khác", content: { wedding, draft: { groomName: "Minh", brideName: "Hằng" } } },
+      { ...base, id: "dddddddd-dddd-4ddd-8ddd-dddddddddddd", title: "Không tên", content: { wedding, draft: { groomName: "", brideName: "" } } },
+      { ...base, id: "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee", title: "Một tên", content: { wedding, draft: { groomName: "", brideName: "Ánh" } } },
+      { ...base, id: "ffffffff-ffff-4fff-8fff-ffffffffffff", title: "Tên dài", content: { wedding, draft: { groomName: "Nguyễn".repeat(12), brideName: "Trần".repeat(12) } } },
+    ];
+    await page.goto("/thiep-cua-toi");
+    const cards = page.locator(".invitation-card");
+    await expect(cards).toHaveCount(5);
+    await expect(cards.nth(0).locator("h2")).toHaveText("Đình Quân & Ngọc Anh");
+    await expect(cards.nth(1).locator("h2")).toHaveText("Minh & Hằng");
+    await expect(cards.nth(2).locator("h2")).toHaveText("Không tên");
+    await expect(cards.nth(3).locator("h2")).toHaveText("Ánh");
+    await expect(cards.first()).toContainText("Mẫu ");
+    for (const query of ["Đình Quân", "Ngọc Anh", "Đình Quân & Ngọc Anh", "Thiệp gốc", "Hỷ sự"]) {
+      await page.getByLabel("Tìm theo tên thiệp").fill(query);
+      await expect(cards.first()).toContainText("Đình Quân & Ngọc Anh");
+    }
+    await page.getByLabel("Tìm theo tên thiệp").clear();
+    for (const width of [1920, 2560, 1440, 1024, 768, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const layout = await page.locator(".account-layout").boundingBox();
+      expect(layout).not.toBeNull();
+      expect(layout!.width).toBeLessThanOrEqual(1440);
+      expect(Math.abs(layout!.x + layout!.width / 2 - width / 2)).toBeLessThan(2);
+      const positions = await cards.evaluateAll((elements) => elements.slice(0, 4).map((element) => { const r = element.getBoundingClientRect(); return { x: r.x, y: r.y, bottom: r.bottom }; }));
+      const expected = width <= 600 ? 1 : width <= 1200 ? 2 : 3;
+      expect(positions.filter((position) => Math.abs(position.y - positions[0].y) < 2)).toHaveLength(expected);
+      if (expected > 1) expect(Math.abs(positions[0].bottom - positions[1].bottom)).toBeLessThan(2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      const icon = await page.locator(".invitation-dashboard-search svg").boundingBox();
+      const search = await page.getByLabel("Tìm theo tên thiệp").boundingBox();
+      expect(Math.abs(icon!.y + icon!.height / 2 - search!.y - search!.height / 2)).toBeLessThan(2);
+    }
+    rows[0].content!.draft!.groomName = "Quân Mới";
+    await page.reload();
+    await expect(cards.first().locator("h2")).toHaveText("Quân Mới & Ngọc Anh");
+    expect(rows[0].title).toBe("Thiệp gốc");
+  });
+
+  test("guest management shares account layout and saved couple labels", async ({ page }) => {
+    rows[0].theme_configuration = {};
+    rows[0].content = { draft: { groomName: "Đình Quân", brideName: "Ngọc Anh" }, wedding: { events: [], couple: { groom: { name: "Tên mẫu" }, bride: { name: "Tên mẫu" } } } };
+    rows.push({ ...rows[0], id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", title: "Thiệp cũ", content: { draft: { groomName: "Minh", brideName: "Hằng" }, wedding: { couple: { groom: { name: "Tên mẫu" }, bride: { name: "Tên mẫu" } } } } });
+    await page.goto(`/thiep-cua-toi/${rows[0].id}/khach-moi`);
+    await expect(page.locator(".guest-current-title")).toHaveText("Đình Quân & Ngọc Anh");
+    await expect(page.getByLabel("Thiệp cưới").locator("option")).toContainText(["Đình Quân & Ngọc Anh", "Minh & Hằng"]);
+    await expect(page.locator(".account-sidebar-links a[aria-current=page]")).toHaveText("Thiệp của tôi");
+    for (const width of [1920, 2560, 1440, 1024, 768, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      const box = await page.locator(".account-layout").boundingBox();
+      expect(box!.width).toBeLessThanOrEqual(1440);
+      expect(Math.abs(box!.x + box!.width / 2 - width / 2)).toBeLessThan(2);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    }
+  });
+
+  test("account navigation keeps each workspace centered without overflow", async ({ page }) => {
+    for (const width of [1920, 2560, 1440, 1024, 768, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto("/thiep-cua-toi");
+      for (const [label, path] of [["Lịch sử thanh toán", "/lich-su-thanh-toan"], ["Thông tin tài khoản", "/tai-khoan"], ["Thiệp của tôi", "/thiep-cua-toi"]]) {
+        if (width <= 1000) await page.getByRole("button", { name: "Menu tài khoản" }).click();
+        await page.getByRole("navigation", { name: "Điều hướng tài khoản" }).getByRole("link", { name: label }).filter({ visible: true }).click();
+        await expect(page).toHaveURL(new RegExp(`${path}$`));
+        const layout = page.locator(".account-layout").filter({ visible: true });
+        await expect(layout).toBeVisible();
+        const box = await layout.boundingBox();
+        expect(box!.width).toBeLessThanOrEqual(1440);
+        expect(Math.abs(box!.x + box!.width / 2 - width / 2)).toBeLessThan(2);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      }
+    }
   });
 
   test("shows request failures and refuses a stale rename", async ({ page }) => {
@@ -217,13 +381,13 @@ test.describe("owner dashboard with mock Supabase", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 
-  test("uses four, two and one columns without clipping the menu", async ({ page }) => {
+  test("uses three, two and one columns without clipping the menu", async ({ page }) => {
     const base = rows[0];
     rows = Array.from({ length: 4 }, (_, index) => ({ ...base, id: `${"abcdef"[index].repeat(8)}-${"abcdef"[index].repeat(4)}-4aaa-8aaa-aaaaaaaaaaaa`, title: `Thiệp ${index}` }));
     await page.goto("/thiep-cua-toi");
     const grid = page.locator(".invitation-dashboard-grid");
     await expect(grid.locator("article")).toHaveCount(4);
-    for (const [width, columns] of [[1600, 4], [1200, 3], [800, 2], [320, 1]] as const) {
+    for (const [width, columns] of [[1600, 3], [1200, 2], [800, 2], [320, 1]] as const) {
       await page.setViewportSize({ width, height: 900 });
       await expect.poll(() => grid.evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length)).toBe(columns);
       await page.getByRole("button", { name: "Tùy chọn Thiệp 0" }).click();

@@ -26,7 +26,10 @@ export function PublicWeddingInvitation({ templateId, snapshot }: { templateId: 
     put(`hy:invitation-images:${id}:v1`, value.content.images);
     const presentation = value.theme_configuration as Record<string, unknown>;
     const music = presentation.music && typeof presentation.music === "object" ? presentation.music as Record<string, unknown> : {};
-    put(`hy:presentation:${id}:v1`, { ...presentation, music: { ...music, start: "manual" } });
+      put(`hy:presentation:${id}:v1`, {
+          ...presentation,
+          music
+      });
     window.dispatchEvent(new Event("hy-studio-storage"));
     window.setTimeout(() => setPublicId(id), 0);
   }, [template, value]);

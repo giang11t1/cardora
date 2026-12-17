@@ -2,9 +2,14 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { supabaseConfig } from "@/lib/supabase/config";
 import { authorizeAdmin } from "@/lib/admin-authorization";
+import { musicLibrary } from "@/config/music-library";
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
+  if (process.env.NODE_ENV === "production" && /^\/music\/demo\/.*\.mp3$/i.test(path)
+    && !musicLibrary.some((track) => track.audioUrl === path && track.publication === "allowed")) {
+    return new NextResponse(null, { status: 404, headers: { "Cache-Control": "private, no-store" } });
+  }
   if (path === "/_next/image") {
     const source = request.nextUrl.searchParams.get("url");
     if (source) {
@@ -60,5 +65,5 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/_next/image", "/admin/:path*", "/api/admin/:path*", "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|mp3|wav)$).*)"],
+  matcher: ["/music/demo/:path*", "/_next/image", "/admin/:path*", "/api/admin/:path*", "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|mp3|wav)$).*)"],
 };

@@ -19,7 +19,7 @@ export function AccountSidebar({ onNavigate }: { onNavigate?: () => void }) {
   return <div className="account-sidebar-inner">
     {profile ? <div className="account-sidebar-profile"><UserAvatar name={profile.name} url={profile.avatarUrl} /><div><strong>{profile.name}</strong><span title={profile.email}>{profile.email}</span></div></div> : <p role={session.status === "error" ? "alert" : "status"}>{session.status === "error" ? "Không tải được tài khoản." : "Đang tải tài khoản…"}</p>}
     <nav aria-label="Điều hướng tài khoản" className="account-sidebar-links">
-      {visibleAccountNavigation(isAdmin).map(({ href, label, icon: Icon }) => <Link key={href} href={href} onClick={onNavigate} aria-current={pathname === href ? "page" : undefined}><Icon size={18} aria-hidden="true" />{label}</Link>)}
+      {visibleAccountNavigation(isAdmin).map(({ href, label, icon: Icon }) => <Link key={href} href={href} onClick={onNavigate} aria-current={pathname === href || (href === "/thiep-cua-toi" && pathname.startsWith(`${href}/`)) ? "page" : undefined}><Icon size={18} aria-hidden="true" />{label}</Link>)}
     </nav>
     <div className="account-sidebar-exit"><button type="button" disabled={busy} onClick={async () => {
       if (busy) return;
@@ -49,7 +49,7 @@ export function AccountLayout({ children }: { children: ReactNode }) {
     desktop.addEventListener("change", closeOnDesktop);
     return () => { if (element?.open) element.close(); document.body.style.overflow = previousOverflow; window.removeEventListener("popstate", closeOnNavigation); desktop.removeEventListener("change", closeOnDesktop); };
   }, [open]);
-  return <div className="account-layout" key={pathname}>
+  return <div className="account-workspace"><div className="account-layout" key={pathname}>
     <aside className="account-sidebar"><AccountSidebar /></aside>
     <div className="account-layout-content">
       <button ref={trigger} type="button" className="account-drawer-trigger" onClick={() => setOpen(true)} aria-expanded={open} aria-haspopup="dialog"><Menu size={18} /> Menu tài khoản</button>
@@ -59,5 +59,5 @@ export function AccountLayout({ children }: { children: ReactNode }) {
       <button type="button" className="account-drawer-close" aria-label="Đóng menu tài khoản" onClick={() => { setOpen(false); trigger.current?.focus(); }}><X size={20} /></button>
       <AccountSidebar onNavigate={() => setOpen(false)} />
     </dialog>}
-  </div>;
+  </div></div>;
 }

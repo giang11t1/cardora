@@ -17,6 +17,7 @@ test.describe("customer payment history", () => {
   let fail = false;
   let invitationStatus = "published";
   let cover: string | null = "/images/couple.jpg";
+  let names: { groomName: string; brideName: string } | undefined;
   const orders = Array.from({ length: 12 }, (_, index) => ({
     user_id: owner, invitation_id: invitation, provider_order_code: 1000 + index,
     plan_key: index === 1 ? "premium" : "basic", amount: index === 1 ? 199000 : 99000,
@@ -49,7 +50,7 @@ test.describe("customer payment history", () => {
       if (url.pathname === "/rest/v1/invitations") {
         const ownerFilter = url.searchParams.get("owner_id");
         filters.push(ownerFilter ?? "");
-        const rows = [{ id: invitation, title: "Thiệp Mai", owner_id: owner, template_id: "hy-su", status: invitationStatus, content: { images: cover ? { hero: cover } : {}, secret: "secret-image-data" }, theme_configuration: {} }, { id: otherInvitation, title: "Thiệp riêng", owner_id: other }];
+        const rows = [{ id: invitation, title: "Thiệp Mai", owner_id: owner, template_id: "hy-su", status: invitationStatus, content: { images: cover ? { hero: cover } : {}, draft: names, secret: "secret-image-data" }, theme_configuration: {} }, { id: otherInvitation, title: "Thiệp riêng", owner_id: other }];
         response.end(JSON.stringify(rows.filter((item) => ownerFilter === `eq.${item.owner_id}`)));
         return;
       }
@@ -59,8 +60,18 @@ test.describe("customer payment history", () => {
   });
   test.afterAll(async () => { if (server) await new Promise<void>((resolve) => server.close(() => resolve())); });
   test.beforeEach(async ({ context, baseURL }) => {
-    fail = false; filters = []; invitationStatus = "published"; cover = "/images/couple.jpg";
+    fail = false; filters = []; invitationStatus = "published"; cover = "/images/couple.jpg"; names = undefined;
     await context.addCookies([{ name: "sb-127-auth-token", value: `base64-${encode(session)}`, url: baseURL }]);
+  });
+
+  test("payment details use saved couple names while retaining title search", async ({ page }) => {
+    names = { groomName: "Đình Quân", brideName: "Ngọc Anh" };
+    await page.goto("/lich-su-thanh-toan");
+    await page.getByLabel("Tìm mã đơn hoặc tên thiệp").fill("Thiệp Mai");
+    await page.getByRole("button", { name: "Tìm kiếm" }).click();
+    await expect(page.locator(".payment-history-row").first()).toContainText("Đình Quân & Ngọc Anh");
+    await page.getByRole("button", { name: "Chi tiết giao dịch 1011" }).click();
+    await expect(page.getByRole("dialog")).toContainText("Đình Quân & Ngọc Anh");
   });
 
   test("owner-only endpoint returns a minimal DTO and totals across pages", async ({ page, context }) => {

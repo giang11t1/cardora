@@ -1,7 +1,8 @@
 import { expect, test, type Frame, type Page } from "@playwright/test";
-import { activeCount, observeAudio } from "./wedding-music-fixture";
+import { activeCount, mockManagedMusic, observeAudio } from "./wedding-music-fixture";
 import { templates } from "../src/lib/catalog";
 import { createWeddingDraft, draftRecordKey } from "../src/lib/wedding-drafts";
+import { musicLibrary } from "../src/config/music-library";
 
 declare global {
   interface Window {
@@ -20,6 +21,7 @@ async function setVisibility(page: Page | Frame, hidden: boolean) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await mockManagedMusic(page, musicLibrary.map((track) => track.id));
   await page.addInitScript(observeAudio);
   await page.addInitScript(() => {
     window.lifecycleAudio = [];
@@ -54,17 +56,22 @@ async function startMusic(frame: Frame) {
 }
 
 async function silentRecovery(page: Page) {
-  for (const frame of page.frames()) {
-    if (frame.isDetached()) continue;
-    await setVisibility(frame, true);
-    await setVisibility(frame, false);
-    await frame.evaluate(() => {
-      window.dispatchEvent(new Event("focus"));
-      window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
-      document.dispatchEvent(new Event("resume"));
-      window.dispatchEvent(new CustomEvent("hy-demo-music-command", { detail: "opening" }));
-    });
-  }
+  await page.evaluate(() => {
+    for (const target of [window, ...Array.from(document.querySelectorAll("iframe"), (frame) => frame.contentWindow).filter((frame): frame is Window => !!frame)]) {
+      try {
+        const doc = target.document;
+        if (doc.readyState !== "complete") continue;
+        Object.defineProperty(doc, "hidden", { configurable: true, value: true });
+        doc.dispatchEvent(new Event("visibilitychange"));
+        Object.defineProperty(doc, "hidden", { configurable: true, value: false });
+        doc.dispatchEvent(new Event("visibilitychange"));
+        target.dispatchEvent(new Event("focus"));
+        target.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+        doc.dispatchEvent(new Event("resume"));
+        target.dispatchEvent(new CustomEvent("hy-demo-music-command", { detail: "opening" }));
+      } catch { /* Cross-origin frames cannot own invitation audio. */ }
+    }
+  });
   await expect.poll(() => activeCount(page)).toBe(0);
 }
 
@@ -75,6 +82,7 @@ for (const route of ["/editor/the-eternity", "/templates/dear-love"]) {
     await startMusic(frame);
     await expect.poll(() => activeCount(page)).toBe(1);
     await frame.evaluate(() => { window.lifecycleAudio.find((audio) => !audio.paused)!.currentTime = 12; });
+    await expect.poll(() => frame.evaluate(() => window.lifecycleAudio.find((audio) => !audio.paused)!.currentTime)).toBeGreaterThanOrEqual(12);
     const source = await frame.evaluate(() => window.lifecycleAudio.find((audio) => !audio.paused)!.currentSrc);
     await setVisibility(frame, true);
     await expect.poll(() => activeCount(page)).toBe(0);
@@ -137,9 +145,10 @@ test("switching invitations and Editor to Demo never overlaps retained owners", 
   await preview.evaluate((link) => link.removeAttribute("target"));
   await preview.click();
   await expect(page).toHaveURL(/\/demo\/dear-love/);
+  await page.getByRole("button", { name: "Mở thiệp cưới" }).click();
   await expect.poll(() => activeCount(page)).toBe(1);
   await page.getByRole("link", { name: "Chỉnh sửa", exact: true }).click();
-  await expect(page).toHaveURL(/\/editor\/dear-love/);
+  await expect(page).toHaveURL(/\/editor\/(?:dear-love|[0-9a-f-]{36})/);
   await expect.poll(() => activeCount(page)).toBe(1);
 });
 
@@ -147,7 +156,7 @@ test("a delayed native play completion cannot restart an inactive retained frame
   await page.goto("/editor/the-eternity");
   const frame = await invitationFrame(page);
   await startMusic(frame);
-  await frame.locator(".wedding-music-toggle").click();
+  await frame.locator(".wedding-music-toggle").evaluate((button: HTMLButtonElement) => button.click());
   await expect.poll(() => activeCount(page)).toBe(0);
   await frame.evaluate(() => {
     const native = Audio.prototype.play;
@@ -158,9 +167,10 @@ test("a delayed native play completion cannot restart an inactive retained frame
       });
     };
   });
-  await frame.locator(".wedding-music-toggle").click();
+  await frame.locator(".wedding-music-toggle").evaluate((button: HTMLButtonElement) => button.click());
   await expect.poll(() => activeCount(page)).toBe(1);
   await page.locator('a[href="/"]:visible').first().click();
+  await expect(page).toHaveURL("/");
   await expect.poll(() => activeCount(page)).toBe(0);
   await frame.evaluate(() => window.dispatchEvent(new Event("test-release-play")));
   await silentRecovery(page);
@@ -208,17 +218,21 @@ test("draft identity gates query-only navigation and keeps manual preferences in
   await preview.evaluate((link) => link.removeAttribute("target"));
   await preview.click();
   await expect(page).toHaveURL(new RegExp(`draft=${drafts[0].id}`));
+  await page.getByRole("button", { name: "Mở thiệp cưới" }).click();
   await expect.poll(() => activeCount(page)).toBe(1);
   await expect(page.locator(".wedding-music-toggle:visible")).toHaveAttribute("aria-pressed", "true");
   await page.locator(".wedding-music-toggle:visible").click();
   await expect.poll(() => activeCount(page)).toBe(0);
   await page.evaluate((id) => history.pushState(null, "", `/demo/dear-love?draft=${id}`), drafts[1].id);
+  await page.getByRole("button", { name: "Mở thiệp cưới" }).click();
   await expect.poll(() => activeCount(page)).toBe(1);
   await page.goBack();
   await expect(page).toHaveURL(new RegExp(`draft=${drafts[0].id}`));
+  await page.getByRole("button", { name: "Mở thiệp cưới" }).click();
   await expect(page.locator(".wedding-music-toggle:visible")).toHaveAttribute("aria-pressed", "false");
   await silentRecovery(page);
   await page.goForward();
+  await page.getByRole("button", { name: "Mở thiệp cưới" }).click();
   await expect.poll(() => activeCount(page)).toBe(1);
   await page.locator(".demo-toolbar:visible").getByRole("link", { name: "Chỉnh sửa", exact: true }).click();
   await expect(page).toHaveURL(`/editor/${drafts[1].id}`);
@@ -227,6 +241,7 @@ test("draft identity gates query-only navigation and keeps manual preferences in
 
 test("lifecycle recovery preserves the audio, position, intent and cleanup", async ({ page }) => {
   await page.goto("/demo/dear-love");
+  await page.getByRole("button", { name: "Mở thiệp cưới" }).click();
   const toggle = page.locator(".wedding-music-toggle");
   await expect(toggle).toHaveAttribute("aria-busy", "false");
   if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
@@ -269,12 +284,14 @@ test("lifecycle recovery preserves the audio, position, intent and cleanup", asy
 
 test("blocked recovery retries on a gesture and does not create another player", async ({ page }) => {
   await page.goto("/demo/dear-love");
+  await page.getByRole("button", { name: "Mở thiệp cưới" }).click();
   const toggle = page.locator(".wedding-music-toggle");
   await expect(toggle).toHaveAttribute("aria-busy", "false");
   if (await toggle.getAttribute("aria-pressed") !== "true") await toggle.click();
   await expect(toggle).toHaveAttribute("aria-pressed", "true");
   const audio = await page.evaluateHandle(() => window.lifecycleAudio.find((item) => !item.paused)!);
   await audio.evaluate((item) => { item.currentTime = 15; });
+  await expect.poll(() => audio.evaluate((item) => item.currentTime)).toBeGreaterThanOrEqual(15);
   const count = await page.evaluate(() => window.lifecycleAudio.length);
   await setVisibility(page, true);
   await page.evaluate(() => { window.blockLifecyclePlay = true; });

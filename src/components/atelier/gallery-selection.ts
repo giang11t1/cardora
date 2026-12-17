@@ -26,12 +26,12 @@ export function useGallerySelection(frame: RefObject<HTMLIFrameElement | null>, 
       style.textContent = `.eternity-overlay, .eternity-invitation { pointer-events: none; }
         .eternity-invitation a, .eternity-invitation button { pointer-events: auto; }
         ${selector} { cursor: pointer !important; }
-        [data-gallery-image-id]:hover, [data-invitation-image-id]:hover { outline: 2px solid #3184ed; outline-offset: 3px; }
-        [data-editor-selected="true"] { outline: 3px solid #3184ed !important; outline-offset: 3px; }
+        [data-gallery-image-id]:hover, [data-invitation-image-id]:hover { outline: 2px solid #792e3d; outline-offset: 2px; }
+        [data-editor-selected="true"] { outline: 2px solid #792e3d !important; outline-offset: 2px; }
         #editor-image-toolbar { position: fixed; z-index: 2147483647; background: #fff; padding: 5px; border-radius: 5px; box-shadow: 0 3px 14px #0005; }
         #editor-image-toolbar button { background: #792e3d; color: white; border: 0; border-radius: 4px; padding: 8px 12px; cursor: pointer; font: 600 13px sans-serif; }
-        #editor-image-handles { position: fixed; pointer-events: none; z-index: 2147483646; border: 2px solid #3184ed; }
-        #editor-image-handles::before, #editor-image-handles::after { content: ''; position: absolute; width: 9px; height: 9px; background: white; border: 2px solid #3184ed; }
+        #editor-image-handles { position: fixed; pointer-events: none; z-index: 2147483646; border: 2px solid #792e3d; }
+        #editor-image-handles::before, #editor-image-handles::after { content: ''; position: absolute; width: 9px; height: 9px; background: white; border: 2px solid #792e3d; }
         #editor-image-handles::before { top: -6px; left: -6px; } #editor-image-handles::after { bottom: -6px; right: -6px; }`;
       doc.head.appendChild(style);
       const toolbar = doc.createElement("div");
@@ -87,7 +87,7 @@ export function useGallerySelection(frame: RefObject<HTMLIFrameElement | null>, 
         selection.current = id;
         callback.current(id);
         synchronize();
-        if (event.detail === 2) replace.current(id);
+        if (event.detail === 2 || (event.detail > 0 && window.matchMedia("(max-width: 767px)").matches)) replace.current(id);
       };
       doc.addEventListener("click", click, true);
       doc.addEventListener("scroll", position, true);

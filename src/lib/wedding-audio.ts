@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { musicLibrary, type MusicTrack } from "../config/music-library.ts";
+import { imageSourceSchema, isPublicInvitationAssetUrl } from "./wedding-modules.ts";
 
 export type { MusicTrack } from "../config/music-library.ts";
 
@@ -21,6 +22,21 @@ export const defaultMusicSettings: WeddingMusicSettings = {
 
 export const MAX_AUDIO_BYTES = 15 * 1024 * 1024;
 export const MUSIC_LIBRARY_EVENT = "hy-music-library-changed";
+const publicTrackSchema = z.object({
+  id: z.string().regex(/^(?:demo:[a-z0-9-]+|library:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/),
+  title: z.string().min(1).max(120), artist: z.string().min(1).max(120),
+  category: z.enum(["Vietnamese Wedding", "Romantic Piano", "Korean Romance", "Acoustic Love", "Cinematic", "Traditional Wedding", "Luxury Wedding", "Happy Wedding", "Romantic Jazz", "Soft Piano", "Romantic Instrumental", "Violin Instrumental"]),
+  audioUrl: z.string(), duration: z.number().finite().nonnegative(), coverImage: z.null(),
+  license: z.string(), attribution: z.string(), availablePlans: z.array(z.string()), publication: z.literal("allowed"),
+}).refine((track) => track.audioUrl === `/api/music-library/audio?id=${encodeURIComponent(track.id)}`);
+
+export async function loadPublicMusicLibrary(): Promise<MusicTrack[]> {
+  const response = await fetch("/api/music-library", { cache: "no-store" });
+  if (!response.ok) throw new Error("Không tải được thư viện nhạc. Hãy thử lại.");
+  const parsed = z.array(publicTrackSchema).safeParse(await response.json());
+  if (!parsed.success) throw new Error("Dữ liệu thư viện nhạc không hợp lệ.");
+  return parsed.data;
+}
 const DATABASE = "hy-wedding-audio";
 const TIMEOUT = 15_000;
 const formats: Record<string, { type: string; mimes: string[] }> = {
@@ -218,6 +234,8 @@ export const localMusicRepository = {
       license: "Người tải lên xác nhận có quyền sử dụng",
       attribution: "Chỉ lưu trên trình duyệt này; không cấp lại quyền sử dụng cho người khác.",
       availablePlans: [],
+      publication: "user-authorized",
+      rightsConfirmed: true,
     };
     await databaseOperation<void>("readwrite", (tx, result) => {
       tx.objectStore("tracks").put(track);
@@ -229,10 +247,20 @@ export const localMusicRepository = {
   },
 };
 
-export async function resolveMusicTrack(id: string): Promise<{ track: MusicTrack; blob?: Blob }> {
-  if (/^https:\/\//.test(id)) return { track: { id, title: "Nhạc thiệp cưới", artist: "", category: "Romantic Piano", availablePlans: [], audioUrl: id, duration: 0, coverImage: null, license: "", attribution: "" } };
-  const curated = musicLibrary.find((track) => track.id === id);
-  if (curated?.audioUrl) return { track: curated };
+export async function resolveMusicTrack(id: string, published = false): Promise<{ track: MusicTrack; blob?: Blob }> {
+  const publicAsset = isPublicInvitationAssetUrl(id) && /\.(?:mp3|wav|ogg|m4a)$/.test(id);
+  const signedUrl = !published && /^https:\/\//.test(id) && imageSourceSchema.safeParse(id).success ? new URL(id) : null;
+  const signedAsset = signedUrl && !signedUrl.username && !signedUrl.password && !signedUrl.hash &&
+    /\.(?:mp3|wav|ogg|m4a)$/.test(signedUrl.pathname);
+  if (publicAsset || signedAsset) return { track: { id, title: "Nhạc thiệp cưới", artist: "", category: "Romantic Piano", availablePlans: [], audioUrl: id, duration: 0, coverImage: null, license: "", attribution: "", publication: "user-authorized" } };
+  if (/^(?:demo:[a-z0-9-]+|library:[0-9a-f-]{36})$/.test(id)) {
+    const active = (await loadPublicMusicLibrary()).find((track) => track.id === id);
+    if (active) return { track: active };
+    const curated = musicLibrary.find((track) => track.id === id);
+    if (!published && process.env.NODE_ENV === "development" && curated?.publication === "demo-only") return { track: curated };
+    throw new Error("Bản nhạc này hiện không khả dụng. Hãy chọn bản nhạc khác.");
+  }
+  if (published) throw new Error("Bản nhạc không có tệp công khai được phép phát.");
   if (!id.startsWith("local:")) throw new Error("Bản nhạc không còn trong thư viện. Hãy chọn lại nhạc.");
   const local = await localMusicRepository.get(id);
   if (!local) throw new Error("Không tìm thấy tệp trên thiết bị này. Hãy tải lại bản nhạc trong phần chỉnh sửa.");

@@ -1,5 +1,6 @@
 import { resolveMusicTrack, musicError } from "../../../lib/wedding-audio.ts";
 import type { MusicTrack } from "../../../config/music-library.ts";
+import { isValidWeddingSlug } from "../../../lib/wedding-slug.ts";
 
 type Stop = () => void;
 export interface MusicSession { disabled: boolean; trackId: string | null; intended: boolean; time: number }
@@ -31,6 +32,8 @@ export function musicSessions() {
 export function musicRouteEligible(ownerPath: string, ownerDraft: string | null = null): boolean {
   const host = audioHost();
   const path = host.location.pathname;
+  const published = /^\/w\/([^/]+)\/?$/.exec(path);
+  if (published) return window === host && path === ownerPath && isValidWeddingSlug(published[1]);
   if (!/^\/(?:editor|demo)\/[^/]+\/?$/.test(path) && !/^\/templates\/[^/]+\/?$/.test(path)) return false;
   if (path !== ownerPath) return false;
   if (window === host) return new URLSearchParams(host.location.search).get("draft") === ownerDraft;
@@ -113,7 +116,7 @@ export class MusicPlayback {
   private state: PlaybackState = { playing: false, loading: false, error: "", track: null };
   private notify: (state: PlaybackState) => void;
 
-  constructor(notify: (state: PlaybackState) => void, eligible?: () => boolean) {
+  constructor(notify: (state: PlaybackState) => void, eligible?: () => boolean, private published = false) {
     this.notify = notify;
     const host = audioHost();
     const ownerPath = host.location.pathname;
@@ -210,7 +213,7 @@ export class MusicPlayback {
     const sequence = this.sequence;
     this.emit({ loading: true, error: "", track: null });
     try {
-      const source = await resolveMusicTrack(id);
+      const source = await resolveMusicTrack(id, this.published);
       if (this.disposed || sequence !== this.sequence) return false;
       this.trackId = id;
       this.objectUrl = source.blob ? URL.createObjectURL(source.blob) : null;

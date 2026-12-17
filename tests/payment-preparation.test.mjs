@@ -46,8 +46,8 @@ const snapshot = load("../src/lib/publication-snapshot.ts", {
 function harness(overrides = {}) {
   const row = {
     id: invitation, owner_id: owner, template_id: "example", title: "Wedding", updated_at: "2026-01-01T00:00:00Z",
-    content: { version: 1, wedding: { gallery: [], heroImage: imageId }, draft: {}, artwork: null, images: {} },
-    theme_configuration: {},
+    content: { version: 1, wedding: { gallery: [], heroImage: imageId, music: { enabled: false } }, draft: {}, artwork: null, images: {} },
+    theme_configuration: { music: { enabled: false } },
   };
   let captured, batch, copies = [];
   const client = {

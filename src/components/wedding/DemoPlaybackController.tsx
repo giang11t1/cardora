@@ -11,7 +11,7 @@ const subscribeMotion = (notify: () => void) => {
   return () => media.removeEventListener("change", notify);
 };
 
-export function DemoPlaybackController({ slug, session, embed, autoPreview = false, musicAvailable = false }: { slug: TemplateSlug; session: string | null; embed: boolean; autoPreview?: boolean; musicAvailable?: boolean }) {
+export function DemoPlaybackController({ slug, session, embed, autoPreview = false, musicAvailable = false, suspendMusicOnCleanup = true }: { slug: TemplateSlug; session: string | null; embed: boolean; autoPreview?: boolean; musicAvailable?: boolean; suspendMusicOnCleanup?: boolean }) {
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const reducedMotion = useSyncExternalStore(subscribeMotion, () => window.matchMedia("(prefers-reduced-motion: reduce)").matches, () => false);
   const controls = useRef<{ play: () => void; pause: () => void; restart: () => void } | null>(null);
@@ -73,7 +73,7 @@ export function DemoPlaybackController({ slug, session, embed, autoPreview = fal
         delete root.dataset.demoEmbed;
         delete root.dataset.cinematic;
         delete root.dataset.demoOpened;
-        window.dispatchEvent(new CustomEvent("hy-demo-music-command", { detail: "suspend" }));
+        if (suspendMusicOnCleanup) window.dispatchEvent(new CustomEvent("hy-demo-music-command", { detail: "suspend" }));
       };
     }
     const receive = (event: MessageEvent) => {
@@ -127,7 +127,7 @@ export function DemoPlaybackController({ slug, session, embed, autoPreview = fal
       cancelAnimationFrame(animation);
       controls.current = null;
       delete root.dataset.demoEmbed;
-      window.dispatchEvent(new CustomEvent("hy-demo-music-command", { detail: "suspend" }));
+      if (suspendMusicOnCleanup) window.dispatchEvent(new CustomEvent("hy-demo-music-command", { detail: "suspend" }));
       delete document.documentElement.dataset.demoOpened;
       window.removeEventListener("message", receive);
       window.removeEventListener("wheel", manual);
@@ -140,7 +140,7 @@ export function DemoPlaybackController({ slug, session, embed, autoPreview = fal
       document.removeEventListener("visibilitychange", visibility);
       media.removeEventListener("change", motion);
     };
-  }, [embed, session, slug, autoPreview, musicAvailable]);
+  }, [embed, session, slug, autoPreview, musicAvailable, suspendMusicOnCleanup]);
   return <>
     {autoPreview && <div className="demo-auto-controls" role="group" aria-label="Điều khiển bản xem trước">
       <button type="button" disabled={reducedMotion} onClick={() => previewPlaying ? controls.current?.pause() : controls.current?.play()}>{previewPlaying ? "Tạm dừng tự cuộn" : "Tiếp tục tự cuộn"}</button>

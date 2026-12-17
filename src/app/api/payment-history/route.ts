@@ -2,6 +2,7 @@ import { z } from "zod";
 import { serverSupabase } from "@/lib/supabase/server";
 import { paymentHistorySchema, paymentStatusSchema } from "@/lib/payment-history";
 import { imageSourceSchema } from "@/lib/wedding-modules";
+import { invitationDisplayName } from "@/lib/invitation-display";
 
 const headers = { "Cache-Control": "private, no-store, max-age=0" };
 const errorResponse = (message: string, status: number) => Response.json({ error: message }, { status, headers });
@@ -15,7 +16,11 @@ const invitationSchema = z.object({
   id: z.string().uuid(), title: z.string(),
   template_id: z.string().nullish(),
   status: z.enum(["draft", "published"]).nullish(),
-  content: z.object({ images: z.record(z.string(), z.string()).catch({}).optional(), artwork: z.object({ photo: z.string() }).nullish().catch(undefined) }).nullish().catch(undefined),
+  content: z.object({
+    images: z.record(z.string(), z.string()).catch({}).optional(), artwork: z.object({ photo: z.string() }).nullish().catch(undefined),
+    draft: z.object({ groomName: z.unknown().optional(), brideName: z.unknown().optional() }).nullish().catch(undefined),
+    wedding: z.object({ couple: z.object({ groom: z.object({ name: z.unknown().optional() }).nullish(), bride: z.object({ name: z.unknown().optional() }).nullish() }).nullish() }).nullish().catch(undefined),
+  }).nullish().catch(undefined),
   theme_configuration: z.object({ heroBackground: z.object({ visible: z.boolean().optional() }).nullish() }).nullish().catch(undefined),
 });
 const batchSize = 500;
@@ -62,7 +67,8 @@ export async function GET(request: Request) {
     const images = invitation?.content?.images;
     const cover = (invitation?.theme_configuration?.heroBackground?.visible !== false ? images?.["hero-background"] : undefined) || images?.cover || images?.hero || invitation?.content?.artwork?.photo;
     return {
-      orderCode: order.provider_order_code, invitationName: invitation?.title ?? "Thiệp không khả dụng",
+      orderCode: order.provider_order_code, invitationName: invitationDisplayName(invitation?.content, invitation?.title ?? "Thiệp không khả dụng"),
+      invitationTitle: invitation?.title ?? "Thiệp không khả dụng",
       plan: order.plan_key, amount: order.amount, createdAt: order.created_at, paidAt: order.paid_at,
       status: order.status, fulfillmentStatus: order.fulfillment_status,
       templateId: invitation?.template_id ?? null,
@@ -72,7 +78,7 @@ export async function GET(request: Request) {
   });
   const normalized = query.toLocaleLowerCase("vi");
   const filtered = items.filter((item) => (status.data === "all" || item.status === status.data)
-    && (!normalized || item.invitationName.toLocaleLowerCase("vi").includes(normalized) || String(item.orderCode).includes(normalized)));
+    && (!normalized || item.invitationName.toLocaleLowerCase("vi").includes(normalized) || item.invitationTitle.toLocaleLowerCase("vi").includes(normalized) || String(item.orderCode).includes(normalized)));
   const verified = items.filter((item) => item.status === "paid" && item.paidAt !== null);
   const result = paymentHistorySchema.safeParse({
     items: filtered.slice((page.data - 1) * pageSize, page.data * pageSize), total: filtered.length,

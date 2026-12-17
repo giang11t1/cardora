@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Check, Info, Music2, Pause, Play, Search, Trash2, Upload, RefreshCw } from "lucide-react";
 import { musicCategories, musicLibrary, type MusicTrack } from "../../config/music-library.ts";
 import {
-  localMusicRepository, musicError, subscribeMusicLibrary, type WeddingMusicSettings,
+  loadPublicMusicLibrary, localMusicRepository, musicError, subscribeMusicLibrary, type WeddingMusicSettings,
 } from "../../lib/wedding-audio.ts";
 import { MusicPlayback, type PlaybackState } from "../wedding/music/playback.ts";
 import "../wedding/music/music.css";
@@ -14,9 +14,9 @@ export interface MusicSettingsProps {
   onChange: (value: WeddingMusicSettings) => void;
 }
 
-/** Audio uploads are device-only. Publishing needs a separate licensed asset service. */
 export function MusicSettings({ value, onChange }: MusicSettingsProps) {
   const [uploads, setUploads] = useState<MusicTrack[]>([]);
+  const [availableTracks, setAvailableTracks] = useState<MusicTrack[]>([]);
   const [search, setSearch] = useState("");
   const [rights, setRights] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -57,10 +57,14 @@ export function MusicSettings({ value, onChange }: MusicSettingsProps) {
 
   useEffect(() => {
     let active = true;
-    localMusicRepository.list().then((tracks) => {
-      if (active) { setUploads(tracks); setLoading(false); }
-    }).catch((failure) => {
-      if (active) { setError(musicError(failure)); setLoading(false); }
+    Promise.allSettled([localMusicRepository.list(), loadPublicMusicLibrary()]).then(([tracks, available]) => {
+      if (!active) return;
+      if (tracks.status === "fulfilled") setUploads(tracks.value);
+      if (available.status === "fulfilled") setAvailableTracks(available.value);
+      else setAvailableTracks([]);
+      const failures = [tracks, available].filter((result) => result.status === "rejected");
+      setError(failures.map((result) => musicError(result.reason)).join(" "));
+      setLoading(false);
     });
     return () => { active = false; };
   }, [revision]);
@@ -81,7 +85,7 @@ export function MusicSettings({ value, onChange }: MusicSettingsProps) {
       setUploads((previous) => [...previous.filter((item) => item.id !== track.id), track]);
       update({ trackId: track.id, enabled: true });
       setRights(false);
-      setNotice("Đã lưu nhạc trên thiết bị này. Nhạc không được tải lên máy chủ.");
+      setNotice("Đã lưu nhạc trên thiết bị này. Nhạc sẽ được tải lên khi bạn xuất bản thiệp.");
     } catch (failure) {
       if (mounted.current) setError(musicError(failure));
     } finally {
@@ -113,13 +117,16 @@ export function MusicSettings({ value, onChange }: MusicSettingsProps) {
       void player.current?.play(track.id);
     }
   };
-  const tracks = [...musicLibrary, ...uploads];
+  const tracks = [...musicLibrary.map((track) => availableTracks.find((active) => active.id === track.id) ?? track),
+    ...availableTracks.filter((track) => !musicLibrary.some((original) => original.id === track.id)), ...uploads];
   const normalizedSearch = search.trim().toLocaleLowerCase("vi");
   const filtered = tracks.filter((track) =>
     `${track.title} ${track.artist}`.toLocaleLowerCase("vi").includes(normalizedSearch));
   const selected = tracks.find((track) => track.id === value.trackId);
   const duration = (track: MusicTrack) => `${Math.floor(track.duration / 60)}:${String(Math.floor(track.duration % 60)).padStart(2, "0")}`;
   const isPlaying = (track: MusicTrack) => (preview.playing || preview.loading) && previewId === track.id;
+  const unavailable = (track: MusicTrack) => !track.id.startsWith("local:") &&
+    !availableTracks.some((active) => active.id === track.id) && (process.env.NODE_ENV === "production" || track.publication !== "demo-only");
 
   return <section className="hy-music-settings" aria-label="Cài đặt nhạc nền" aria-busy={busy || loading}>
     <fieldset disabled={busy}>
@@ -128,9 +135,10 @@ export function MusicSettings({ value, onChange }: MusicSettingsProps) {
       {selected && <div className="hy-music-current">
         <span className="hy-music-current-label">Đang chọn <Check size={14} aria-hidden="true" /></span>
         <div className="hy-music-current-track"><Music2 size={18} aria-hidden="true" /><span><strong>{selected.title}</strong><small>{duration(selected)}</small></span>
-          <button type="button" className="hy-music-icon-button" onClick={() => audition(selected)} aria-label={`${isPlaying(selected) ? "Dừng nghe thử" : "Nghe thử"} nhạc đã chọn: ${selected.title}`} title={isPlaying(selected) ? "Dừng nghe thử" : "Nghe thử"}>{isPlaying(selected) ? <Pause size={17} /> : <Play size={17} />}</button>
+          <button type="button" className="hy-music-icon-button" disabled={unavailable(selected)} onClick={() => audition(selected)} aria-label={`${isPlaying(selected) ? "Dừng nghe thử" : "Nghe thử"} nhạc đã chọn: ${selected.title}`} title={unavailable(selected) ? "Bản nhạc chưa có quyền phân phối" : isPlaying(selected) ? "Dừng nghe thử" : "Nghe thử"}>{isPlaying(selected) ? <Pause size={17} /> : <Play size={17} />}</button>
         </div>
       </div>}
+      {selected && unavailable(selected) && <p className="hy-music-error" role="status">Bản nhạc này chưa có quyền phân phối và sẽ không phát trên thiệp công khai. Hãy chọn nhạc được phép, tải nhạc có quyền sử dụng hoặc tắt nhạc.</p>}
       <h3>Thư viện âm nhạc</h3>
       <label className="hy-music-search"><span className="hy-music-sr-only">Tìm bản nhạc</span><Search size={16} aria-hidden="true" /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tên bài hoặc nghệ sĩ" /></label>
       {loading ? <p role="status">Đang mở thư viện nhạc…</p> : filtered.length ? <ul className="hy-music-tracks" aria-label="Thư viện nhạc">
@@ -139,11 +147,11 @@ export function MusicSettings({ value, onChange }: MusicSettingsProps) {
           <label className="hy-music-track-choice">
             <input type="radio" name={radioGroup} aria-label={track.title} checked={value.trackId === track.id} onChange={() => { player.current?.stop(); update({ trackId: track.id }); }} />
             <Music2 size={17} aria-hidden="true" />
-            <span><strong>{track.title}</strong><small>{musicCategories.find((item) => item.id === track.category)?.label} · {duration(track)}</small>{track.availablePlans.length === 1 && track.availablePlans[0] === "demo" && <small>Chỉ thử nghiệm cục bộ</small>}</span>
+            <span><strong>{track.title}</strong><small>{musicCategories.find((item) => item.id === track.category)?.label} · {duration(track)}</small>{track.publication === "demo-only" && <small>Chỉ dùng thử</small>}</span>
           </label>
           {value.trackId === track.id && <Check size={16} className="hy-music-selected-check" aria-label="Đã chọn" />}
           <div className="hy-music-track-actions">
-            <button type="button" className="hy-music-icon-button" onClick={() => audition(track)} aria-label={`${isPlaying(track) ? "Dừng nghe thử" : "Nghe thử"}: ${track.title}`} title={isPlaying(track) ? "Dừng nghe thử" : "Nghe thử"}>{isPlaying(track) ? <Pause size={17} /> : <Play size={17} />}</button>
+            <button type="button" className="hy-music-icon-button" disabled={unavailable(track)} onClick={() => audition(track)} aria-label={`${isPlaying(track) ? "Dừng nghe thử" : "Nghe thử"}: ${track.title}`} title={unavailable(track) ? "Bản nhạc chưa có quyền phân phối" : isPlaying(track) ? "Dừng nghe thử" : "Nghe thử"}>{isPlaying(track) ? <Pause size={17} /> : <Play size={17} />}</button>
             {track.id.startsWith("local:") && <>
               <button type="button" className="hy-music-icon-button" disabled={!rights} onClick={() => chooseFile(track.id)} aria-label={`Thay tệp: ${track.title}`} title="Thay tệp"><RefreshCw size={15} /></button>
               <button type="button" className="hy-music-icon-button" onClick={() => void remove(track)} aria-label={`Xóa: ${track.title}`} title="Xóa"><Trash2 size={15} /></button>
@@ -164,7 +172,7 @@ export function MusicSettings({ value, onChange }: MusicSettingsProps) {
           if (file) void upload(file);
         }} disabled={!rights || busy} />
         <button type="button" className="hy-music-upload-button" disabled={!rights || busy} onClick={() => chooseFile()}><Upload size={15} aria-hidden="true" />{busy ? "Đang kiểm tra và lưu…" : "Thêm tệp nhạc"}</button>
-        <p>Nhạc chỉ lưu trên trình duyệt này và có thể mất khi xóa dữ liệu. Phát hành trên nhiều thiết bị cần dịch vụ lưu trữ âm thanh được cấp phép.</p>
+        <p>Nhạc nháp lưu trên trình duyệt này và có thể mất khi xóa dữ liệu. Khi xuất bản, tệp có quyền sử dụng sẽ được tải lên để khách nghe.</p>
       </div>
       <label>Âm lượng · {Math.round(value.volume * 100)}%<input type="range" min="0" max="1" step="0.05" value={value.volume} onChange={(event) => update({ volume: Number(event.target.value) })} /></label>
       <label className="hy-music-check"><input type="checkbox" checked={value.loop} onChange={(event) => update({ loop: event.target.checked })} /><span>Lặp lại bản nhạc</span></label>

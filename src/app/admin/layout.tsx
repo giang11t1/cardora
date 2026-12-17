@@ -15,7 +15,7 @@ async function AdminShell({ children }: { children: ReactNode }) {
     <header className="admin-header"><Link href="/admin" className="admin-brand">Cardora <span>Quản trị</span></Link><Link href="/">Về trang chủ</Link></header>
     <div className="admin-layout">
       <nav className="admin-nav" aria-label="Điều hướng quản trị">
-        <Link href="/admin">Tổng quan</Link><Link href="/admin/thanh-toan">Thanh toán</Link><Link href="/admin/khach-hang">Khách hàng</Link><Link href="/admin/thiep-cuoi">Thiệp cưới</Link>
+        <Link href="/admin">Tổng quan</Link><Link href="/admin/thanh-toan">Thanh toán</Link><Link href="/admin/khach-hang">Khách hàng</Link><Link href="/admin/thiep-cuoi">Thiệp cưới</Link><Link href="/admin/nhac">Quản lý nhạc</Link>
       </nav>
       <main id="main-content" className="admin-content">{children}</main>
     </div>

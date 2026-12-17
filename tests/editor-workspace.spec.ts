@@ -40,11 +40,11 @@ test("mobile workspace uses an expandable sheet and stays within the viewport", 
   await page.goto("/editor/dear-love");
   const app = page.locator(".editor-app:visible");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
-  await expect(app.getByRole("complementary", { name: "Bảng công cụ" })).not.toBeVisible();
+  await expect(app.getByRole("complementary", { name: "Bảng công cụ" })).toHaveAttribute("data-sheet", "collapsed");
   await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Hình ảnh" }).click();
   await expect(app.getByRole("complementary", { name: "Bảng công cụ" })).toBeVisible();
   await app.getByRole("button", { name: "Thu gọn bảng công cụ" }).click();
-  await expect(app.getByRole("complementary", { name: "Bảng công cụ" })).not.toBeVisible();
+  await expect(app.getByRole("complementary", { name: "Bảng công cụ" })).toHaveAttribute("data-sheet", "collapsed");
 });
 
 test("animation presets apply to the selected section or all sections", async ({ page }) => {

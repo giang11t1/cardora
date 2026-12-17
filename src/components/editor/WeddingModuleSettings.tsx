@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { SortableContext, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { SortableContext, sortableKeyboardCoordinates, useSortable, rectSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Columns3, Film, GalleryHorizontal, Grid2X2, GripVertical, Image as ImageIcon, Images, LayoutGrid, LockKeyhole, Minus, Play, Plus, RectangleHorizontal, Trash2 } from "lucide-react";
 import { calendarSettingsSchema, directionsUrl, eventSchema, galleryImageSchema, galleryLayouts, galleryLayoutLabels, isGoogleMapsUrl, reorderItems, weddingSections, type GalleryImage, type WeddingEvent } from "@/lib/wedding-modules";
@@ -146,6 +146,8 @@ const galleryLayoutIcons = { grid: Grid2X2, masonry: LayoutGrid, carousel: Galle
 export function GallerySettingsPanel({ value, onChange, slug, onSelectImage }: { value: ResolvedWeddingDocument; onChange: (value: WeddingDocument) => boolean; slug: TemplateSlug; onSelectImage?: (id: string) => void }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const advanced = useRef<HTMLDetailsElement>(null);
+  useEffect(() => { if (window.matchMedia("(max-width: 767px)").matches && advanced.current) advanced.current.open = false; }, []);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const latest = useRef({ value, onChange });
   const mounted = useRef(false);
@@ -185,7 +187,7 @@ export function GallerySettingsPanel({ value, onChange, slug, onSelectImage }: {
     } finally { uploading.current = false; if (mounted.current) setBusy(false); }
   };
   const reorder = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) onChange({ ...value, galleryImages: reorderItems(images, String(active.id), String(over.id)) }); };
-  return <div className="module-editor-fields gallery-settings"><h3>Album ảnh cưới</h3>
+  return <div className="module-editor-fields gallery-settings"><h3>Album ảnh cưới <span className="gallery-mobile-count">{images.length}/{limit} ảnh</span></h3>
     <p className="form-hint">Ảnh có quyền sử dụng, tối đa 8 MB / ảnh và 40 megapixel. Lưu riêng trong IndexedDB, không đưa ảnh vào localStorage. Kéo ảnh vào vùng tải lên hoặc dùng nút chọn tệp.</p>
     <label>Giới hạn ảnh theo gói<select value={limit} onChange={(e) => {
       const selected = publishingPackages.find((plan) => plan.photoLimit === Number(e.target.value));
@@ -196,6 +198,7 @@ export function GallerySettingsPanel({ value, onChange, slug, onSelectImage }: {
     <button type="button" onClick={() => selectLimit(defaultLimit, "default")}>Khôi phục giới hạn mặc định</button>
     {busy && <p role="status">Đang kiểm tra và lưu ảnh…</p>}{error && <p role="alert" className="form-error">{error}</p>}
     <div className="gallery-settings-control"><span>Bố cục album</span><div className="gallery-layout-options" role="group" aria-label="Bố cục album">{galleryLayouts.map((layout) => { const Icon = galleryLayoutIcons[layout]; return <button type="button" key={layout} aria-pressed={settings.layout === layout} onClick={() => onChange({ ...value, gallerySettings: { ...settings, layout } })}><Icon size={18} aria-hidden="true" /><span>{galleryLayoutLabels[layout]}</span></button>; })}</div></div>
+    <details ref={advanced} className="gallery-advanced-settings" open><summary>Cài đặt album nâng cao</summary><div>
     <div className="gallery-settings-control"><span>Số cột trên máy tính</span><div className="gallery-settings-segment" role="group" aria-label="Số cột trên máy tính">{[1, 2, 3, 4].map((columns) => <button type="button" key={columns} aria-pressed={settings.columns === columns} onClick={() => onChange({ ...value, gallerySettings: { ...settings, columns } })}>{columns}</button>)}</div></div>
     <label>Tỷ lệ chung<select value={settings.aspectRatio ?? ""} onChange={(e) => onChange({ ...value, gallerySettings: { ...settings, aspectRatio: e.target.value ? Number(e.target.value) : null } })}><option value="">Theo từng ảnh</option><option value="0.75">Dọc 3:4</option><option value="1">Vuông 1:1</option><option value="1.5">Ngang 3:2</option><option value="1.7778">Điện ảnh 16:9</option></select></label>
     <label><span className="entitlement-control-heading">Hiệu ứng ảnh {settings.animation === "profile" ? <EffectEntitlementLabel kind="animation" id={templateAnimationProfiles[slug].photo.preset} /> : <EffectEntitlementLabel kind="animation" id={settings.animation} />}</span><select value={settings.animation} onChange={(e) => onChange({ ...value, gallerySettings: { ...settings, animation: value.gallerySettings.animation === e.target.value ? settings.animation : (["profile", "fade-up", "rotate-in", "clip-reveal", "flower-bloom", "none"] as const).find((item) => item === e.target.value) ?? "profile" } })}>{Object.entries({ profile: "Theo mẫu", "fade-up": "Hiện nhẹ", "rotate-in": "Xoay ảnh", "clip-reveal": "Mở khung", "flower-bloom": "Hoa nở", none: "Không hiệu ứng" }).map(([id, label]) => {
@@ -206,12 +209,12 @@ export function GallerySettingsPanel({ value, onChange, slug, onSelectImage }: {
     <section className="gallery-settings-section"><h4>Trình chiếu ảnh</h4>
     <label className="gallery-settings-check"><input type="checkbox" checked={settings.slideshow} onChange={(e) => onChange({ ...value, gallerySettings: { ...settings, slideshow: e.target.checked } })} /><span>Cho phép khách bật trình chiếu (không tự chạy)</span></label>
     <div className="gallery-settings-stepper"><span>Giây mỗi ảnh</span><div><button type="button" aria-label="Giảm thời gian mỗi ảnh" disabled={!settings.slideshow || settings.interval <= 3} onClick={() => onChange({ ...value, gallerySettings: { ...settings, interval: settings.interval - 1 } })}><Minus size={16} /></button><output aria-label="Giây mỗi ảnh">{settings.interval}</output><button type="button" aria-label="Tăng thời gian mỗi ảnh" disabled={!settings.slideshow || settings.interval >= 20} onClick={() => onChange({ ...value, gallerySettings: { ...settings, interval: settings.interval + 1 } })}><Plus size={16} /></button></div></div>
-    </section>
+    </section></div></details>
     <section className="gallery-settings-section"><h4>Ảnh trong album <span>{images.length}/{limit}</span></h4>
     <label className="gallery-upload-zone" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void upload(Array.from(e.dataTransfer.files)); }}><Plus size={16} aria-hidden="true" /> Thêm ảnh vào album<input aria-label="Thêm nhiều ảnh" disabled={busy} type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void upload(files); }} /></label>
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={reorder} accessibility={{ screenReaderInstructions: { draggable: "Nhấn phím cách để chọn ảnh. Dùng phím mũi tên để sắp xếp, nhấn phím cách để thả hoặc Escape để hủy." }, announcements: {
       onDragStart: () => "Đã chọn ảnh để sắp xếp.", onDragOver: ({ over }) => over ? `Ảnh đang ở vị trí ${images.findIndex((photo) => photo.id === over.id) + 1} trong ${images.length} ảnh.` : "Ảnh đang ngoài vùng sắp xếp.", onDragEnd: () => "Đã thả ảnh.", onDragCancel: () => "Đã hủy sắp xếp ảnh.",
-    } }}><SortableContext items={images.map((photo) => photo.id)} strategy={verticalListSortingStrategy}>{images.map((photo, index) => <SortablePhoto key={photo.id} photo={photo} index={index} length={images.length} select={() => onSelectImage?.(photo.id)} update={(patch) => onChange({ ...value, galleryImages: images.map((item) => item.id === photo.id ? { ...photo, ...patch } : item) })} move={(offset) => onChange({ ...value, galleryImages: reorderItems(images, photo.id, images[index + offset].id) })} remove={() => onChange({ ...value, galleryImages: images.filter((item) => item.id !== photo.id) })} replace={(file) => void upload([file], photo.id)} />)}</SortableContext></DndContext>
+    } }}><SortableContext items={images.map((photo) => photo.id)} strategy={rectSortingStrategy}><div className="gallery-photo-list">{images.map((photo, index) => <SortablePhoto key={photo.id} photo={photo} index={index} length={images.length} select={() => onSelectImage?.(photo.id)} update={(patch) => onChange({ ...value, galleryImages: images.map((item) => item.id === photo.id ? { ...photo, ...patch } : item) })} move={(offset) => onChange({ ...value, galleryImages: reorderItems(images, photo.id, images[index + offset].id) })} remove={() => onChange({ ...value, galleryImages: images.filter((item) => item.id !== photo.id) })} replace={(file) => void upload([file], photo.id)} />)}</div></SortableContext></DndContext>
     </section>
   </div>;
 }

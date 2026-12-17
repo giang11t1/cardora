@@ -73,7 +73,7 @@ export function MinimumPlanIndicator({ result }: { result: ReturnType<typeof use
     : tooManyImages ? `Vượt giới hạn ${imageLimit} ảnh` : "Chưa xác định được gói";
 
   return <details className="editor-minimum-plan" data-invalid={!plan || undefined}>
-    <summary>{label}</summary>
+    <summary><span className="editor-plan-full">{label}</span><span className="editor-plan-mobile">{name ?? (tooManyImages ? "Quá ảnh" : "Chưa rõ")}</span></summary>
     <div className="editor-minimum-plan-tooltip" role="note">
       {tooManyImages
         ? <p>Thiệp có {result.requirements.imageCount} ảnh, vượt giới hạn {imageLimit} ảnh của gói cao nhất. Hãy giảm số ảnh trước khi xuất bản.</p>

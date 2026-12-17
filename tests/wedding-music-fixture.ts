@@ -1,4 +1,23 @@
 import { expect, type Page } from "@playwright/test";
+import { readFile } from "node:fs/promises";
+import { musicLibrary } from "../src/config/music-library";
+
+export async function mockManagedMusic(page: Page, ids: string[]) {
+  const tracks = musicLibrary.filter((track) => ids.includes(track.id)).map((track) => ({
+    ...track, publication: "allowed", audioUrl: `/api/music-library/audio?id=${encodeURIComponent(track.id)}`,
+  }));
+  await page.route("**/api/music-library", (route) => route.fulfill({ json: tracks }));
+  const audio = await readFile("public/music/demo/ngay-chung-doi.wav");
+  await page.route("**/api/music-library/audio?*", (route) => {
+    const range = /^bytes=(\d+)-(\d*)$/.exec(route.request().headers().range ?? "");
+    if (!range) return route.fulfill({ contentType: "audio/wav", body: audio });
+    const start = Number(range[1]);
+    const end = range[2] ? Math.min(Number(range[2]), audio.length - 1) : audio.length - 1;
+    return route.fulfill({ status: 206, contentType: "audio/wav", headers: {
+      "Accept-Ranges": "bytes", "Content-Range": `bytes ${start}-${end}/${audio.length}`,
+    }, body: audio.subarray(start, end + 1) });
+  });
+}
 
 declare global {
   interface Window { musicTestAudio?: HTMLAudioElement[]; musicTestPlayCalls?: number }

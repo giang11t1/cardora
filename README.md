@@ -332,7 +332,7 @@ The **Quà mừng cưới** panel configures the heading/description, style, ani
 
 QR and avatar uploads reuse the JPEG/PNG/WebP byte/MIME/decode validator (8 MB and 40 megapixels per image) and IndexedDB image repository. QR images render with `object-fit: contain`, preserve their margins and download as the original Blob bytes. This checks **image validity, not bank QR semantics or ownership**: customers must scan and verify their own code in their bank app. Production publishing needs server-side QR/content validation, authorized asset storage and retention controls. Local images are device/origin-only and can disappear if storage is cleared or evicted. Replaced successful assets are not automatically deleted because other local drafts may still reference them.
 
-The music registry includes seven supplied MP3s and the original test instrumental. Authorized uploads remain supported. The legacy `WeddingData.music` fields stay compatible; `presentation.music` is the single validated configuration. New invitations enable the assigned track, volume 1.0 and looping by default. Existing saved track selections, volume, loop, disabled and manual settings remain intact. Guests see one floating vinyl toggle, not song metadata, consent controls or settings. Configuration remains in the editor.
+The music registry includes seven demo-only MP3s and a generated CC0 test instrumental. The original template assignments apply to new invitations; existing selections remain intact. Publication does not change the selected track. Guests see one floating vinyl toggle; configuration remains in the editor.
 
 ### Original test music
 
@@ -342,7 +342,7 @@ The music registry includes seven supplied MP3s and the original test instrument
 node scripts/generate-demo-music.mjs
 ```
 
-`templateDefaultMusic` in `src/config/music-library.ts` assigns the supplied MP3s to all nine sample defaults, isolated marketplace previews and new local drafts:
+`templateDefaultMusic` in `src/config/music-library.ts` assigns the supplied MP3s to the nine templates:
 
 | Template | Default file |
 | --- | --- |
@@ -356,9 +356,9 @@ node scripts/generate-demo-music.mjs
 | Amour | `Beautiful-In-White.mp3` |
 | The Eternity | `love-paradise.mp3` |
 
-All seven MP3s are available in the shared Music Library for search, filtering, preview and selection. Choosing another library track replaces the wedding's selection, not the source file; authorized uploaded tracks retain their separate file-replacement controls. Native metadata verifies the MP3s' approximately 179–238-second durations. The original WAV remains registered under its existing ID so saved choices keep working. Existing documents, including explicitly disabled music, the prior WAV or selected uploads, are not overwritten. Older saved documents without a music field still migrate to disabled/manual playback. Set `DEMO_TEMPLATE_MUSIC_ENABLED` to `false` to disable new default assignments without rewriting saved references.
+The editor labels the seven MP3s “Chỉ dùng thử”. The original WAV remains registered under its existing ID and is available for Basic, Premium and Luxury. Existing documents, including disabled music and selected uploads, are not overwritten. Older saved documents without a music field still migrate to disabled/manual playback.
 
-**MP3 rights are not verified.** These seven files were already supplied in `public/music/demo/`; filenames do not establish authorship or redistribution permission. Registry metadata explicitly marks missing distribution-rights documentation rather than claiming CC0 or inventing artist credits. The existing CC0 dedication applies only to the generated WAV, not to the supplied MP3s. Public-directory assets are served by Next.js: obtain the necessary permissions or remove the MP3 assets and registry entries before any public deployment. The local demo setting is not an access-control mechanism.
+**MP3 rights are not verified.** The seven supplied MP3s are kept outside the public directory and served only by the development server. Apply `20261217100000_admin_music_library.sql` before deployment, then use **Quản lý nhạc** in the admin dashboard to upload a recording for its existing ID, document and confirm distribution rights, and activate it. Active tracks are served from private storage through a no-store endpoint; deactivation takes effect on subsequent requests. Production deployments must not expose `private/demo-music`. No alternate soundtrack is substituted. The CC0 dedication applies only to the generated WAV. For customer uploads, the owner's permission confirmation is stored with the audio metadata.
 
 The renderer attempts playback once when a configured automatic track is prepared. If native policy rejects playback, the invitation remains visible and the player retries after a permitted interaction; the vinyl button can also start the track. There are no consent checkboxes, music popups, progress bars, guest volume controls or visible track credits. A deliberate guest pause is retained per template/draft for the current application session, including replacement iframes and Back/Forward navigation; only a direct music toggle resumes it. This runtime preference does not rewrite saved invitation music settings.
 

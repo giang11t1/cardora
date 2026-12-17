@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from "react";
-import { ArrowLeft, ChevronDown, ChevronLeft, Eye, Image as ImageIcon, Layers3, LayoutTemplate, MapPin, MessageCircleHeart, Music2, Palette, Settings2, Sparkles } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronLeft, ChevronUp, Eye, Image as ImageIcon, Layers3, LayoutTemplate, MapPin, MessageCircleHeart, Monitor, MoreHorizontal, Music2, Palette, Settings2, Smartphone, Sparkles, X } from "lucide-react";
 import { draftSchema, useDemoStorage } from "@/lib/demo-store";
 import { applyDraft, createInitialDraft } from "@/lib/draft";
 import { savedArtworkSchema } from "@/lib/atelier";
@@ -50,6 +50,7 @@ import type { WeddingDraft } from "@/lib/wedding-draft-schema";
 import { publishLoginUrl, publishSession } from "@/lib/publish-auth";
 import { useAccountSession } from "../auth/AccountNav";
 import { InvitationSaveError, updateInvitationDraft } from "@/lib/invitation-save";
+import { invalidateInvitationDashboard } from "@/lib/invitation-dashboard-cache";
 
 const MOBILE_VIEWPORT_WIDTH = 390;
 const MOBILE_PREVIEW_WIDTH = 460;
@@ -65,7 +66,7 @@ const saveStatusText: Record<SaveStatus, { label: string; detail: string }> = {
 };
 
 const subscribeViewport = (callback: () => void) => {
-  const media = window.matchMedia("(max-width: 700px)");
+  const media = window.matchMedia("(max-width: 767px)");
   media.addEventListener("change", callback);
   return () => media.removeEventListener("change", callback);
 };
@@ -86,7 +87,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
   const router = useRouter();
   const account = useAccountSession();
   const editorLocation = useSyncExternalStore(subscribeEditorLocation, () => `${window.location.pathname}${window.location.search}${window.location.hash}`, () => "");
-  const mobileViewport = useSyncExternalStore(subscribeViewport, () => window.matchMedia("(max-width: 700px)").matches, () => false);
+  const mobileViewport = useSyncExternalStore(subscribeViewport, () => window.matchMedia("(max-width: 767px)").matches, () => false);
   const initialEditorState = useInitialEditorState(storageId ?? template.slug);
   const wedding = useMemo(() => initialWedding ?? (initialEditorState === "fresh" ? freshInvitationWedding(template) : weddingForTemplate(template)), [template, initialWedding, initialEditorState]);
   const initialEditorWedding = wedding;
@@ -115,6 +116,9 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
   const [name, setName] = useState<string | null>(null);
   const [tool, setTool] = useState<Tool>("animation");
   const [panelOpen, setPanelOpen] = useState<boolean | null>(null);
+  const [sheetSize, setSheetSize] = useState<"collapsed" | "medium" | "expanded">("collapsed");
+  const [moreTools, setMoreTools] = useState(false);
+  const dragStart = useRef<number | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [publishingInvitationId, setPublishingInvitationId] = useState<string | undefined>();
@@ -227,7 +231,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
   const details = useRef<HTMLDivElement>(null);
   const canvasScroll = useRef<HTMLDivElement>(null);
   const preview = useContinuousPreview(frame, canvasScroll, initialEditorState !== "pending");
-  const phoneFrame = mode === "mobile" || mobileViewport;
+  const phoneFrame = mode === "mobile";
   const canvasWidth = phoneFrame ? MOBILE_VIEWPORT_WIDTH : 1000;
   // 100% zoom shows the 390px mobile viewport at 460px; the frame never exceeds the workspace.
   const baseScale = phoneFrame ? MOBILE_PREVIEW_WIDTH / MOBILE_VIEWPORT_WIDTH : 1;
@@ -275,13 +279,15 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
   };
   const chooseTool = (next: Tool) => {
     setTool(next); setPanelOpen(true);
-    if (next === "cover") {
+    if (mobileViewport) { setSheetSize("medium"); setMoreTools(false); }
+    if (next === "cover" && !mobileViewport) {
       canvasScroll.current?.scrollTo({ top: 0, behavior: "smooth" });
     }
   };
   const selectImage = (id: string, scroll = false) => {
     setSelection({ kind: "image", id });
     chooseTool(id === "hero-background" ? "cover" : "gallery");
+    if (mobileViewport && !scroll) setSheetSize("collapsed");
     if (scroll && !scrollToGalleryImage(frame.current, id)) setNotice("Không tìm thấy ảnh trong bản xem trước. Hãy bật phần album và mở thiệp.");
   };
   const openImageFile = (id: string) => {
@@ -454,6 +460,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
         ? "Không thể tạo bản nháp trong tài khoản. Bản trên thiết bị vẫn còn; hãy thử lại."
         : "Không thể cập nhật bản nháp trong tài khoản. Bản trên thiết bị vẫn còn; hãy thử lại.");
       if (!result.data || typeof result.data.draft_revision !== "string") throw new Error("Máy chủ chưa trả về phiên bản lưu thiệp hợp lệ. Hãy kiểm tra migration; bản nháp trên thiết bị vẫn được giữ.");
+      invalidateInvitationDashboard(user.id);
       const savedEditorRevision = canonicalJson([template.slug, title, content.draft, content.artwork, theme, content.images]);
       identity.current = { id: result.data.id, ownerId: user.id, updatedAt: result.data.updated_at, draftRevision: result.data.draft_revision, editorRevision: savedEditorRevision };
       setPublishingInvitationId(result.data.id);
@@ -534,9 +541,9 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     if (error || !row) throw new Error("Không đọc được bản nháp đã lưu. Hãy lưu lại rồi thử xuất bản.");
     if (expectedUpdatedAt && row.updated_at !== expectedUpdatedAt) throw new Error("Thiệp đã thay đổi ở nơi khác. Hãy mở lại và lưu trước khi thanh toán.");
     const pathMap: Record<string, string> = {};
-    const upload = async (blob: Blob, ext: string, contentType: string) => {
+    const upload = async (blob: Blob, ext: string, contentType: string, metadata?: Record<string, string>) => {
       const path = `${identityValue.ownerId}/${identityValue.id}/${crypto.randomUUID()}.${ext}`;
-      const result = await client.storage.from("invitation-assets").upload(path, blob, { contentType, upsert: false });
+      const result = await client.storage.from("invitation-assets").upload(path, blob, { contentType, upsert: false, ...(metadata ? { metadata } : {}) });
       if (result.error) throw new Error("Không đồng bộ được ảnh hoặc nhạc. Hãy thử lại.");
       return path;
     };
@@ -555,7 +562,8 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
       } else {
         const local = await localMusicRepository.get(assetId);
         if (!local) throw new Error("Không tìm thấy nhạc tải lên trên thiết bị này.");
-        pathMap[assetId] = await upload(local.blob, local.blob.type === "audio/wav" ? "wav" : local.blob.type === "audio/ogg" ? "ogg" : local.blob.type === "audio/mp4" ? "m4a" : "mp3", local.blob.type);
+        if (local.track.rightsConfirmed !== true && local.track.license !== "Người tải lên xác nhận có quyền sử dụng") throw new Error("Hãy xác nhận quyền sử dụng và tải lại tệp nhạc.");
+        pathMap[assetId] = await upload(local.blob, local.blob.type === "audio/wav" ? "wav" : local.blob.type === "audio/ogg" ? "ogg" : local.blob.type === "audio/mp4" ? "m4a" : "mp3", local.blob.type, { rights_confirmed: "true" });
       }
     }
     return { invitationId: identityValue.id, assetMap: pathMap };
@@ -579,6 +587,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
       if (response.status === 404) throw new Error("Không tìm thấy bản nháp thuộc tài khoản của bạn.");
       throw new Error("Máy chủ chưa thể xuất bản thiệp. Dữ liệu đã lưu vẫn được giữ nguyên; hãy thử lại sau.");
     }
+    invalidateInvitationDashboard(identity.current?.ownerId);
   };
   const checkoutInvitation = async (plan: PaymentPlanKey, slug: string, onStage: (stage: CheckoutStage) => void, resumeOnly = false) => {
     if (!resumeOnly) {
@@ -627,6 +636,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
         throw new Error(message);
       }
       const result = republicationResultSchema.parse(body);
+      invalidateInvitationDashboard(savedIdentity.ownerId);
       identity.current = { ...savedIdentity, updatedAt: result.updatedAt, draftRevision: result.draftRevision };
       localStorage.setItem(`hy:cloud-invitation:${savedIdentity.ownerId}:${storageId ?? template.slug}`, JSON.stringify(identity.current));
       setPublication((previous) => previous ? { ...previous, status: "published", slug: result.slug,
@@ -778,27 +788,36 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
       <label className="editor-project-name"><span className="sr-only">Tên thiệp</span><input value={name ?? projectName.value} maxLength={80} onChange={(event) => setName(event.target.value)} onBlur={saveName} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} /></label>
       <span className="editor-save-hint" role="status" data-status={saveStatus} title={saveStatusText[saveStatus].detail}>{saveStatusText[saveStatus].label}</span>
       <div className="editor-top-actions">
-        <button type="button" className="editor-plain-button" aria-label="Lưu bản nháp" disabled={saveStatus === "saving" || saveStatus === "publishing"} onClick={() => void saveInvitation()}>Lưu bản nháp</button>
-        <Link href={demoHref} target="_blank" className="editor-preview-button" onClick={(event) => { if (!flushLocalDraft()) { event.preventDefault(); chooseTool("details"); setNotice("Thông tin chưa hợp lệ hoặc không lưu được trên thiết bị."); } }}><Eye size={17} /> <span>Xem trước</span></Link>
+        <div className="editor-secondary-actions">
+          <button type="button" className="editor-plain-button" aria-label="Lưu bản nháp" disabled={saveStatus === "saving" || saveStatus === "publishing"} onClick={() => void saveInvitation()}>Lưu bản nháp</button>
+          {publication?.status === "published" && publication.paid && !publication.expired && <button type="button" className="editor-plain-button editor-republication-button" aria-label="Cập nhật đường dẫn"
+            disabled={saveStatus === "publishing"} onClick={() => void requestPublish()}>Cập nhật đường dẫn</button>}
+          <EditorAccountMenu returnTo={returnTo} beforeNavigate={beforeNavigate} />
+        </div>
+        <Link href={demoHref} target="_blank" aria-label="Xem trước" className="editor-preview-button" onClick={(event) => { if (!flushLocalDraft()) { event.preventDefault(); chooseTool("details"); setNotice("Thông tin chưa hợp lệ hoặc không lưu được trên thiết bị."); } }}><Eye size={17} /> <span>Xem trước</span></Link>
         <MinimumPlanIndicator result={minimumPlan} />
-        {publication?.status === "published" && publication.paid && !publication.expired && <button type="button" className="editor-plain-button editor-republication-button" aria-label="Cập nhật đường dẫn"
-          disabled={saveStatus === "publishing"} onClick={() => void requestPublish()}>Cập nhật đường dẫn</button>}
         <button type="button" className="editor-publish-button" disabled={publicationLoading || saveStatus === "publishing" || publication?.expired}
           onClick={() => {
             if (editorPublicationLabel(publication, hasLocalChanges, false) === "Xem thiệp cưới" && publication?.slug) {
               window.open(`/w/${publication.slug}`, "_blank", "noopener,noreferrer");
             } else void requestPublish();
           }}>{editorPublicationLabel(publication, hasLocalChanges, saveStatus === "publishing")}</button>
-        <EditorAccountMenu returnTo={returnTo} beforeNavigate={beforeNavigate} />
+        <details className="editor-mobile-more" onKeyDown={(event) => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}><summary aria-label="Thao tác khác"><MoreHorizontal size={20} /></summary><div>
+          <button type="button" disabled={saveStatus === "saving" || saveStatus === "publishing"} onClick={(event) => { event.currentTarget.closest("details")!.open = false; void saveInvitation(); }}>Lưu bản nháp</button>
+          {publication?.status === "published" && publication.paid && !publication.expired && <button type="button" disabled={saveStatus === "publishing"} onClick={(event) => { event.currentTarget.closest("details")!.open = false; void requestPublish(); }}>Cập nhật đường dẫn</button>}
+          <EditorAccountMenu returnTo={returnTo} beforeNavigate={beforeNavigate} />
+        </div></details>
       </div>
     </header>
     {saveConflict && <div className="publishing-notice" role="alert">Bản nháp có thay đổi từ phiên khác. Bản trên thiết bị chưa bị ghi đè.
       <a className="text-link" href={`/editor/cloud/${publishingInvitationId ?? cloud?.id ?? ""}`} target="_blank" rel="noopener noreferrer">Mở bản tài khoản trong tab mới để đối chiếu</a>
     </div>}
     <div className="editor-workarea">
-      <nav className="editor-toolrail" aria-label="Công cụ thiết kế">{tools.map(({ id, label, icon: Icon }) => <button key={id} type="button" aria-pressed={tool === id && isPanelOpen} onClick={() => { chooseTool(id); if (id === "cover") navigateSection("hero"); if (id === "details") navigateSection("couple"); if (id === "animation") window.dispatchEvent(new Event("hy-effects-navigation")); }}><Icon size={20} strokeWidth={1.6} /><span>{label}</span></button>)}</nav>
-      <aside className={`editor-toolpanel${isPanelOpen ? "" : " is-collapsed"}`} aria-label="Bảng công cụ">
-        <div className="editor-panel-heading"><div><span>Công cụ</span><h2>{tools.find((item) => item.id === tool)?.label}</h2></div><button type="button" onClick={() => setPanelOpen(false)} aria-label="Thu gọn bảng công cụ"><ChevronLeft size={20} /></button></div>
+      <nav className="editor-toolrail" aria-label="Công cụ thiết kế">{tools.map(({ id, label, icon: Icon }, index) => <button className={index > 3 ? "editor-secondary-tool" : undefined} key={id} type="button" aria-pressed={tool === id && isPanelOpen} onClick={() => { chooseTool(id); if (!mobileViewport && id === "cover") navigateSection("hero"); if (!mobileViewport && id === "details") navigateSection("couple"); if (id === "animation") window.dispatchEvent(new Event("hy-effects-navigation")); }}><Icon size={20} strokeWidth={1.6} /><span>{label}</span></button>)}<button type="button" className="editor-more-tools" aria-expanded={moreTools} aria-label="Thêm công cụ" onClick={() => setMoreTools(!moreTools)}><MoreHorizontal size={20} /><span>Thêm</span></button></nav>
+      {moreTools && <div className="editor-more-tools-menu" aria-label="Công cụ khác">{tools.slice(4).map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => { chooseTool(id); if (id === "animation") window.dispatchEvent(new Event("hy-effects-navigation")); }}><Icon size={18} />{label}</button>)}</div>}
+      <aside className={`editor-toolpanel${isPanelOpen ? "" : " is-collapsed"}`} data-sheet={sheetSize} aria-label="Bảng công cụ">
+        <div className="editor-sheet-handle" onPointerDown={(event) => { dragStart.current = event.clientY; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerUp={(event) => { if (dragStart.current === null) return; const delta = event.clientY - dragStart.current; dragStart.current = null; if (Math.abs(delta) < 30) return; const sizes = ["collapsed", "medium", "expanded"] as const; setSheetSize(sizes[Math.max(0, Math.min(2, sizes.indexOf(sheetSize) + (delta < 0 ? 1 : -1)))]); setPanelOpen(true); }} onPointerCancel={() => { dragStart.current = null; }}><span /></div>
+        <div className="editor-panel-heading"><div><span>Công cụ</span><h2>{tools.find((item) => item.id === tool)?.label}</h2></div><div className="editor-sheet-actions"><button type="button" aria-label="Mở rộng bảng công cụ" onClick={() => { setPanelOpen(true); setSheetSize(sheetSize === "collapsed" ? "medium" : "expanded"); }}><ChevronUp size={20} /></button><button type="button" aria-label="Thu gọn bảng công cụ" onClick={() => mobileViewport ? setSheetSize(sheetSize === "expanded" ? "medium" : "collapsed") : setPanelOpen(false)}><ChevronLeft size={20} /></button><button type="button" aria-label="Đóng bảng công cụ" onClick={() => { setPanelOpen(false); setSheetSize("collapsed"); }}><X size={20} /></button></div></div>
         <div className="editor-panel-content">
           {tool === "cover" && <><ThemeSwatches template={template} value={resolved.resolvedThemeVariant} resolved={resolved.invitationTheme} detail onColorChange={(accent) => {
             if (presentation.value.themeVariant && presentation.value.themeVariant !== "original" && !presentation.save({ ...presentation.value, themeVariant: "original" })) { setNotice("Không lưu được bảng màu. Hãy kiểm tra bộ nhớ trình duyệt."); return; }
@@ -820,7 +839,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
       </aside>
       {!isPanelOpen && <button className="editor-expand-panel" type="button" onClick={() => setPanelOpen(true)} aria-label="Mở bảng công cụ"><ChevronLeft size={18} /></button>}
       <section className="editor-canvas" aria-label="Bản thiết kế thiệp">
-        <div className="editor-canvas-bar"><div><Layers3 size={16} /> {tool === "cover" ? "Thiết kế trang bìa" : "Thiệp hoàn chỉnh"} <span>· {template.name}</span></div><div className="editor-device-switch" role="group" aria-label="Kích thước xem trước"><button aria-pressed={mode === "mobile"} onClick={() => setMode("mobile")}>Điện thoại</button><button aria-pressed={mode === "desktop"} onClick={() => setMode("desktop")}>Máy tính</button></div></div>
+        <div className="editor-canvas-bar"><div><Layers3 size={16} /> {tool === "cover" ? "Thiết kế trang bìa" : "Thiệp hoàn chỉnh"} <span>· {template.name}</span></div><div className="editor-device-switch" role="group" aria-label="Kích thước xem trước"><button aria-label="Điện thoại" aria-pressed={mode === "mobile"} onClick={() => setMode("mobile")}><Smartphone size={16} /><span>Điện thoại</span></button><button aria-label="Máy tính" aria-pressed={mode === "desktop"} onClick={() => setMode("desktop")}><Monitor size={16} /><span>Máy tính</span></button></div></div>
         <div className="editor-canvas-scroll" ref={canvasScroll} onClick={() => setSelection(null)}>
           <div className="editor-preview-stage">
             <div className={`editor-preview-frame ${mode}`} style={{ width: canvasWidth * previewScale }}>
@@ -855,7 +874,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     {publishing && (publication?.status === "published" && publication.paid
       ? <RepublishingDialog publication={publication} onPublish={republishInvitation} onClose={() => setPublishing(false)} />
       : <PublishingDialog requirements={minimumPlan} brideName={data.couple.bride.name} groomName={data.couple.groom.name} invitationId={publishingInvitationId} localDraftKey={storageId ?? template.slug} onPublish={publishInvitation} onCheckout={checkoutInvitation}
-        onPublished={() => { void refreshPublication(undefined, true).catch((error) => setNotice(error instanceof Error ? error.message : "Không tải được trạng thái xuất bản.")); }}
+        onPublished={() => { invalidateInvitationDashboard(identity.current?.ownerId); void refreshPublication(undefined, true).catch((error) => setNotice(error instanceof Error ? error.message : "Không tải được trạng thái xuất bản.")); }}
         onClose={() => setPublishing(false)} />)}
   </main>;
 }

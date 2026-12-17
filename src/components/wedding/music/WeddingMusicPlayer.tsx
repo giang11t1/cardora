@@ -6,7 +6,7 @@ import { subscribeMusicLibrary, type WeddingMusicSettings } from "../../../lib/w
 import { MusicPlayback, musicRouteEligible, musicSessions, publishMusicRoute, type MusicSession, type PlaybackState } from "./playback.ts";
 import "./music.css";
 
-export interface WeddingMusicPlayerProps { settings: WeddingMusicSettings; openingLocked?: boolean }
+export interface WeddingMusicPlayerProps { settings: WeddingMusicSettings; openingLocked?: boolean; published?: boolean }
 
 export function MusicRouteLifecycle() {
   const pathname = usePathname();
@@ -18,7 +18,7 @@ export function MusicRouteLifecycle() {
   return null;
 }
 
-export function WeddingMusicPlayer({ settings, openingLocked = false }: WeddingMusicPlayerProps) {
+export function WeddingMusicPlayer({ settings, openingLocked = false, published = false }: WeddingMusicPlayerProps) {
   const locked = useRef(openingLocked);
   const openingRequested = useRef(false);
   const engine = useRef<MusicPlayback | null>(null);
@@ -53,6 +53,11 @@ export function WeddingMusicPlayer({ settings, openingLocked = false }: WeddingM
   const recover = useEffectEvent(() => {
     if (!locked.current && eligible && !pausedByGuest.current && musicRouteEligible(route.current, draft.current) && settings.volume > 0 && document.visibilityState === "visible") void engine.current?.resume();
   });
+  const opening = useEffectEvent(() => {
+    locked.current = false;
+    openingRequested.current = !published || settings.start !== "manual";
+    if (openingRequested.current && !pausedByGuest.current && stateRef.current.track) attempt(true);
+  });
   useEffect(() => {
     const url = new URL(window.location.href);
     draft.current = url.searchParams.get("draft");
@@ -71,7 +76,7 @@ export function WeddingMusicPlayer({ settings, openingLocked = false }: WeddingM
         ...current, disabled: sessions.current.get(sessionKey.current)?.disabled ?? pausedByGuest.current,
       });
       window.dispatchEvent(new CustomEvent("hy-demo-music-state", { detail: next.playing }));
-    }, () => !locked.current && musicRouteEligible(route.current, draft.current) && !sessions.current?.get(sessionKey.current)?.disabled);
+    }, () => !locked.current && musicRouteEligible(route.current, draft.current) && !sessions.current?.get(sessionKey.current)?.disabled, published);
     engine.current = playback;
     const listener = (event: Event) => {
       const detail: unknown = (event as CustomEvent<unknown>).detail;
@@ -81,11 +86,7 @@ export function WeddingMusicPlayer({ settings, openingLocked = false }: WeddingM
         else playback.suspend();
       }
       if (detail === "toggle" && musicRouteEligible(route.current, draft.current)) commandToggle();
-      if (detail === "opening") {
-        locked.current = false;
-        openingRequested.current = true;
-        if (!pausedByGuest.current && stateRef.current.track) attempt(true);
-      }
+      if (detail === "opening") opening();
     };
     const suspend = () => playback.suspend();
     const visibility = () => { if (document.hidden) suspend(); else recover(); };
@@ -121,7 +122,7 @@ export function WeddingMusicPlayer({ settings, openingLocked = false }: WeddingM
       });
       unsubscribe(); playback.destroy(); engine.current = null;
     };
-  }, []);
+  }, [published]);
   useEffect(() => {
     const playback = engine.current;
     if (!playback || !eligible || !settings.trackId) { playback?.stop(); return; }

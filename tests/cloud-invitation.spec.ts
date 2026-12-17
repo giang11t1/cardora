@@ -7,7 +7,7 @@ const user = { id: owner, aud: "authenticated", role: "authenticated", email: "m
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
 const token = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: owner, exp: Math.floor(Date.now() / 1000) + 3600, role: "authenticated" })}.signature`;
 const session = { access_token: token, refresh_token: "mock-refresh", expires_at: Math.floor(Date.now() / 1000) + 3600, expires_in: 3600, token_type: "bearer", user };
-type Row = { id: string; owner_id: string; title: string; template_id: string; status: string; updated_at: string; content: { draft: { brideName: string; groomName: string } }; theme_configuration: object };
+type Row = { id: string; owner_id: string; title: string; template_id: string; status: string; updated_at: string; draft_revision: string; content: { draft: { brideName: string; groomName: string } }; theme_configuration: object };
 
 test.describe("manual account invitation save", () => {
   test.skip(process.env.NEXT_PUBLIC_SUPABASE_URL !== mockUrl, "Requires a local mock Supabase build.");
@@ -49,14 +49,15 @@ test.describe("manual account invitation save", () => {
       }
       if (request.url?.startsWith("/rest/v1/invitation_publication_entitlements")) {
         if (request.method === "POST") developmentEntitlementWrites++;
-        response.end("[]");
+        response.end(request.headers.accept?.includes("application/vnd.pgrst.object") ? "null" : "[]");
         return;
       }
+      if (request.url?.startsWith("/rest/v1/payment_orders")) { response.end("[]"); return; }
       if (request.url?.startsWith("/storage/v1/object/list/")) { response.end("[]"); return; }
       if (!request.url?.startsWith("/rest/v1/invitations")) { response.writeHead(404).end("{}"); return; }
       if (fail) { response.writeHead(503).end('{"message":"offline"}'); return; }
       const url = new URL(request.url, mockUrl);
-      const matching = () => rows.filter((row) => row.owner_id === owner && url.searchParams.get("owner_id") === `eq.${owner}` && (!url.searchParams.has("id") || url.searchParams.get("id") === `eq.${row.id}`) && (!url.searchParams.has("updated_at") || url.searchParams.get("updated_at") === `eq.${row.updated_at}`));
+      const matching = () => rows.filter((row) => row.owner_id === owner && url.searchParams.get("owner_id") === `eq.${owner}` && (!url.searchParams.has("id") || url.searchParams.get("id") === `eq.${row.id}`) && (!url.searchParams.has("updated_at") || url.searchParams.get("updated_at") === `eq.${row.updated_at}`) && (!url.searchParams.has("draft_revision") || url.searchParams.get("draft_revision") === `eq.${row.draft_revision}`));
       const respond = (found: Row[]) => response.end(JSON.stringify(request.headers.accept?.includes("application/vnd.pgrst.object") ? found[0] ?? null : found));
       if (request.method === "GET") { respond(matching()); return; }
       let body = "";
@@ -64,8 +65,8 @@ test.describe("manual account invitation save", () => {
       request.on("end", () => {
         const values = JSON.parse(body);
         const time = `2026-12-09T00:00:${String(++version).padStart(2, "0")}Z`;
-        if (request.method === "POST") { const row = { status: "draft", wedding_slug: null, ...values, updated_at: time }; rows.push(row); respond([row]); return; }
-        if (request.method === "PATCH") { const found = matching(); found.forEach((row) => Object.assign(row, values, { updated_at: time })); respond(found); return; }
+        if (request.method === "POST") { const row = { status: "draft", wedding_slug: null, published_at: null, published_revision: null, ...values, updated_at: time, draft_revision: time }; rows.push(row); respond([row]); return; }
+        if (request.method === "PATCH") { const found = matching(); found.forEach((row) => Object.assign(row, values, { updated_at: time, draft_revision: time })); respond(found); return; }
         response.writeHead(405).end("{}");
       });
     });
@@ -102,6 +103,7 @@ test.describe("manual account invitation save", () => {
     await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Trang bìa", exact: true }).click();
     await page.getByRole("group", { name: "Màu thiệp Hỷ Sự" }).getByRole("button", { name: "Vàng champagne" }).click();
     await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Hiệu ứng", exact: true }).click();
+    await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
     await expect(page.locator(".editor-save-hint")).toHaveText("Đã lưu vào tài khoản");
     expect(rows).toHaveLength(1);
     expect(rows[0].content.draft).toMatchObject({ brideName: "Mai Anh", groomName: "Minh" });
@@ -110,6 +112,7 @@ test.describe("manual account invitation save", () => {
     await expect(page.locator(".editor-save-hint")).toHaveText("Đã lưu vào tài khoản");
     expect(rows).toHaveLength(1);
     await page.goto("/thiep-cua-toi");
+    await expect(page.getByRole("heading", { name: "Minh & Mai Anh" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Chỉnh sửa" })).toBeVisible();
     await page.getByRole("link", { name: "Chỉnh sửa" }).click();
     await expect(page.locator(".editor-topbar")).toBeVisible();
@@ -125,6 +128,8 @@ test.describe("manual account invitation save", () => {
     await expect(page.locator(".editor-save-hint")).toHaveText("Đã lưu vào tài khoản");
     expect(rows).toHaveLength(1);
     expect(rows[0].content.draft.brideName).toBe("Mai");
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "Minh & Mai", exact: true })).toBeVisible();
   });
 
   test("gift selection survives cloud restore and continues to require Premium", async ({ page }) => {

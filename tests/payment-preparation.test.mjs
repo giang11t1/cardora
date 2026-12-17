@@ -105,7 +105,7 @@ const input = { invitationId: invitation, plan: "basic", slug: "our-wedding", as
 test("valid preparation saves the exact snapshot and protected asset mapping with server price", async () => {
   const h = harness();
   const result = await h.preparePayment(input);
-  assert.deepEqual(result, { id: preparation, plan: "basic", amount: 99000, currency: "VND", slug: "our-wedding", expiresAt: "2026-12-11T04:30:00+00:00" });
+  assert.deepEqual(result, { id: preparation, plan: "basic", amount: 129000, currency: "VND", slug: "our-wedding", expiresAt: "2026-12-11T04:30:00+00:00" });
   assert.deepEqual(h.captured.p_snapshot, { ...h.row, effective_snapshot_version: 1, gift_entitlement_version: 1, branding_entitlement_version: 1 });
   assert.equal(h.captured.p_entitlement_version, 1);
   assert.equal(h.batch.p_asset_map[imageId], `${h.batch.p_id}/${imagePath}`);
@@ -209,7 +209,7 @@ test("invalid, missing or foreign assets are rejected before reserving", async (
 test("plan image limit counts gallery slots, including repeated sources", async () => {
   const h = harness({ entitlement: {
     status: "upgrade_required",
-    details: { selectedPlan: "basic", minimumPlan: "premium", requiredAmount: 199000, imageCount: 21, upgradeReasons: [{ kind: "images", id: "image-count", minimumPlan: "premium", imageCount: 21 }] },
+    details: { selectedPlan: "basic", minimumPlan: "premium", requiredAmount: 249000, imageCount: 21, upgradeReasons: [{ kind: "images", id: "image-count", minimumPlan: "premium", imageCount: 21 }] },
   } });
   h.row.theme_configuration.galleryImages = Array.from({ length: 21 }, () => ({ src: imageId }));
   await assert.rejects(h.preparePayment(input), (error) => {
@@ -226,7 +226,7 @@ test("plan image limit counts gallery slots, including repeated sources", async 
 test("insufficient and invalid entitlements reject before reservation or asset copying", async () => {
   const upgrade = harness({ entitlement: {
     status: "upgrade_required",
-    details: { selectedPlan: "basic", minimumPlan: "premium", requiredAmount: 199000, imageCount: 0, upgradeReasons: [{ kind: "template", id: "love-letter", minimumPlan: "premium" }] },
+    details: { selectedPlan: "basic", minimumPlan: "premium", requiredAmount: 249000, imageCount: 0, upgradeReasons: [{ kind: "template", id: "love-letter", minimumPlan: "premium" }] },
   } });
   await assert.rejects(upgrade.preparePayment(input), { code: "plan_upgrade_required" });
   assert.deepEqual(upgrade.copies, []);

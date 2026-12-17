@@ -842,8 +842,8 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
         <div className="editor-canvas-bar"><div><Layers3 size={16} /> {tool === "cover" ? "Thiết kế trang bìa" : "Thiệp hoàn chỉnh"} <span>· {template.name}</span></div><div className="editor-device-switch" role="group" aria-label="Kích thước xem trước"><button aria-label="Điện thoại" aria-pressed={mode === "mobile"} onClick={() => setMode("mobile")}><Smartphone size={16} /><span>Điện thoại</span></button><button aria-label="Máy tính" aria-pressed={mode === "desktop"} onClick={() => setMode("desktop")}><Monitor size={16} /><span>Máy tính</span></button></div></div>
         <div className="editor-canvas-scroll" ref={canvasScroll} onClick={() => setSelection(null)}>
           <div className="editor-preview-stage">
-            <div className={`editor-preview-frame ${mode}`} style={{ width: canvasWidth * previewScale }}>
-              <iframe key={revision} ref={frame} src={editorPreview} allow="autoplay" title="Xem trước hiệu ứng thiệp đang chỉnh sửa" style={{ width: canvasWidth, height: preview.height || undefined, zoom: previewScale }} />
+            <div className={`editor-preview-frame ${mode}`} style={{ width: canvasWidth * previewScale, height: (preview.height || 150) * previewScale }}>
+              <iframe key={revision} ref={frame} src={editorPreview} allow="autoplay" title="Xem trước hiệu ứng thiệp đang chỉnh sửa" style={{ width: canvasWidth, height: preview.height || undefined, transform: `scale(${previewScale})`, transformOrigin: "top left" }} />
             </div>
           </div>
         </div>

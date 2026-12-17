@@ -79,6 +79,9 @@ test("mobile preview image can be selected and replaced", async ({ page }) => {
   expect(file.isMultiple()).toBe(false);
   await file.setFiles("public/images/couple.jpg");
   await expect(app.getByText("Đã thay ảnh trên thiết bị.")).toBeVisible();
+  await expect.poll(() => image.locator("img").evaluate((element: HTMLImageElement) => element.currentSrc.startsWith("blob:") && element.naturalWidth > 0 && element.naturalHeight > 0)).toBe(true);
+  await page.reload();
+  await expect.poll(() => image.locator("img").evaluate((element: HTMLImageElement) => element.currentSrc.startsWith("blob:") && element.naturalWidth > 0 && element.naturalHeight > 0)).toBe(true);
 });
 
 test("mobile album thumbnails keep their reorder controls", async ({ page }) => {

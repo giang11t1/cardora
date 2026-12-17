@@ -674,8 +674,8 @@
 .hero-card-main, .hero-card-secondary { position: absolute; z-index: 2; top: 8%; width: 49%; height: 68%; filter: drop-shadow(0 14px 18px #24101266); }
 .hero-card-main { left: 21%; animation: hero-card-rise 1s 1.05s both; }
 .hero-card-secondary { left: 43%; top: 11%; transform: rotate(9deg); animation: hero-card-second .8s 1.8s both; }
-.marketing .hero-letter { position: static; display: block; width: 100%; height: 100%; padding: 8px; border: 1px solid #e4d3c7; background: #fffaf3; transform: none; animation: none; box-shadow: none; }
-.marketing .hero-letter .template-cover { height: 100%; text-align: left; }
+.marketing .hero-letter { position: static; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); width: 100%; height: 100%; padding: 8px; border: 1px solid #e4d3c7; background: #fffaf3; transform: none; animation: none; box-shadow: none; }
+.marketing .hero-letter .template-cover { width: 100%; height: 100%; text-align: left; }
 .marketing .hero-letter .cover-minimal { top: 12px; left: 12px; right: 12px; }
 .marketing .hero-letter .cover-minimal > span:last-child { display: none; }
 .marketing .hero-letter .cover-minimal h3 { font-size: clamp(17px, 1.7vw, 24px); }

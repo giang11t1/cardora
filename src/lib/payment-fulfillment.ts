@@ -90,7 +90,7 @@ export async function fulfillPayment(orderId: string): Promise<PaymentFulfillmen
       || order.user_id !== preparation.user_id || order.invitation_id !== preparation.invitation_id
       || order.plan_key !== preparation.plan_key || order.wedding_slug !== preparation.wedding_slug
       || row.id !== order.invitation_id || row.owner_id !== order.user_id
-      || order.amount !== plan.amount || order.currency !== plan.currency
+      || order.currency !== plan.currency
       || Object.keys(destinationMap).length !== Object.keys(preparation.asset_map).length
       || publishingValidationError(row.content.draft, [], row.title)) {
       if (newValidation) failureCode = "entitlement_invalid";

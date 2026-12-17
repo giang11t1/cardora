@@ -616,3 +616,60 @@ test("new payment snapshots require the saved revision at finalization and order
   assert.equal(resumed.order_id, created.order_id);
   assert.equal(resumed.created, false);
 });
+
+test("server pricing preserves legacy orders, verifies recorded amounts and protects new orders", (t) => {
+  if (!pg) return t.skip("PostgreSQL server tools are unavailable.");
+  const legacy = cancellationFixture(true);
+  const publishedSnapshot = JSON.stringify({
+    version: 1, title: "Wedding", theme_configuration: {},
+    content: { version: 1, artwork: null, draft: {}, images: {}, wedding: {
+      id: "wedding", couple: { bride: { name: "", fullName: "", introduction: "", photo: "" },
+        groom: { name: "", fullName: "", introduction: "", photo: "" },
+        headline: "", date: "", heroImage: "", closingMessage: "" },
+      events: [], loveStory: [], gallery: [], theme: {}, music: {}, rsvp: { enabled: false, maxGuests: 1, deadline: null },
+      guestbook: { enabled: false, entries: [] }, gift: {}, sections: { rsvp: false, guestbook: false },
+    } },
+  });
+  const complete = (orderId, claim) => service(`select public.complete_payment_fulfillment('${orderId}','${claim.token}','${publishedSnapshot}'::jsonb,array[]::text[])`);
+  execFileSync(pg.psql, ["-X", "-v", "ON_ERROR_STOP=1", "-h", pg.socket, "-p", String(pg.port), "-U", "postgres", "-d", "postgres", "-f",
+    new URL("../supabase/migrations/20261217110000_server_priced_payment_orders.sql", import.meta.url).pathname], { stdio: "pipe" });
+  const resumed = JSON.parse(service(`select public.create_prepared_payment_order('${legacy.prep}','${userA}',999801,129000)`));
+  assert.equal(resumed.order_id, legacy.order_id);
+  assert.equal(resumed.created, false);
+  assert.equal(sql(`select amount from public.payment_orders where id='${legacy.order_id}'`), "99000");
+  assert.throws(() => service(`select public.create_prepared_payment_order('${legacy.prep}','${userA}',999801)`));
+  assert.throws(() => sql(`set role authenticated; select public.create_prepared_payment_order('${legacy.prep}','${userA}',999801,129000)`));
+  assert.throws(() => sql(`update public.payment_orders set amount=129000 where id='${legacy.order_id}'`));
+  assert.throws(() => service(`select public.record_verified_payment(${legacy.code},'link-${legacy.code}',129000,now(),'legacy-mismatch')`));
+  service(`select public.record_verified_payment(${legacy.code},'link-${legacy.code}',99000,now(),'legacy-verified')`);
+  const legacyClaim = JSON.parse(service(`select public.claim_payment_fulfillment('${legacy.order_id}')`));
+  assert.equal(legacyClaim.status, "claimed");
+  complete(legacy.order_id, legacyClaim);
+  assert.equal(sql(`select amount || '|' || fulfillment_status from public.payment_orders where id='${legacy.order_id}'`), "99000|completed");
+
+  for (const [index, plan, amount] of [[0, "basic", 129000], [1, "premium", 249000], [2, "luxury", 349000]]) {
+    const invite = sql(`insert into public.invitations(id, owner_id) values (gen_random_uuid(),'${userA}') returning id`);
+    const batch = sql("select gen_random_uuid()");
+    const slug = `new-price-${plan}`;
+    const revision = sql(`select updated_at::text from public.invitations where id='${invite}'`);
+    const snapshot = JSON.stringify({ id: invite, owner_id: userA, content: {}, theme_configuration: {}, updated_at: revision, effective_snapshot_version: 1 });
+    service(`select public.begin_preparation_assets('${batch}','${userA}','${invite}','{}')`);
+    const prep = service(`select (public.finalize_preparation_assets('${batch}','${userA}','${invite}','${plan}','${slug}','${snapshot}',1)).id`);
+    const call = `select public.create_prepared_payment_order('${prep}','${userA}',${999810 + index},${amount})`;
+    assert.throws(() => sql(`set role anon; ${call}`));
+    const created = JSON.parse(service(call));
+    assert.equal(created.created, true);
+    assert.equal(sql(`select amount from public.payment_orders where id='${created.order_id}'`), String(amount));
+    assert.throws(() => sql(`update public.payment_orders set amount=1 where id='${created.order_id}'`));
+    service(`select public.store_prepared_payment_link('${created.order_id}','${userA}','new-${plan}','https://example.test','qr',
+      (select expires_at from public.payment_orders where id='${created.order_id}'))`);
+    service(`select public.record_verified_payment(${999810 + index},'new-${plan}',${amount},now(),'verified-${plan}')`);
+    const claim = JSON.parse(service(`select public.claim_payment_fulfillment('${created.order_id}')`));
+    assert.equal(claim.status, "claimed");
+    complete(created.order_id, claim);
+    assert.equal(sql(`select o.fulfillment_status || '|' || i.status || '|' || e.package_id || '|' || e.status
+      from public.payment_orders o join public.invitations i on i.id=o.invitation_id
+      join public.invitation_publication_entitlements e on e.invitation_id=i.id where o.id='${created.order_id}'`),
+    `completed|published|${plan}|active`);
+  }
+});

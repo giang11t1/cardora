@@ -36,7 +36,7 @@ function harness(options = {}) {
     id: prep, user_id: user, invitation_id: snapshot.id, plan_key: plan.key, payment_order_id: null,
     status: "active", content_snapshot: snapshot,
   } : options.preparation;
-  const order = { id: orderId, provider_order_code: 12345678901234, plan_key: plan.key, amount: plan.amount, currency: "VND",
+  const order = { id: orderId, provider_order_code: 12345678901234, plan_key: plan.key, amount: options.orderAmount ?? plan.amount, currency: "VND",
     status: "pending", expires_at: expiresAt, provider_payment_link_id: null, checkout_url: null };
   let created = options.existingLink ?? false, qr = options.existingLink ? "legacy-qr" : null, creates = 0, gets = 0, rpcCalls = 0;
   if (options.existingLink) {
@@ -57,7 +57,7 @@ function harness(options = {}) {
     get: async () => {
       gets++;
       if (options.lookupError) throw new Error("lookup failed");
-      return { id: options.existingLink ? "legacy-link" : "link", orderCode: order.provider_order_code, amount: plan.amount, status: options.providerStatus ?? "PENDING" };
+      return { id: options.existingLink ? "legacy-link" : "link", orderCode: order.provider_order_code, amount: options.providerAmount ?? order.amount, status: options.providerStatus ?? "PENDING" };
     },
   } };
   const admin = { rpc: async (name, args) => {
@@ -66,6 +66,7 @@ function harness(options = {}) {
       if (options.rpcError) return { error: { code: options.rpcError }, data: null };
       assert.equal(args.p_preparation_id, prep);
       assert.equal(args.p_user_id, user);
+      assert.equal(args.p_amount, plan.amount);
       const first = !created;
       created = true;
       return { data: { order_id: orderId, created: first, qr_code: qr }, error: null };
@@ -120,7 +121,7 @@ test.after(() => {
 test("creates one link and resumes it by verifying provider order", async () => {
   const h = harness();
   const first = await h.createPreparedCheckout(prep, user);
-  assert.equal(first.amount, 99000);
+  assert.equal(first.amount, 129000);
   assert.equal(first.currency, "VND");
   assert.equal(first.qrCode, "qr");
   assert.equal(first.checkoutUrl, "https://pay.payos.vn/link");
@@ -130,12 +131,23 @@ test("creates one link and resumes it by verifying provider order", async () => 
 });
 
 test("legacy pending preparations with existing provider links remain resumable", async () => {
-  const h = harness({ existingLink: true });
-  const result = await h.createPreparedCheckout(prep, user);
-  assert.equal(result.qrCode, "legacy-qr");
-  assert.equal(result.checkoutUrl, "https://pay.payos.vn/legacy-link");
+  for (const [plan, amount] of [["basic", 99000], ["premium", 199000]]) {
+    const h = harness({ plan, existingLink: true, orderAmount: amount });
+    const result = await h.createPreparedCheckout(prep, user);
+    assert.equal(result.amount, amount);
+    assert.equal(result.qrCode, "legacy-qr");
+    assert.equal(result.checkoutUrl, "https://pay.payos.vn/legacy-link");
+    assert.equal(h.creates, 0);
+    assert.equal(h.gets, 1);
+    const mismatch = harness({ plan, existingLink: true, orderAmount: amount, providerAmount: getPaymentPlan(plan).amount });
+    await assert.rejects(mismatch.createPreparedCheckout(prep, user), { code: "conflict" });
+  }
+});
+
+test("a newly created order with an incorrect server price fails before contacting PayOS", async () => {
+  const h = harness({ orderAmount: 99000 });
+  await assert.rejects(h.createPreparedCheckout(prep, user), { code: "conflict" });
   assert.equal(h.creates, 0);
-  assert.equal(h.gets, 1);
 });
 
 test("concurrent checkout calls make only one provider creation", async () => {
@@ -173,9 +185,9 @@ test("production creates server-priced links for all plans using the configured 
   process.env.NODE_ENV = "production";
   process.env.APP_BASE_URL = "https://cardora-brown.vercel.app";
   try {
-    for (const plan of ["basic", "premium", "luxury"]) {
+    for (const [plan, amount] of [["basic", 129000], ["premium", 249000], ["luxury", 349000]]) {
       const h = harness({ plan });
-      assert.equal((await h.createPreparedCheckout(prep, user)).amount, getPaymentPlan(plan).amount);
+      assert.equal((await h.createPreparedCheckout(prep, user)).amount, amount);
       assert.equal(h.creates, 1);
     }
   } finally { process.env.NODE_ENV = "development"; process.env.APP_BASE_URL = "http://localhost:3000"; }
@@ -202,7 +214,7 @@ test("missing credentials or unsafe production base URLs fail before an order is
 test("stale unpaid preparations are revalidated before order creation or payOS", async () => {
   const h = harness({ entitlement: {
     status: "upgrade_required",
-    details: { selectedPlan: "basic", minimumPlan: "premium", requiredAmount: 199000, imageCount: 0, upgradeReasons: [{ kind: "module", id: "rsvp", minimumPlan: "premium" }] },
+    details: { selectedPlan: "basic", minimumPlan: "premium", requiredAmount: 249000, imageCount: 0, upgradeReasons: [{ kind: "module", id: "rsvp", minimumPlan: "premium" }] },
   } });
   await assert.rejects(h.createPreparedCheckout(prep, user), (error) => {
     assert.equal(error.code, "plan_upgrade_required");

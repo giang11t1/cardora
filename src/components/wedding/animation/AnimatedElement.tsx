@@ -1,11 +1,15 @@
 "use client";
 
 import { motion, useAnimationControls, useInView, useReducedMotion, useTransform } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { animationFrames, animationSchema, defaultAnimation, type AnimationSettings } from "@/config/animation-presets";
 import { templateAnimationProfiles } from "@/config/template-animation-profiles";
 import { useWeddingAnimation } from "./AnimationProvider";
 import { useInvitationScroll } from "./use-invitation-scroll";
+
+const subscribeEnvironment = () => () => {};
+const needsVisibleFallback = () => new URLSearchParams(window.location.search).get("continuousEditor") === "true" || !("IntersectionObserver" in window);
+const serverVisibleFallback = () => false;
 
 export function AnimatedElement({ children, settings, animationId, role = "heading", className = "" }: {
   children: React.ReactNode; settings?: Partial<AnimationSettings>; animationId?: string; role?: "heading" | "photo"; className?: string;
@@ -26,20 +30,21 @@ export function AnimationSurface({ config, children, className = "", intersectio
   const scrollYProgress = useInvitationScroll(element);
   const parallax = useTransform(scrollYProgress, [0, 1], [config.intensity * 24, -config.intensity * 24]);
   const enabled = config.enabled && !reduced;
-  const ready = config.trigger === "on-load" || config.trigger === "continuous" ? true : config.trigger === "on-click" ? clicks > 0 : inView;
+  const visibleFallback = useSyncExternalStore(subscribeEnvironment, needsVisibleFallback, serverVisibleFallback);
+  const ready = config.trigger === "on-load" || config.trigger === "continuous" ? true : config.trigger === "on-click" ? clicks > 0 : visibleFallback || inView;
   const { from, to } = animationFrames(config);
   const frameKey = JSON.stringify({ from, to });
   useEffect(() => {
     if (!enabled) { controls.set(to); return; }
     if (!context.active || context.paused || (!inView && (config.trigger === "continuous" || config.repeat > 0))) { controls.stop(); return; }
     if (ready) {
-      if (config.trigger === "on-click") controls.set(from);
+      if (config.trigger === "on-click" || (config.trigger === "on-scroll" && inView && !visibleFallback)) controls.set(from);
       void controls.start(to);
-    } else controls.set(config.trigger === "on-click" ? to : from);
+    } else controls.set(to);
     return () => controls.stop();
   // Serialized frames avoid restarting on unrelated context renders.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [enabled, ready, clicks, inView, context.paused, context.active, config.trigger, config.repeat, controls, frameKey]);
+  }, [enabled, ready, clicks, inView, visibleFallback, context.paused, context.active, config.trigger, config.repeat, controls, frameKey]);
   const transition = {
     duration: config.duration, delay: config.delay, ease: config.easing,
     repeat: config.trigger === "continuous" && enabled ? Infinity : config.repeat,

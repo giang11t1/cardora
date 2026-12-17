@@ -4,10 +4,10 @@ import { getPaymentPlan, getPlanEntitlements, planSupportsFeature, minimumPlanFo
 
 test("payment plans use the existing server-validated prices and entitlements", () => {
   assert.deepEqual(getPaymentPlan("basic"), {
-    key: "basic", amount: 99000, currency: "VND", imageLimit: 20, validity: { days: 90 },
+    key: "basic", amount: 129000, currency: "VND", imageLimit: 20, validity: { days: 90 },
   });
   assert.deepEqual(getPaymentPlan("premium"), {
-    key: "premium", amount: 199000, currency: "VND", imageLimit: 50, validity: { days: 365 },
+    key: "premium", amount: 249000, currency: "VND", imageLimit: 50, validity: { days: 365 },
   });
   assert.deepEqual(getPaymentPlan("luxury"), {
     key: "luxury", amount: 349000, currency: "VND", imageLimit: 100, validity: { years: 3 },

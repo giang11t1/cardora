@@ -32,7 +32,8 @@ async function imageOperation<T>(mode: IDBTransactionMode, work: (store: IDBObje
 export const localImageRepository = {
   async upload(file: File): Promise<string> {
     validateImageFile(file);
-    const bytes = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+    const data = await file.arrayBuffer();
+    const bytes = new Uint8Array(data, 0, Math.min(12, data.byteLength));
     const valid = file.type === "image/jpeg" ? bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 :
       file.type === "image/png" ? bytes.slice(0, 8).join(",") === "137,80,78,71,13,10,26,10" :
         String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
@@ -42,13 +43,16 @@ export const localImageRepository = {
     bitmap.close();
     if (pixels > 40000000 || pixels < 1) throw new Error("Ảnh vượt giới hạn 40 megapixel.");
     const id = `local-image:${crypto.randomUUID()}`;
-    await imageOperation("readwrite", (store) => store.add(file, id));
+    await imageOperation("readwrite", (store) => store.add({ data, type: file.type }, id));
     return id;
   },
   async read(id: string): Promise<Blob> {
     const blob: unknown = await imageOperation("readonly", (store) => store.get(id));
-    if (!(blob instanceof Blob)) throw new Error("Ảnh không còn trên thiết bị này. Hãy tải lại ảnh trong trình chỉnh sửa.");
-    return blob;
+    if (blob instanceof Blob) return blob;
+    if (blob && typeof blob === "object" && "data" in blob && blob.data instanceof ArrayBuffer && "type" in blob && typeof blob.type === "string") {
+      return new Blob([blob.data], { type: blob.type });
+    }
+    throw new Error("Ảnh không còn trên thiết bị này. Hãy tải lại ảnh trong trình chỉnh sửa.");
   },
   async list(): Promise<string[]> {
     const keys = await imageOperation("readonly", (store) => store.getAllKeys());

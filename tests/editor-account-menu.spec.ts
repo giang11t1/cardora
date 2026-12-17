@@ -328,12 +328,12 @@ test.describe("editor account menu", () => {
     await expect(page.locator(".editor-save-hint")).toHaveText("Đã lưu vào tài khoản");
     await page.goto(`/editor/cloud/${rows[0].id}`);
     const indicator = page.locator(".editor-app:visible .editor-minimum-plan");
-    await expect(indicator).toContainText("Premium · 199.000đ");
+    await expect(indicator).toContainText("Premium · 249.000đ");
     await page.getByRole("button", { name: "Hiệu ứng rơi", exact: true }).click();
     await page.getByRole("button", { name: "Bướm", exact: true }).click();
     await expect(indicator).toContainText("Luxury · 349.000đ");
     await page.getByRole("button", { name: "Không hiệu ứng", exact: true }).click();
-    await expect(indicator).toContainText("Premium · 199.000đ");
+    await expect(indicator).toContainText("Premium · 249.000đ");
   });
 
   test("real configured gift QR raises the cloud editor plan and disabling it lowers the plan", async ({ page }) => {
@@ -348,7 +348,7 @@ test.describe("editor account menu", () => {
     await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();
     await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
     await page.getByRole("checkbox", { name: /Xác nhận tham dự/ }).uncheck();
-    await expect(indicator).toContainText("Basic · 99.000đ");
+    await expect(indicator).toContainText("Basic · 129.000đ");
     await page.evaluate(() => {
       const key = Object.keys(localStorage).find((item) => /^hy:presentation:[0-9a-f-]{36}:v1$/.test(item))!;
       const presentation = JSON.parse(localStorage.getItem(key)!);
@@ -362,13 +362,13 @@ test.describe("editor account menu", () => {
       localStorage.setItem(key, JSON.stringify(presentation));
       window.dispatchEvent(new Event("hy-studio-storage"));
     });
-    await expect(indicator).toContainText("Premium · 199.000đ");
+    await expect(indicator).toContainText("Premium · 249.000đ");
     await indicator.locator("summary").click();
     await expect(indicator.getByRole("note")).toContainText("Mã QR quà mừng cưới");
     await indicator.locator("summary").click();
     await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Quà mừng cưới", exact: true }).click();
     await page.getByLabel("Bật phần quà mừng cưới").uncheck();
-    await expect(indicator).toContainText("Basic · 99.000đ");
+    await expect(indicator).toContainText("Basic · 129.000đ");
   });
 
   test("sign out leaves the editor through the guarded flow", async ({ page }) => {

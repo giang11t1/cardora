@@ -46,7 +46,7 @@ test("fresh Basic checkout publishes the protected snapshot exactly once", { tim
         let body = "";
         for await (const chunk of req) body += chunk;
         const request = JSON.parse(body);
-        assert.equal(request.amount, 99000);
+        assert.equal(request.amount, 129000);
         createCount++;
         link = { orderCode: request.orderCode, amount: request.amount, currency: "VND", status: "PENDING",
           paymentLinkId: `isolated-${randomUUID()}`, checkoutUrl: "https://example.test/checkout", qrCode: "mock-qr",
@@ -54,8 +54,8 @@ test("fresh Basic checkout publishes the protected snapshot exactly once", { tim
         data = link;
       } else if (req.method === "GET" && link && req.url === `/v2/payment-requests/${link.orderCode}`) {
         data = { id: link.paymentLinkId, orderCode: link.orderCode, amount: link.amount,
-          amountPaid: paid ? 99000 : 0, amountRemaining: paid ? 0 : 99000,
-          status: paid ? "PAID" : "PENDING", transactions: paid ? [{ reference: "isolated-reference", amount: 99000 }] : [] };
+          amountPaid: paid ? 129000 : 0, amountRemaining: paid ? 0 : 129000,
+          status: paid ? "PAID" : "PENDING", transactions: paid ? [{ reference: "isolated-reference", amount: 129000 }] : [] };
       } else {
         res.writeHead(404).end();
         return;
@@ -128,9 +128,9 @@ test("fresh Basic checkout publishes the protected snapshot exactly once", { tim
     const preparation = await api("/api/payments/prepare", {
       invitationId: saved.id, plan: "basic", slug, assetMap: {}, expectedUpdatedAt: saved.updated_at,
     });
-    assert.equal(preparation.amount, 99000);
+    assert.equal(preparation.amount, 129000);
     const checkout = await api("/api/payments/create", { preparationId: preparation.preparationId });
-    assert.equal(checkout.amount, 99000);
+    assert.equal(checkout.amount, 129000);
     assert.equal(createCount, 1);
     const protectedRow = await admin.from("payment_preparations").select("content_snapshot").eq("id", preparation.preparationId).single();
     assert.ifError(protectedRow.error);
@@ -144,7 +144,7 @@ test("fresh Basic checkout publishes the protected snapshot exactly once", { tim
     assert.ifError(modified.error);
 
     paid = true;
-    const data = { orderCode: checkout.orderCode, amount: 99000, description: "Cardora", accountNumber: "123",
+    const data = { orderCode: checkout.orderCode, amount: 129000, description: "Cardora", accountNumber: "123",
       reference: "isolated-reference", transactionDateTime: "2026-12-14 12:00:00", currency: "VND",
       paymentLinkId: link.paymentLinkId, code: "00", desc: "OK" };
     const confirmation = { code: "00", desc: "success", success: true, data,
@@ -246,7 +246,7 @@ test("fresh Basic checkout publishes the protected snapshot exactly once", { tim
     assert.ifError(preservedOrder.error);
     assert.deepEqual(preservedOrder.data, order.data);
     assert.equal((await admin.storage.from("invitation-assets").download(assetPath)).error, null);
-    console.log(`Published ${status.publicPath}; Basic 99000 VND; 90 days; duplicate confirmation was idempotent.`);
+    console.log(`Published ${status.publicPath}; Basic 129000 VND; 90 days; duplicate confirmation was idempotent.`);
   } finally {
     await browser?.close();
     if (app && app.exitCode === null) {

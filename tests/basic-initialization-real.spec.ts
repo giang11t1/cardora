@@ -29,7 +29,7 @@ for (const slug of ["hy-su", "dear-love", "just-married"]) {
     await page.goto(`/editor/${slug}`);
     const indicator = page.locator(".editor-minimum-plan");
     const frame = page.frameLocator('iframe[title="Xem trước hiệu ứng thiệp đang chỉnh sửa"]');
-    await expect(indicator).toContainText("Basic · 99.000đ");
+    await expect(indicator).toContainText("Basic · 129.000đ");
     await expect(frame.locator('[data-effect-section="rsvp"], [data-effect-section="gift"]')).toHaveCount(0);
     await page.getByRole("button", { name: "Xuất bản", exact: true }).click();
     const dialog = page.locator(".publishing-dialog");
@@ -41,7 +41,7 @@ for (const slug of ["hy-su", "dear-love", "just-married"]) {
     const rsvp = page.getByRole("checkbox", { name: "Bật xác nhận tham dự (RSVP)" });
     await expect(rsvp).not.toBeChecked();
     await rsvp.check();
-    await expect(indicator).toContainText("Premium · 199.000đ");
+    await expect(indicator).toContainText("Premium · 249.000đ");
     await expect(frame.locator("#rsvp")).toHaveCount(1);
     await page.reload();
     await expect(indicator).toContainText("Premium");

@@ -12,12 +12,15 @@ export function useInvitationScroll(target: RefObject<HTMLElement | null>, start
     const update = () => {
       const element = target.current;
       if (!element) return;
-      const styles = getComputedStyle(document.documentElement);
-      const viewportTop = parseFloat(styles.getPropertyValue("--editor-visible-top")) || 0;
+      const theme = element.closest<HTMLElement>('.invitation-theme[data-continuous-editor="true"]');
+      if (!theme) return;
+      const styles = getComputedStyle(theme);
+      const viewportTop = parseFloat(styles.getPropertyValue("--editor-visible-top"));
       const viewportHeight = parseFloat(styles.getPropertyValue("--editor-viewport-height"));
-      if (!viewportHeight) return;
+      if (!Number.isFinite(viewportTop) || !Number.isFinite(viewportHeight) || viewportHeight <= 0) return;
       const rect = element.getBoundingClientRect();
       const distance = rect.height + viewportHeight * (start - end);
+      if (!Number.isFinite(distance) || distance <= 0) return;
       editorProgress.set(Math.max(0, Math.min(1, (viewportTop + viewportHeight * start - rect.top) / distance)));
     };
     update();

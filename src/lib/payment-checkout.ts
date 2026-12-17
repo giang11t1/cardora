@@ -64,6 +64,7 @@ export async function createPreparedCheckout(preparationId: string, userId: stri
   }
   const admin = adminSupabase();
   if (!admin) throw new PaymentCheckoutError("unavailable");
+  const plan = getPaymentPlan(preparation.data.plan_key);
   let baseUrl: URL;
   let provider: ReturnType<typeof payosClient>;
   try {
@@ -80,6 +81,7 @@ export async function createPreparedCheckout(preparationId: string, userId: stri
     const { data, error } = await admin.rpc("create_prepared_payment_order", {
       p_preparation_id: preparationId, p_user_id: userId,
       p_order_code: randomInt(10_000_000_000_000, 100_000_000_000_000),
+      p_amount: plan.amount,
     });
     if (!error) {
       claim = claimSchema.parse(data);
@@ -93,8 +95,8 @@ export async function createPreparedCheckout(preparationId: string, userId: stri
   if (!claim) throw new PaymentCheckoutError("unavailable");
   const order = await findPaymentOrder(claim.order_id, userId);
   if (!order) throw new PaymentCheckoutError("unavailable");
-  const plan = getPaymentPlan(order.plan_key);
-  if (order.amount !== plan.amount || order.currency !== plan.currency || order.status !== "pending") {
+  if (order.plan_key !== plan.key || (claim.created && order.amount !== plan.amount)
+    || order.currency !== plan.currency || order.status !== "pending") {
     throw new PaymentCheckoutError("conflict");
   }
   const expiresAt = Math.floor(new Date(order.expires_at).getTime() / 1000);

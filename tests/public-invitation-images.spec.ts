@@ -4,7 +4,7 @@ import { templates } from "../src/lib/catalog";
 import { weddingForTemplate } from "../src/lib/wedding";
 import { defaultPresentation, resolveWeddingDocument } from "../src/lib/wedding-document";
 
-test("public asset URLs bypass the optimizer for gift, venue, gallery, and invitation photos", async ({ page, context }) => {
+test("public asset URLs bypass the optimizer for gift, venue, gallery, and invitation photos", async ({ page, context, browserName }) => {
   const template = templates.find((item) => item.slug === "dear-love")!;
   const base = defaultPresentation(template.slug);
   const document = resolveWeddingDocument(weddingForTemplate(template), base, template.slug);
@@ -13,7 +13,17 @@ test("public asset URLs bypass the optimizer for gift, venue, gallery, and invit
   const image = await readFile("public/images/couple.jpg");
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  if (browserName === "webkit") {
+    await page.addInitScript(() => {
+      let value = "";
+      Object.defineProperty(navigator, "clipboard", { value: {
+        writeText: async (text: string) => { value = text; },
+        readText: async () => value,
+      } });
+    });
+  } else {
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  }
   await page.route("**/api/public-invitation-asset?*", (route) =>
     route.fulfill({ status: 200, contentType: "image/jpeg", headers: { "Cache-Control": "private, no-store, max-age=0" }, body: image }));
   const recipient = (name: string, accountNumber: string) => ({

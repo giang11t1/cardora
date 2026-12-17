@@ -30,7 +30,8 @@ export function observeAudio() {
   host.musicTestPlayCalls ??= 0;
   const NativeAudio = window.Audio;
   window.Audio = class extends NativeAudio {
-    constructor(src?: string) { super(src); host.musicTestAudio!.push(this); }
+    // WebKit can run the init script twice in the same frame.
+    constructor(src?: string) { super(src); if (!host.musicTestAudio!.includes(this)) host.musicTestAudio!.push(this); }
     play() {
       host.musicTestPlayCalls!++;
       const request = super.play();

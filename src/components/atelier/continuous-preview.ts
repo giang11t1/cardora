@@ -50,9 +50,17 @@ export function useContinuousPreview(frame: RefObject<HTMLIFrameElement | null>,
       }
       const updateViewport = () => {
         const scale = element.getBoundingClientRect().width / element.offsetWidth;
-        const top = Math.max(0, (scroll.getBoundingClientRect().top - element.getBoundingClientRect().top) / scale);
+        if (!Number.isFinite(scale) || scale <= 0 || scroll.clientHeight <= 0) return;
+        const bounds = scroll.getBoundingClientRect();
+        const panel = scroll.closest(".editor-workarea")?.querySelector<HTMLElement>(".editor-toolpanel");
+        const panelBounds = panel?.getBoundingClientRect();
+        const overlaps = panelBounds && panelBounds.width > 0 && panelBounds.height > 0
+          && panelBounds.left < bounds.right && panelBounds.right > bounds.left
+          && panelBounds.top < bounds.bottom && panelBounds.bottom > bounds.top;
+        const visibleHeight = Math.max(0, Math.min(bounds.bottom, overlaps ? panelBounds.top : bounds.bottom) - bounds.top);
+        const top = Math.max(0, (bounds.top - element.getBoundingClientRect().top) / scale);
         continuousRoot.style.setProperty("--editor-visible-top", `${top}px`);
-        continuousRoot.style.setProperty("--editor-viewport-height", `${scroll.clientHeight / scale}px`);
+        continuousRoot.style.setProperty("--editor-viewport-height", `${visibleHeight / scale}px`);
         child.dispatchEvent(new Event("hy-editor-scroll"));
       };
       let pending = 0;
@@ -69,6 +77,8 @@ export function useContinuousPreview(frame: RefObject<HTMLIFrameElement | null>,
       const viewportObserver = new ResizeObserver(updateViewport);
       viewportObserver.observe(scroll);
       viewportObserver.observe(element);
+      const panel = scroll.closest(".editor-workarea")?.querySelector<HTMLElement>(".editor-toolpanel");
+      if (panel) viewportObserver.observe(panel);
       resize();
       cleanup = () => {
         child.cancelAnimationFrame(pending);

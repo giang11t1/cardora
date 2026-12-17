@@ -32,8 +32,8 @@ async function expectCentered(dialog: Locator, page: Page, viewport: (typeof vie
   expect(viewport.width - geometry.modal.x - geometry.modal.width).toBeGreaterThanOrEqual(viewport.edge);
   expect(geometry.modal.width).toBeLessThanOrEqual(900);
   expect(geometry.rootOverflow).toBe("hidden");
-  await expect(dialog).toContainText("199.000₫");
-  await expect(dialog).not.toContainText("199.000₫ ₫");
+  await expect(dialog).toContainText("249.000đ");
+  await expect(dialog).not.toContainText("249.000đ ₫");
 
   const cards = await dialog.locator(".publishing-plan").all();
   const boxes = await Promise.all(cards.map((card) => card.boundingBox()));

@@ -61,7 +61,7 @@ export const plans = publishingPackages.map((plan) => ({
 }));
 
 export function currency(value: number) {
-  return new Intl.NumberFormat("vi-VN").format(value) + "₫";
+  return new Intl.NumberFormat("vi-VN").format(value) + "đ";
 }
 
 export function getTemplate(slug: string) {

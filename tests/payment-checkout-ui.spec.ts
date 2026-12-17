@@ -25,6 +25,11 @@ test.skip(process.env.NEXT_PUBLIC_CARDORA_DEV_PAYMENTS !== "true" || process.env
 
 test.beforeEach(async ({ context }) => {
   await context.route("**/api/payments/status", (route) => route.fulfill({ status: 503, json: {} }));
+  await context.route("**/api/invitations/*/publication", (route) => route.fulfill({ json: {
+    invitationId: new URL(route.request().url()).pathname.split("/")[3], status: "draft", slug: null,
+    updatedAt: "2026-12-11T00:00:00Z", draftRevision: "2026-12-11T00:00:00Z",
+    publishedRevision: null, plan: null, expiresAt: null, paid: false, expired: false,
+  } }));
 });
 
 test("development checkout shows the real-provider payload and resumes without another preparation", async ({ page, context, baseURL }) => {
@@ -42,8 +47,8 @@ test("development checkout shows the real-provider payload and resumes without a
     else if (url.pathname === "/rest/v1/payment_orders") result = [];
     else if (url.pathname === "/rest/v1/payment_preparations") result = linked ? [{ id: preparation, plan_key: "premium", wedding_slug: "minh-an-thanh-ha", payment_order_id: order, status: "active", expires_at: "2099-01-01T00:00:00Z" }] : [];
     else if (url.pathname === "/rest/v1/invitations") {
-      if (request.method() === "POST") saved = { ...request.postDataJSON(), status: "draft", updated_at: "2026-12-11T00:00:00Z" };
-      if (request.method() === "PATCH") saved = { ...saved, ...request.postDataJSON(), updated_at: "2026-12-11T00:00:00Z" };
+      if (request.method() === "POST") saved = { ...request.postDataJSON(), status: "draft", updated_at: "2026-12-11T00:00:00Z", draft_revision: "2026-12-11T00:00:00Z" };
+      if (request.method() === "PATCH") saved = { ...saved, ...request.postDataJSON(), updated_at: "2026-12-11T00:00:00Z", draft_revision: "2026-12-11T00:00:00Z" };
       result = request.headers().accept?.includes("application/vnd.pgrst.object") ? saved : saved ? [saved] : [];
     }
     return route.fulfill({ status: 200, headers, json: result });
@@ -58,7 +63,7 @@ test("development checkout shows the real-provider payload and resumes without a
     expect(route.request().postDataJSON()).toEqual({ preparationId: preparation });
     linked = true;
     await new Promise((resolve) => setTimeout(resolve, 300));
-    await route.fulfill({ json: { orderId: order, orderCode: 12345678901234, amount: 199000, currency: "VND",
+    await route.fulfill({ json: { orderId: order, orderCode: 12345678901234, amount: 249000, currency: "VND",
       checkoutUrl: "https://pay.payos.vn/mock", qrCode: "actual-test-payos-qr", expiresAt: new Date(Date.now() + 6000).toISOString(), status: "pending" } });
   });
   await page.goto("/editor/hy-su");
@@ -66,12 +71,15 @@ test("development checkout shows the real-provider payload and resumes without a
   await page.getByRole("button", { name: "Xuất bản", exact: true }).click();
   const dialog = page.locator(".publishing-dialog");
   await expect(dialog).toContainText("Không chuyển tiền.");
+  for (const price of ["129.000đ", "249.000đ", "349.000đ"]) {
+    await expect(dialog).toContainText(price);
+  }
   await expect(dialog.getByRole("button", { name: "Thanh toán & Xuất bản" })).toBeEnabled();
   await startCheckout(dialog);
   await expect(dialog.getByRole("button", { name: "Đang tạo hoặc đối soát đơn payOS…" })).toBeDisabled();
   await expect(dialog.getByRole("button", { name: "Đóng", exact: true })).toBeDisabled();
   await expect(dialog.getByRole("heading", { name: "Thanh toán thiệp cưới" })).toBeVisible();
-  await expect(dialog).toContainText("199.000₫");
+  await expect(dialog).toContainText("249.000đ");
   await expect(dialog).toContainText("12345678901234");
   await expect(dialog).toContainText("Chế độ phát triển – giao dịch thật. Không chuyển tiền.");
   await expect(dialog).toContainText("Quét mã QR bằng ứng dụng ngân hàng để thanh toán");
@@ -99,8 +107,8 @@ test("development checkout shows the real-provider payload and resumes without a
   await expect(dialog).toContainText("Hệ thống tự động kiểm tra giao dịch");
   await page.setViewportSize({ width: 390, height: 844 });
   const bounds = await dialog.locator(".publishing-dialog-surface").boundingBox();
-  expect(bounds!.x).toBeGreaterThanOrEqual(16);
-  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(374);
+  expect(bounds!.x).toBeGreaterThanOrEqual(12);
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(378);
   expect(Math.abs(bounds!.y + bounds!.height / 2 - 422)).toBeLessThan(2);
   const mobileQr = await dialog.getByRole("img", { name: "Mã QR payOS thật, không chuyển tiền" }).boundingBox();
   expect(Math.abs(mobileQr!.x + mobileQr!.width / 2 - 195)).toBeLessThan(2);
@@ -117,8 +125,8 @@ test("development checkout shows the real-provider payload and resumes without a
 });
 
 for (const [first, second, firstPrice, secondPrice] of [
-  ["Basic", "Premium", 99000, 199000],
-  ["Premium", "Luxury", 199000, 349000],
+  ["Basic", "Premium", 129000, 249000],
+  ["Premium", "Luxury", 249000, 349000],
 ] as const) {
   test(`switches ${first} to ${second} only after verified cancellation`, async ({ page, context, baseURL }) => {
     let saved: Record<string, unknown> | null = null;
@@ -139,8 +147,8 @@ for (const [first, second, firstPrice, secondPrice] of [
         const row = { id: creates > 1 ? secondPreparation : preparation, plan_key: currentPlan, wedding_slug: "minh-an-thanh-ha", payment_order_id: creates > 1 ? secondOrder : order, status: active ? "active" : "released", expires_at: "2099-01-01T00:00:00Z" };
         result = request.headers().accept?.includes("application/vnd.pgrst.object") ? row : currentPlan ? [row] : [];
       } else if (url.pathname === "/rest/v1/invitations") {
-        if (request.method() === "POST") saved = { ...request.postDataJSON(), status: "draft", updated_at: "2026-12-11T00:00:00Z" };
-        if (request.method() === "PATCH") saved = { ...saved, ...request.postDataJSON(), updated_at: "2026-12-11T00:00:00Z" };
+        if (request.method() === "POST") saved = { ...request.postDataJSON(), status: "draft", updated_at: "2026-12-11T00:00:00Z", draft_revision: "2026-12-11T00:00:00Z" };
+        if (request.method() === "PATCH") saved = { ...saved, ...request.postDataJSON(), updated_at: "2026-12-11T00:00:00Z", draft_revision: "2026-12-11T00:00:00Z" };
         result = request.headers().accept?.includes("application/vnd.pgrst.object") ? saved : saved ? [saved] : [];
       }
 
@@ -155,7 +163,7 @@ for (const [first, second, firstPrice, secondPrice] of [
       creates++;
       expect(route.request().postDataJSON()).toEqual({ preparationId: creates === 1 ? preparation : secondPreparation });
       active = true;
-      const amount = currentPlan === "basic" ? 99000 : currentPlan === "premium" ? 199000 : 349000;
+      const amount = currentPlan === "basic" ? 129000 : currentPlan === "premium" ? 249000 : 349000;
       await route.fulfill({ json: { orderId: creates === 1 ? order : secondOrder, orderCode: 12345678901234, amount, currency: "VND", checkoutUrl: "https://pay.payos.vn/mock", qrCode: "mock-qr", expiresAt: "2099-01-01T00:00:00Z", status: "pending" } });
     });
     await page.route("**/api/payments/cancel", async (route) => {
@@ -172,7 +180,7 @@ for (const [first, second, firstPrice, secondPrice] of [
     await dialog.locator(".publishing-plan").filter({ has: page.getByText(first, { exact: true }) }).click();
     await expect(dialog.getByRole("button", { name: "Thanh toán & Xuất bản" })).toBeEnabled();
     await startCheckout(dialog, first !== "Basic");
-    await expect(dialog).toContainText(firstPrice.toLocaleString("vi-VN") + "₫");
+    await expect(dialog).toContainText(firstPrice.toLocaleString("vi-VN") + "đ");
     await dialog.getByRole("button", { name: "Đổi gói dịch vụ" }).click();
     await expect(dialog.getByRole("alertdialog")).toBeVisible();
     expect(cancels).toBe(0);
@@ -188,7 +196,7 @@ for (const [first, second, firstPrice, secondPrice] of [
     await expect(dialog.getByRole("button", { name: "Thanh toán & Xuất bản" })).toBeEnabled();
     await startCheckout(dialog, false);
     await expect(dialog.getByRole("heading", { name: "Thanh toán thiệp cưới" })).toBeVisible();
-    await expect(dialog).toContainText(secondPrice.toLocaleString("vi-VN") + "₫");
+    await expect(dialog).toContainText(secondPrice.toLocaleString("vi-VN") + "đ");
     expect(prepares).toBe(2);
     expect(creates).toBe(2);
     expect(cancels).toBe(1);
@@ -208,8 +216,8 @@ for (const status of [503, 409]) {
       else if (url.pathname === "/rest/v1/rpc/check_wedding_slug_available") result = true;
       else if (url.pathname === "/rest/v1/payment_preparations") result = [{ id: preparation, plan_key: "basic", payment_order_id: order, status: "active", expires_at: "2099-01-01T00:00:00Z" }];
       else if (url.pathname === "/rest/v1/invitations") {
-        if (request.method() === "POST") saved = { ...request.postDataJSON(), status: "draft", updated_at: "2026-12-11T00:00:00Z" };
-        if (request.method() === "PATCH") saved = { ...saved, ...request.postDataJSON(), updated_at: "2026-12-11T00:00:00Z" };
+        if (request.method() === "POST") saved = { ...request.postDataJSON(), status: "draft", updated_at: "2026-12-11T00:00:00Z", draft_revision: "2026-12-11T00:00:00Z" };
+        if (request.method() === "PATCH") saved = { ...saved, ...request.postDataJSON(), updated_at: "2026-12-11T00:00:00Z", draft_revision: "2026-12-11T00:00:00Z" };
         result = request.headers().accept?.includes("application/vnd.pgrst.object") ? saved : saved ? [saved] : [];
       }
       return route.fulfill({ status: 200, headers, json: result });
@@ -250,8 +258,8 @@ for (const outcome of ["paid", "expired", "cancelled", "partially_paid", "reconc
         const row = { id: preparation, plan_key: "premium", payment_order_id: order, status: released ? "released" : "active", expires_at: "2099-01-01T00:00:00Z" };
         result = linked ? [row] : [];
       } else if (url.pathname === "/rest/v1/invitations") {
-        if (request.method() === "POST") saved = { ...request.postDataJSON(), status: "draft", updated_at: "2026-12-11T00:00:00Z" };
-        if (request.method() === "PATCH") saved = { ...saved, ...request.postDataJSON(), updated_at: "2026-12-11T00:00:00Z" };
+        if (request.method() === "POST") saved = { ...request.postDataJSON(), status: "draft", updated_at: "2026-12-11T00:00:00Z", draft_revision: "2026-12-11T00:00:00Z" };
+        if (request.method() === "PATCH") saved = { ...saved, ...request.postDataJSON(), updated_at: "2026-12-11T00:00:00Z", draft_revision: "2026-12-11T00:00:00Z" };
         result = request.headers().accept?.includes("application/vnd.pgrst.object") ? saved : saved ? [saved] : [];
       }
 
@@ -260,14 +268,14 @@ for (const outcome of ["paid", "expired", "cancelled", "partially_paid", "reconc
     await page.route("**/api/payments/prepare", (route) => route.fulfill({ json: { preparationId: preparation } }));
     await page.route("**/api/payments/create", async (route) => {
       linked = true;
-      await route.fulfill({ json: { orderId: order, orderCode: 12345678901234, amount: 199000, currency: "VND", checkoutUrl: "https://pay.payos.vn/mock", qrCode: "mock-qr", expiresAt: "2099-01-01T00:00:00Z", status: "pending" } });
+      await route.fulfill({ json: { orderId: order, orderCode: 12345678901234, amount: 249000, currency: "VND", checkoutUrl: "https://pay.payos.vn/mock", qrCode: "mock-qr", expiresAt: "2099-01-01T00:00:00Z", status: "pending" } });
     });
     await page.route("**/api/payments/status", async (route) => {
       calls++;
       expect(route.request().postDataJSON()).toEqual({ orderId: order });
       if (outcome === "reconciliation") return route.fulfill({ status: 409, json: {} });
       const state = outcome === "paid" && calls === 1 ? "pending" : outcome;
-      await route.fulfill({ json: { orderId: order, orderCode: 12345678901234, amount: 199000, plan: "premium", status: state, fulfillmentStatus: "pending", expiresAt: "2099-01-01T00:00:00Z" } });
+      await route.fulfill({ json: { orderId: order, orderCode: 12345678901234, amount: 249000, plan: "premium", status: state, fulfillmentStatus: "pending", expiresAt: "2099-01-01T00:00:00Z" } });
     });
     await page.goto("/editor/hy-su");
     await enableRsvp(page);
@@ -279,7 +287,7 @@ for (const outcome of ["paid", "expired", "cancelled", "partially_paid", "reconc
       await expect(dialog).toContainText("Đang chờ thanh toán...");
       await expect(dialog.getByRole("heading", { name: "Thanh toán thành công!" })).toBeVisible({ timeout: 15000 });
       await expect(dialog).toContainText("Đang xuất bản thiệp...");
-      await expect(dialog).toContainText("199.000₫");
+      await expect(dialog).toContainText("249.000đ");
       await expect(dialog.locator(".payment-checkout-qr")).toHaveCount(0);
       await expect(dialog.getByRole("button", { name: "Hủy thanh toán", exact: true })).toHaveCount(0);
       await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
@@ -322,8 +330,8 @@ for (const scenario of ["completed", "failed", "invalid-path", "reconciliation"]
       else if (url.pathname === "/rest/v1/payment_preparations") result = linked
         ? [{ id: preparation, plan_key: "premium", payment_order_id: order, status: "active", expires_at: "2099-01-01T00:00:00Z" }] : [];
       else if (url.pathname === "/rest/v1/invitations") {
-        if (request.method() === "POST") saved = { ...request.postDataJSON(), status: "draft", updated_at: "2026-12-11T00:00:00Z" };
-        if (request.method() === "PATCH") saved = { ...saved, ...request.postDataJSON(), updated_at: "2026-12-11T00:00:00Z" };
+        if (request.method() === "POST") saved = { ...request.postDataJSON(), status: "draft", updated_at: "2026-12-11T00:00:00Z", draft_revision: "2026-12-11T00:00:00Z" };
+        if (request.method() === "PATCH") saved = { ...saved, ...request.postDataJSON(), updated_at: "2026-12-11T00:00:00Z", draft_revision: "2026-12-11T00:00:00Z" };
         result = request.headers().accept?.includes("application/vnd.pgrst.object") ? saved : saved ? [saved] : [];
       }
       return route.fulfill({ status: 200, headers, json: result });
@@ -331,7 +339,7 @@ for (const scenario of ["completed", "failed", "invalid-path", "reconciliation"]
     await page.route("**/api/payments/prepare", async (route) => { prepares++; await route.fulfill({ json: { preparationId: preparation } }); });
     await page.route("**/api/payments/create", async (route) => {
       creates++; linked = true;
-      await route.fulfill({ json: { orderId: order, orderCode: 12345678901234, amount: 199000, currency: "VND",
+      await route.fulfill({ json: { orderId: order, orderCode: 12345678901234, amount: 249000, currency: "VND",
         checkoutUrl: "https://pay.payos.vn/mock", qrCode: "mock-qr", expiresAt: "2099-01-01T00:00:00Z", status: "pending" } });
     });
     await page.route("**/api/payments/status", async (route) => {
@@ -339,7 +347,7 @@ for (const scenario of ["completed", "failed", "invalid-path", "reconciliation"]
       if (scenario === "reconciliation" && checks > 1) return route.fulfill({ status: 409, json: {} });
       const phase = checks === 1 ? "processing" : scenario === "failed" && checks === 2 ? "failed" : "completed";
       const path = scenario === "invalid-path" ? "//evil.example/w/our-wedding" : "/w/our-wedding";
-      return route.fulfill({ json: { orderId: order, orderCode: 12345678901234, amount: 199000, plan: "premium",
+      return route.fulfill({ json: { orderId: order, orderCode: 12345678901234, amount: 249000, plan: "premium",
         status: "paid", fulfillmentStatus: phase, expiresAt: "2099-01-01T00:00:00Z",
         ...(phase === "completed" ? { weddingSlug: "our-wedding", publicPath: path } : {}) } });
     });

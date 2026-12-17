@@ -341,8 +341,8 @@
 .editor-device-switch button[aria-pressed="true"] { background: #fff; color: #792e3d; box-shadow: 0 1px 5px #0002; }
 .editor-canvas-scroll { flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; overflow-anchor: none; }
 .editor-preview-stage { min-height: 100%; padding: 50px 0 72px; display: flex; justify-content: center; align-items: flex-start; }
-.editor-preview-frame { flex: none; background: #fff; box-shadow: 0 8px 32px #493b3b24; }
-.editor-preview-frame iframe { border: 0; display: block; }
+.editor-preview-frame { position: relative; flex: none; background: #fff; box-shadow: 0 8px 32px #493b3b24; }
+.editor-preview-frame iframe { position: absolute; top: 0; left: 0; border: 0; display: block; }
 .editor-canvas-controls { align-self: flex-end; flex: 0 0 auto; margin: 8px 20px; z-index: 2; display: flex; align-items: center; background: white; border: 1px solid #e1d8d5; border-radius: 7px; box-shadow: 0 4px 16px #2c19191a; }
 .editor-canvas-controls button { border: 0; background: transparent; color: #5f5051; min-height: 36px; padding: 5px 10px; font-size: 12px; }
 .editor-canvas-controls button:hover { background: #f7eeeb; }

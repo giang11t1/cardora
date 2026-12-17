@@ -27,6 +27,10 @@ async function setup(page: Page, mode: "success" | "save-failure" | "stale" | "u
   let releaseCheck = () => {};
   const checkBlocked = new Promise<void>((resolve) => { releaseCheck = resolve; });
   await page.context().addCookies([{ name: "sb-127-auth-token", value: `base64-${encode(session)}`, url: test.info().project.use.baseURL }]);
+  await page.route("**/api/invitations/*/publication", (route) => route.fulfill({ json: {
+    invitationId: new URL(route.request().url()).pathname.split("/")[3], status: "draft", slug: null,
+    updatedAt: revision, draftRevision: revision, publishedRevision: null, plan: null, expiresAt: null, paid: false, expired: false,
+  } }));
   await page.route("http://127.0.0.1:3197/**", async (route) => {
     const request = route.request();
     const url = new URL(request.url());
@@ -42,7 +46,7 @@ async function setup(page: Page, mode: "success" | "save-failure" | "stale" | "u
     else if (url.pathname === "/rest/v1/invitations") {
       if (request.method() === "POST") {
         if (mode === "save-failure") return route.fulfill({ status: 503, headers, json: { message: "offline" } });
-        saved = { ...request.postDataJSON(), status: "draft", updated_at: revision };
+        saved = { ...request.postDataJSON(), status: "draft", updated_at: revision, draft_revision: revision };
       }
       result = mode === "stale" && request.method() === "GET" && saved
         ? { ...saved, updated_at: "2026-12-12T00:00:00Z" } : saved;
@@ -58,7 +62,7 @@ async function setup(page: Page, mode: "success" | "save-failure" | "stale" | "u
     creations++;
     if (mode === "upgrade-create") return route.fulfill({ status: 422, json: { code: "PLAN_UPGRADE_REQUIRED", minimumPlan: "luxury" } });
     await route.fulfill({ json: { orderId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", orderCode: 12345678901234,
-      amount: preparations.at(-1)?.plan === "basic" ? 99000 : 199000, currency: "VND", checkoutUrl: "https://pay.payos.vn/mock", qrCode: "mock",
+      amount: preparations.at(-1)?.plan === "basic" ? 129000 : 249000, currency: "VND", checkoutUrl: "https://pay.payos.vn/mock", qrCode: "mock",
       expiresAt: "2099-01-01T00:00:00Z", status: "pending" } });
   });
   return { get saved() { return saved; }, preparations, get creations() { return creations; }, releaseCheck };
@@ -77,7 +81,7 @@ test("recommends the live minimum and confirms higher selections", async ({ page
   await expect(premium).toHaveAttribute("aria-pressed", "true");
   await expect(dialog.getByRole("note")).toContainText("Xác nhận tham dự (RSVP)");
   await luxury.click();
-  await expect(dialog.getByRole("alertdialog")).toContainText("199.000₫");
+  await expect(dialog.getByRole("alertdialog")).toContainText("249.000đ");
   await dialog.getByRole("button", { name: "Giữ gói hiện tại" }).click();
   await expect(premium).toHaveAttribute("aria-pressed", "true");
   await luxury.click();

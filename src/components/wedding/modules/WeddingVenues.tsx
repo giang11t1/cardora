@@ -42,7 +42,7 @@ export function WeddingVenues({ document }: { document: ResolvedWeddingDocument 
         <InvitationText as="h4" textId={`event:${event.id}:venue`} binding={`event:${event.id}:venue`}>{event.venue}</InvitationText><InvitationText as="p" textId={`event:${event.id}:address`} binding={`event:${event.id}:address`}><MapPin size={16} />{event.address}</InvitationText>{event.description && <InvitationText as="p" textId={`event:${event.id}:description`} binding={`event:${event.id}:description`}>{event.description}</InvitationText>}
         <div className="module-actions"><a href={directionsUrl(event)} target="_blank" rel="noopener noreferrer"><Navigation size={15} />Chỉ đường Google Maps</a>
           <button onClick={async () => { try { await navigator.clipboard.writeText(event.address); setNotice(`Đã sao chép địa chỉ ${event.venue}.`); } catch { setNotice("Không sao chép được. Hãy chọn địa chỉ hiển thị và sao chép thủ công."); } }}><Copy size={15} />Sao chép địa chỉ</button>
-          {isGoogleMapsUrl(event.mapsUrl) && <a href={event.mapsUrl} target="_blank" rel="noopener noreferrer">Xem địa điểm đã ghim</a>}</div>
+          </div>
       </div>
       {event.mapVisible && document.venueSettings.embed && isGoogleMapsUrl(event.embedUrl, true) && <VenueMap key={event.embedUrl} event={event} />}
     </article>)}</div>

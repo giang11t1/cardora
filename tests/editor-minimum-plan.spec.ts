@@ -140,7 +140,7 @@ test("album tier changes synchronize recommendation and persisted selection", as
   const select = settings.getByLabel("Giới hạn ảnh theo gói");
   await expect(select).toHaveValue("20");
   await expect(settings).toContainText("Giới hạn mặc định của mẫu: 20 ảnh.");
-  for (const [limit, label] of [["20", "Basic · 99.000đ"], ["50", "Premium · 199.000đ"], ["100", "Luxury · 349.000đ"], ["50", "Premium · 199.000đ"], ["20", "Basic · 99.000đ"], ["100", "Luxury · 349.000đ"]] as const) {
+  for (const [limit, label] of [["20", "Basic · 129.000đ"], ["50", "Premium · 249.000đ"], ["100", "Luxury · 349.000đ"], ["50", "Premium · 249.000đ"], ["20", "Basic · 129.000đ"], ["100", "Luxury · 349.000đ"]] as const) {
     await select.selectOption(limit);
     await expect(indicator(page)).toContainText(label);
     await expect(settings.locator(".gallery-settings-section h4").last()).toContainText(`/${limit}`);
@@ -152,7 +152,7 @@ test("album tier changes synchronize recommendation and persisted selection", as
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("hy:presentation:hy-su:v1")!).albumPlanSource)).toBe("manual");
   await settings.getByRole("button", { name: "Khôi phục giới hạn mặc định" }).click();
   await expect(select).toHaveValue("20");
-  await expect(indicator(page)).toContainText("Basic · 99.000đ");
+  await expect(indicator(page)).toContainText("Basic · 129.000đ");
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("hy:presentation:hy-su:v1")!).albumPlanSource)).toBe("default");
   await setGallery(page, 21);
   await expect(select).toHaveValue("50");
@@ -193,13 +193,13 @@ test("tracks unsaved RSVP changes and effect changes in both directions", async 
   const paymentRequests: string[] = [];
   page.on("request", (request) => { if (new URL(request.url()).pathname.startsWith("/api/payments/")) paymentRequests.push(request.url()); });
   await page.goto("/editor/hy-su");
-  await expect(indicator(page)).toContainText("Basic · 99.000đ");
+  await expect(indicator(page)).toContainText("Basic · 129.000đ");
   const nav = page.getByRole("navigation", { name: "Công cụ thiết kế" });
   await nav.getByRole("button", { name: "Thông tin", exact: true }).click();
   await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
   await expect(page.getByRole("checkbox", { name: /Xác nhận tham dự/ })).not.toBeChecked();
   await page.getByRole("checkbox", { name: /Xác nhận tham dự/ }).check();
-  await expect(indicator(page)).toContainText("Premium · 199.000đ");
+  await expect(indicator(page)).toContainText("Premium · 249.000đ");
   await indicator(page).locator("summary").click();
   await expect(indicator(page).getByRole("note")).toContainText("Xác nhận tham dự (RSVP)");
   await indicator(page).locator("summary").click();
@@ -213,7 +213,7 @@ test("tracks unsaved RSVP changes and effect changes in both directions", async 
   await expect(indicator(page).getByRole("note")).toContainText("Hiệu ứng Bướm cần gói Luxury");
   await indicator(page).locator("summary").click();
   await page.getByRole("button", { name: "Không hiệu ứng", exact: true }).click();
-  await expect(indicator(page)).toContainText("Basic · 99.000đ");
+  await expect(indicator(page)).toContainText("Basic · 129.000đ");
   expect(paymentRequests).toEqual([]);
 });
 

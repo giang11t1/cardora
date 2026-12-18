@@ -75,6 +75,10 @@ test("mobile information inputs stay inside the sheet during visual viewport cha
   const navigation = await page.locator(".editor-toolrail").boundingBox();
   expect(navigation!.y + navigation!.height).toBeLessThanOrEqual(460);
   await input.blur();
+  await page.evaluate(() => {
+    Object.defineProperty(window.visualViewport!, "height", { configurable: true, value: 844 });
+    window.visualViewport!.dispatchEvent(new Event("resize"));
+  });
   await expect.poll(() => page.locator(".editor-app").evaluate((node) => node.getBoundingClientRect().height)).toBe(844);
 });
 

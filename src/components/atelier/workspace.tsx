@@ -54,6 +54,7 @@ import { InvitationSaveError, updateInvitationDraft } from "@/lib/invitation-sav
 import { invalidateInvitationDashboard } from "@/lib/invitation-dashboard-cache";
 import { ImageAdjustment, imageAdjustmentTarget, type ImageAdjustmentTarget } from "./image-adjustment";
 import type { ImageTouchPoint } from "@/lib/image-touch-gestures";
+import { usePanelViewport } from "./use-panel-viewport";
 import { uploadInvitationImage } from "@/lib/image-storage-upload";
 
 const MOBILE_VIEWPORT_WIDTH = 390;
@@ -234,6 +235,8 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
   }, [liveDraft]);
   const navigateSection = useSectionNavigation(frame);
   const details = useRef<HTMLDivElement>(null);
+  const panelContent = useRef<HTMLDivElement>(null);
+  usePanelViewport(panelContent, initialEditorState !== "pending");
   const canvasScroll = useRef<HTMLDivElement>(null);
   const preview = useContinuousPreview(frame, canvasScroll, initialEditorState !== "pending");
   const phoneFrame = mode === "mobile";
@@ -862,7 +865,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
       <aside className={`editor-toolpanel${isPanelOpen ? "" : " is-collapsed"}`} data-sheet={sheetSize} aria-label="Bảng công cụ">
         <div className="editor-sheet-handle" onPointerDown={(event) => { dragStart.current = event.clientY; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerUp={(event) => { if (dragStart.current === null) return; const delta = event.clientY - dragStart.current; dragStart.current = null; if (Math.abs(delta) < 30) return; const sizes = ["collapsed", "medium", "expanded"] as const; setSheetSize(sizes[Math.max(0, Math.min(2, sizes.indexOf(sheetSize) + (delta < 0 ? 1 : -1)))]); setPanelOpen(true); }} onPointerCancel={() => { dragStart.current = null; }}><span /></div>
         <div className="editor-panel-heading"><div><span>Công cụ</span><h2>{tools.find((item) => item.id === tool)?.label}</h2></div><div className="editor-sheet-actions"><button type="button" aria-label="Mở rộng bảng công cụ" onClick={() => { setPanelOpen(true); setSheetSize(sheetSize === "collapsed" ? "medium" : "expanded"); }}><ChevronUp size={20} /></button><button type="button" aria-label="Thu gọn bảng công cụ" onClick={() => mobileViewport ? setSheetSize(sheetSize === "expanded" ? "medium" : "collapsed") : setPanelOpen(false)}><ChevronLeft size={20} /></button><button type="button" aria-label="Đóng bảng công cụ" onClick={() => { setPanelOpen(false); setSheetSize("collapsed"); }}><X size={20} /></button></div></div>
-        <div className="editor-panel-content">
+        <div ref={panelContent} className="editor-panel-content">
           {tool === "cover" && <><ThemeSwatches template={template} value={resolved.resolvedThemeVariant} resolved={resolved.invitationTheme} detail onColorChange={(accent) => {
             if (presentation.value.themeVariant && presentation.value.themeVariant !== "original" && !presentation.save({ ...presentation.value, themeVariant: "original" })) { setNotice("Không lưu được bảng màu. Hãy kiểm tra bộ nhớ trình duyệt."); return; }
             if (!draft.save({ ...draft.value, accent })) setNotice("Không lưu được màu thiệp. Hãy kiểm tra bộ nhớ trình duyệt.");

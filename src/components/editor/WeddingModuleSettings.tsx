@@ -4,8 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, rectSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Columns3, Film, GalleryHorizontal, Grid2X2, GripVertical, Image as ImageIcon, Images, LayoutGrid, LockKeyhole, Minus, Play, Plus, RectangleHorizontal, Trash2 } from "lucide-react";
-import { calendarSettingsSchema, directionsUrl, eventSchema, galleryImageSchema, galleryLayouts, galleryLayoutLabels, isGoogleMapsUrl, reorderItems, weddingSections, type GalleryImage, type WeddingEvent } from "@/lib/wedding-modules";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Columns3, Film, GalleryHorizontal, Grid2X2, GripVertical, Image as ImageIcon, Images, LayoutGrid, LockKeyhole, MapPin, Minus, Navigation, Play, Plus, RectangleHorizontal, Trash2 } from "lucide-react";
+import { DEFAULT_TIMEZONE, calendarSettingsSchema, directionsUrl, eventSchema, galleryImageSchema, galleryLayouts, galleryLayoutLabels, isGoogleMapsUrl, reorderItems, weddingSections, type GalleryImage, type WeddingEvent } from "@/lib/wedding-modules";
 import { localDateTime, zonedDateTimeToIso } from "@/lib/wedding-calendar";
 import { IMAGE_ACCEPT } from "@/lib/wedding-images";
 import { ImageUploadQueue, useImageUploads } from "./ImageUploadQueue";
@@ -19,30 +19,29 @@ import { publishingPackages } from "@/config/publishing-packages";
 import type { SectionNavigator } from "../atelier/section-navigation";
 
 const errorMessage = (failure: unknown) => failure instanceof Error ? failure.message : "Không lưu được thay đổi.";
-const weddingTimezones = ["Asia/Ho_Chi_Minh", "Asia/Seoul", "Asia/Tokyo", "Europe/Paris", "America/New_York", "Australia/Sydney", "UTC"];
 export function WeddingInformationSettings({ value, onChange }: { value: ResolvedWeddingDocument; onChange: (value: WeddingDocument) => boolean }) {
   const [error, setError] = useState("");
   const [mapNotice, setMapNotice] = useState<{ id: string; message: string } | null>(null);
-  const [date, setDate] = useState(localDateTime(value.weddingDate, value.calendarSettings.timezone));
+  const [date, setDate] = useState(localDateTime(value.weddingDate, DEFAULT_TIMEZONE));
   const changeDate = () => {
-    try { if (onChange({ ...value, weddingDate: zonedDateTimeToIso(date, value.calendarSettings.timezone) })) setError(""); }
+    try {
+      const changed = date !== localDateTime(value.weddingDate, DEFAULT_TIMEZONE);
+      if (onChange({ ...value, weddingDate: changed ? zonedDateTimeToIso(date, DEFAULT_TIMEZONE) : value.weddingDate,
+        calendarSettings: changed ? { ...value.calendarSettings, timezone: DEFAULT_TIMEZONE } : value.calendarSettings })) setError("");
+    }
     catch (failure) { setError(errorMessage(failure)); }
   };
   const updateEvent = (event: WeddingEvent) => onChange({ ...value, weddingEvents: value.weddingEvents.map((item) => item.id === event.id ? event : item) });
   return <div className="utilities-event-settings">
     <section className="utilities-group module-editor-fields">
     <h3>Ngày cưới</h3>
-    <label>Múi giờ lịch<select value={value.calendarSettings.timezone} onChange={(event) => {
-      const zone = event.target.value;
-      if (onChange({ ...value, calendarSettings: { ...value.calendarSettings, timezone: zone } })) setDate(localDateTime(value.weddingDate, zone));
-    }}>{Array.from(new Set([value.calendarSettings.timezone, ...weddingTimezones])).map((zone) => <option key={zone}>{zone}</option>)}</select></label>
     <label>Ngày giờ cưới chính<input type="datetime-local" value={date} min="1900-01-01T00:00" max="2199-12-31T23:59" onChange={(event) => setDate(event.target.value)} /></label>
     <button className="button button-outline" onClick={changeDate}>Lưu ngày cưới</button>
     {error && <p role="alert" className="form-error">{error}</p>}
     </section>
-    <section className="utilities-group module-editor-fields"><h3>Sự kiện cưới</h3><p className="form-hint">Mỗi buổi lễ có ngày, giờ và múi giờ riêng. Lưu từng buổi lễ sau khi sửa. Tối đa 20 sự kiện.</p>
+    <section className="utilities-group module-editor-fields"><h3>Sự kiện cưới</h3><p className="form-hint">Ngày và giờ nhập theo giờ Việt Nam (UTC+7). Lưu từng buổi lễ sau khi sửa. Tối đa 20 sự kiện.</p>
     {value.weddingEvents.map((event, index) => <div key={event.id} className="module-event-editor"><div className="utilities-event-header"><h4>{event.title}</h4><div className="module-editor-actions"><button type="button" aria-label="Lên" title="Đưa sự kiện lên" disabled={index === 0} onClick={() => onChange({ ...value, weddingEvents: reorderItems(value.weddingEvents, event.id, value.weddingEvents[index - 1].id) })}><ArrowUp size={16} aria-hidden="true" /></button><button type="button" aria-label="Xuống" title="Đưa sự kiện xuống" disabled={index === value.weddingEvents.length - 1} onClick={() => onChange({ ...value, weddingEvents: reorderItems(value.weddingEvents, event.id, value.weddingEvents[index + 1].id) })}><ArrowDown size={16} aria-hidden="true" /></button><button type="button" aria-label="Xóa sự kiện" title="Xóa sự kiện" disabled={value.weddingEvents.length === 1} onClick={() => onChange({ ...value, weddingEvents: value.weddingEvents.filter((item) => item.id !== event.id) })}><Trash2 size={16} aria-hidden="true" /></button></div></div><EventForm key={JSON.stringify(event)} event={event} save={updateEvent} mapNotice={mapNotice?.id === event.id ? mapNotice.message : ""} onMapNotice={(message) => setMapNotice(message ? { id: event.id, message } : null)} /></div>)}
-    <button className="button button-outline" disabled={value.weddingEvents.length >= 20} onClick={() => onChange({ ...value, weddingEvents: [...value.weddingEvents, eventSchema.parse({ id: crypto.randomUUID(), title: "Buổi lễ mới", date: value.weddingDate, family: "both", venue: "Địa điểm mới", address: "Cập nhật địa chỉ buổi lễ" })] })}><Plus size={16} aria-hidden="true" /> Thêm sự kiện</button>
+    <button className="button button-outline" disabled={value.weddingEvents.length >= 20} onClick={() => onChange({ ...value, weddingEvents: [...value.weddingEvents, eventSchema.parse({ id: crypto.randomUUID(), title: "Buổi lễ mới", date: value.weddingDate, timezone: DEFAULT_TIMEZONE, family: "both", venue: "Địa điểm mới", address: "Cập nhật địa chỉ buổi lễ" })] })}><Plus size={16} aria-hidden="true" /> Thêm sự kiện</button>
     </section>
   </div>;
 }
@@ -63,7 +62,10 @@ export function WeddingUtilitySettings({ value, onChange, onReplay }: { value: R
 
 function EventForm({ event, save, mapNotice, onMapNotice }: { event: WeddingEvent; save: (event: WeddingEvent) => boolean; mapNotice: string; onMapNotice: (message: string) => void }) {
   const [draft, setDraft] = useState(event);
-  const [date, setDate] = useState(localDateTime(event.date, event.timezone));
+  const [date, setDate] = useState(localDateTime(event.date, DEFAULT_TIMEZONE));
+  const eventDate = () => date === localDateTime(event.date, DEFAULT_TIMEZONE)
+    ? { date: event.date, timezone: event.timezone }
+    : { date: zonedDateTimeToIso(date, DEFAULT_TIMEZONE), timezone: DEFAULT_TIMEZONE };
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [mapPreview, setMapPreview] = useState(false);
@@ -90,7 +92,7 @@ function EventForm({ event, save, mapNotice, onMapNotice }: { event: WeddingEven
         setError("Địa điểm mới chưa được áp dụng. Bản đồ hiện tại được giữ nguyên.");
         return;
       }
-      const parsed = eventSchema.parse({ ...draft, embedUrl: result.embedUrl, mapEmbedSource: "generated", date: zonedDateTimeToIso(date, draft.timezone) });
+      const parsed = eventSchema.parse({ ...draft, embedUrl: result.embedUrl, mapEmbedSource: "generated", ...eventDate() });
       if (saveRef.current(parsed)) {
         setError("");
         onMapNotice("Đã cập nhật bản đồ.");
@@ -107,26 +109,28 @@ function EventForm({ event, save, mapNotice, onMapNotice }: { event: WeddingEven
       setError("Liên kết mới chưa được áp dụng. Hãy cập nhật bản đồ trước khi lưu.");
       return;
     }
-    const parsed = eventSchema.parse({ ...draft, date: zonedDateTimeToIso(date, draft.timezone) });
+    const parsed = eventSchema.parse({ ...draft, ...eventDate() });
     if (save(parsed)) { setError(""); setNotice("Đã lưu buổi lễ."); }
   } catch (failure) { setError(errorMessage(failure)); } }}>
     <label>Tên sự kiện<input required maxLength={150} value={draft.title} onChange={(e) => update({ title: e.target.value })} /></label>
     <label>Loại sự kiện<select value={draft.kind} onChange={(e) => update({ kind: eventSchema.shape.kind.parse(e.target.value) })}>{Object.entries({ engagement: "Lễ đính hôn", bride: "Lễ nhà gái", groom: "Lễ nhà trai", reception: "Tiệc cưới", custom: "Sự kiện riêng" }).map(([id, name]) => <option value={id} key={id}>{name}</option>)}</select></label>
     <label>Gia đình<select value={draft.family} onChange={(e) => update({ family: eventSchema.shape.family.parse(e.target.value) })}><option value="bride">Nhà gái</option><option value="groom">Nhà trai</option><option value="both">Hai gia đình</option></select></label>
     <label>Ngày giờ buổi lễ<input type="datetime-local" required value={date} onChange={(e) => { cancelMap(); setDate(e.target.value); setNotice(""); }} /></label>
-    <label>Múi giờ buổi lễ<select value={draft.timezone} onChange={(e) => update({ timezone: e.target.value })}>{Array.from(new Set([draft.timezone, ...weddingTimezones])).map((zone) => <option key={zone}>{zone}</option>)}</select></label>
     <label>Tên địa điểm<input required maxLength={150} value={draft.venue} onChange={(e) => update({ venue: e.target.value })} /></label>
     <label>Địa chỉ đầy đủ<textarea required maxLength={500} value={draft.address} onChange={(e) => update({ address: e.target.value })} /></label>
     <label>Liên kết Google Maps<input type="url" value={draft.mapsUrl} onChange={(e) => update({ mapsUrl: e.target.value })} /></label>
     <button className="button button-outline" type="button" disabled={resolving} onClick={() => void resolveMap()}>{resolving ? "Đang cập nhật bản đồ…" : "Cập nhật bản đồ"}</button>
     {resolving && <p role="status">Đang tìm địa điểm trên Google Maps…</p>}
     {mapNotice && <p role="status">{mapNotice}</p>}
-    <div className="utilities-map-actions"><a className="button button-outline" href={directionsUrl(draft)} target="_blank" rel="noopener noreferrer">Thử chỉ đường</a><button className="button button-outline" type="button" onClick={() => {
+    <button className="button button-outline" type="button" aria-expanded={mapPreview} onClick={() => {
       const parsed = eventSchema.safeParse(draft); if (!parsed.success) { setError(parsed.error.issues[0].message); return; }
-      if (!draft.embedUrl) { setError("Chưa có URL nhúng. Chỉ đường vẫn hoạt động."); return; }
       setError(""); setMapPreview(!mapPreview);
-    }}>Xem trước bản đồ</button></div>
-    {mapPreview && <iframe className="editor-map-preview" title={`Xem trước bản đồ ${draft.venue}`} src={draft.embedUrl} loading="lazy" referrerPolicy="no-referrer" />}
+    }}><MapPin size={16} aria-hidden="true" />Xem bản đồ &amp; chỉ đường</button>
+    {mapPreview && <section className="editor-event-map-preview" aria-label={`Bản đồ ${draft.venue}`}>
+      <strong>{draft.venue}</strong><p>{draft.address}</p>
+      {draft.embedUrl ? <iframe className="editor-map-preview" title={`Xem trước bản đồ ${draft.venue}`} src={draft.embedUrl} loading="lazy" referrerPolicy="no-referrer" /> : <p role="status">Chưa có URL nhúng. Chỉ đường vẫn hoạt động.</p>}
+      <a className="button button-outline" href={directionsUrl(draft)} target="_blank" rel="noopener noreferrer"><Navigation size={16} aria-hidden="true" />Chỉ đường</a>
+    </section>}
     <button className="button" type="submit">Lưu buổi lễ</button>
     {error && <p role="alert" className="form-error">{error}</p>}{notice && <p role="status">{notice}</p>}
   </form>;

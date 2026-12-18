@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Eye, Settings2 } from "lucide-react";
 import { draftSchema, useDemoStorage, type WeddingDraft } from "@/lib/demo-store";
 import { createInitialDraft } from "@/lib/draft";
@@ -13,36 +13,6 @@ import type { SectionNavigator } from "./atelier/section-navigation";
 import { WeddingInformationSettings } from "./editor/WeddingModuleSettings";
 
 export function WeddingEditor({ template, initialWedding, storageId, liveDraft, onDraftChange, onNavigate, active = true }: { template: TemplateInfo; initialWedding?: WeddingData; storageId?: string; liveDraft: WeddingDraft; onDraftChange: (draft: WeddingDraft) => void; onNavigate?: SectionNavigator; active?: boolean }) {
-  const root = useRef<HTMLElement>(null);
-  useEffect(() => {
-    if (!active) return;
-    const section = root.current;
-    const app = section?.closest<HTMLElement>(".editor-app");
-    const panel = section?.closest<HTMLElement>(".editor-panel-content");
-    if (!section || !app || !panel) return;
-    let frame = 0;
-    const revealInput = () => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => {
-        if (!window.matchMedia("(max-width: 767px)").matches) return;
-        app.style.setProperty("--information-viewport-height", `${window.visualViewport?.height ?? window.innerHeight}px`);
-        const input = document.activeElement;
-        if (!(input instanceof HTMLElement) || !section.contains(input) || !input.matches("input, textarea, select")) return;
-        const bounds = input.getBoundingClientRect();
-        const viewport = panel.getBoundingClientRect();
-        if (bounds.bottom > viewport.bottom - 16) panel.scrollTop += bounds.bottom - viewport.bottom + 16;
-        else if (bounds.top < viewport.top + 16) panel.scrollTop -= viewport.top + 16 - bounds.top;
-      });
-    };
-    section.addEventListener("focusin", revealInput);
-    window.visualViewport?.addEventListener("resize", revealInput);
-    return () => {
-      cancelAnimationFrame(frame);
-      section.removeEventListener("focusin", revealInput);
-      window.visualViewport?.removeEventListener("resize", revealInput);
-      app.style.removeProperty("--information-viewport-height");
-    };
-  }, [active]);
   const initial = useMemo(() => createInitialDraft(initialWedding ?? weddingForTemplate(template)), [template, initialWedding]);
   const storage = useDemoStorage(`hy:draft:${storageId ?? template.slug}`, draftSchema, initial);
   const presentation = useDemoStorage(presentationKey(storageId ?? template.slug), weddingPresentationSchema, useMemo(() => defaultPresentation(template.slug), [template.slug]));
@@ -58,7 +28,7 @@ export function WeddingEditor({ template, initialWedding, storageId, liveDraft, 
     });
     return true;
   };
-  return <section ref={root} className="editor-section" id="customize"><div className="editor-heading"><Settings2 size={22} /><div><h2>Viết lời mời của riêng bạn</h2><p>Chỉnh sửa miễn phí. Chỉ lưu trên trình duyệt, chưa xuất bản.</p></div></div>
+  return <section className="editor-section" id="customize"><div className="editor-heading"><Settings2 size={22} /><div><h2>Viết lời mời của riêng bạn</h2><p>Chỉnh sửa miễn phí. Chỉ lưu trên trình duyệt, chưa xuất bản.</p></div></div>
     {storage.error && <div className="form-error" role="alert">{storage.error}<button onClick={storage.reset}>Xóa bản lưu</button></div>}
     <EditorForm template={template} draft={liveDraft} lastSaved={storage.value} save={storage.save} storageId={storageId} onDraftChange={onDraftChange} />
     {active && <div className="utilities-settings"><WeddingInformationSettings key={`${template.slug}:${resolved.weddingDate}:${resolved.calendarSettings.timezone}`} value={resolved} onChange={saveEvents} /></div>}

@@ -68,7 +68,9 @@ export function projectPublicImages(source: unknown) {
 }
 
 export function projectPublicPresentation(source: Record<string, unknown>) {
-  const output = pick(source, ["version", "sections", "continuousSections", "heroBackground", "useTemplateHero", "textElements", "textFields", "elements", "effects", "music", "weddingDate", "weddingEvents", "calendarSettings", "venueSettings", "gallerySettings", "galleryLimit", "galleryImages", "sectionOrder", "giftSettings", "liveWishes", "themeVariant", "removeBranding"]);
+  const output = pick(source, ["version", "sections", "continuousSections", "heroBackground", "imageTransforms", "useTemplateHero", "textElements", "textFields", "elements", "effects", "music", "weddingDate", "weddingEvents", "calendarSettings", "venueSettings", "gallerySettings", "galleryLimit", "galleryImages", "sectionOrder", "giftSettings", "liveWishes", "themeVariant", "removeBranding"]);
+  if (output.imageTransforms) output.imageTransforms = Object.fromEntries(Object.entries(filterMap(output.imageTransforms, allowedImages))
+    .map(([id, transform]) => [id, pick(transform, ["scale", "positionX", "positionY", "fit", "source"])]));
   output.sections = filterMap(output.sections, /^(?:hero|countdown|couple|story|gallery|events|rsvp|gift|closing)$/);
   output.continuousSections = filterMap(output.continuousSections, /^(?:hero|countdown|couple|story|gallery|events|rsvp|gift|closing)$/);
   output.textElements = filterMap(output.textElements, allowedTextIds);

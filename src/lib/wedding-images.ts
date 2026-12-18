@@ -1,10 +1,7 @@
-export const MAX_IMAGE_BYTES = 8 * 1024 * 1024;
+import { optimizeImage, type ImageUploadOptions } from "./image-optimization.ts";
+import { assertImageNotCancelled } from "./image-upload-policy.ts";
+export { MAX_IMAGE_BYTES, validateImageFile, IMAGE_ACCEPT } from "./image-upload-policy.ts";
 export const MAX_GALLERY_IMAGES = 100;
-export function validateImageFile(file: Pick<File, "size" | "type" | "name">) {
-  const formats: Record<string, string> = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
-  if (file.size < 1 || file.size > MAX_IMAGE_BYTES) throw new Error("Mỗi ảnh phải có dung lượng từ 1 byte đến 8 MB.");
-  if (formats[file.name.split(".").pop()?.toLowerCase() ?? ""] !== file.type) throw new Error("Chỉ nhận ảnh JPEG, PNG hoặc WebP đúng định dạng.");
-}
 async function imageDatabase() {
   return new Promise<IDBDatabase>((resolve, reject) => {
     if (typeof indexedDB === "undefined") { reject(new Error("Trình duyệt không hỗ trợ kho ảnh IndexedDB.")); return; }
@@ -23,32 +20,38 @@ async function imageOperation<T>(mode: IDBTransactionMode, work: (store: IDBObje
   return new Promise<T>((resolve, reject) => {
     const transaction = db.transaction("images", mode);
     const timer = setTimeout(() => transaction.abort(), 15000);
-    const request = work(transaction.objectStore("images"));
     const close = () => { clearTimeout(timer); db.close(); };
-    transaction.oncomplete = () => { close(); resolve(request.result); };
-    transaction.onerror = transaction.onabort = () => { close(); reject(new Error("Không đọc hoặc lưu được ảnh. Kiểm tra dung lượng và quyền lưu trữ.")); };
+    transaction.onerror = transaction.onabort = () => { close(); reject(new Error("Không đọc hoặc lưu được ảnh. Kiểm tra dung lượng và quyền lưu trữ.", { cause: transaction.error })); };
+    try {
+      const request = work(transaction.objectStore("images"));
+      transaction.oncomplete = () => { close(); resolve(request.result); };
+    } catch (error) {
+      transaction.abort();
+      close();
+      reject(new Error("Không đọc hoặc lưu được ảnh. Kiểm tra dung lượng và quyền lưu trữ.", { cause: error }));
+    }
   });
 }
 export const localImageRepository = {
-  async upload(file: File): Promise<string> {
-    validateImageFile(file);
-    const data = await file.arrayBuffer();
-    const bytes = new Uint8Array(data, 0, Math.min(12, data.byteLength));
-    const valid = file.type === "image/jpeg" ? bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 :
-      file.type === "image/png" ? bytes.slice(0, 8).join(",") === "137,80,78,71,13,10,26,10" :
-        String.fromCharCode(...bytes.slice(0, 4)) === "RIFF" && String.fromCharCode(...bytes.slice(8, 12)) === "WEBP";
-    if (!valid) throw new Error("Nội dung ảnh không khớp định dạng.");
-    const bitmap = await createImageBitmap(file).catch(() => { throw new Error("Không đọc được ảnh. Hãy xuất lại ảnh dưới dạng JPEG."); });
-    const pixels = bitmap.width * bitmap.height;
-    bitmap.close();
-    if (pixels > 40000000 || pixels < 1) throw new Error("Ảnh vượt giới hạn 40 megapixel.");
+  async upload(file: File, options: ImageUploadOptions = {}): Promise<string> {
+    const { blob, metadata } = await optimizeImage(file, options);
+    assertImageNotCancelled(options.signal);
+    options.onStage?.("persisting");
+    // Safari cannot reliably persist worker-created Blobs; only copy the bounded optimized bytes.
+    const data = await blob.arrayBuffer();
+    assertImageNotCancelled(options.signal);
     const id = `local-image:${crypto.randomUUID()}`;
-    await imageOperation("readwrite", (store) => store.add({ data, type: file.type }, id));
+    await imageOperation("readwrite", (store) => store.add({ data, type: blob.type, metadata }, id));
+    if (options.signal?.aborted) {
+      await imageOperation("readwrite", (store) => store.delete(id));
+      assertImageNotCancelled(options.signal);
+    }
     return id;
   },
   async read(id: string): Promise<Blob> {
     const blob: unknown = await imageOperation("readonly", (store) => store.get(id));
     if (blob instanceof Blob) return blob;
+    if (blob && typeof blob === "object" && "blob" in blob && blob.blob instanceof Blob) return blob.blob;
     if (blob && typeof blob === "object" && "data" in blob && blob.data instanceof ArrayBuffer && "type" in blob && typeof blob.type === "string") {
       return new Blob([blob.data], { type: blob.type });
     }

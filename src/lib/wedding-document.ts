@@ -13,12 +13,14 @@ import { liveWishesSettingsSchema } from "./wedding-wishes.ts";
 import { resolveInvitationTheme } from "./invitation-palette.ts";
 import { templatePlanMetadata } from "../config/payment-entitlement-metadata.ts";
 import { getPaymentPlan } from "./payment-plans.ts";
+import { imageTransformSchema } from "./image-transform.ts";
 
 export const weddingPresentationSchema = z.object({
   version: z.literal(1).default(1),
   sections: z.record(z.string().max(80), animationSchema).default({}),
   continuousSections: z.record(z.string().max(80), animationSchema).optional(),
   heroBackground: heroBackgroundSchema.optional(),
+  imageTransforms: z.record(z.string().min(1).max(100), imageTransformSchema).optional(),
   useTemplateHero: z.boolean().optional(),
   textElements: textElementsSchema.optional(),
   textFields: textFieldsSchema.optional(),

@@ -23,6 +23,7 @@ import { WeddingMusicPlayer } from "./music/WeddingMusicPlayer";
 import { WeddingMotionControl } from "./animation/WeddingMotionControl";
 import { invitationImageKey, invitationImageOverridesSchema } from "@/lib/invitation-images";
 import { InvitationImageProvider } from "./InvitationPhoto";
+import { ImageTransformProvider } from "./image-transforms";
 import { DemoHeader } from "./DemoHeader";
 import { nameSchema } from "@/lib/publishing-validation";
 import { InvitationTextProvider, InvitationText } from "./InvitationText";
@@ -88,9 +89,9 @@ export function WeddingExperience({ template, wedding, embed = false, detailPrev
     {!showcase && storage.error && <div className="demo-storage-error form-error" role="alert">{storage.error}<button onClick={storage.reset}>Xóa bản lưu</button></div>}
     {!showcase && artwork.error && <div className="demo-storage-error form-error" role="alert">{artwork.error}<button onClick={artwork.reset}>Xóa trang bìa lỗi</button></div>}
     {opened && <DemoPlaybackController slug={template.slug} session={previewSession} embed={embed} autoPreview={autoPreview} musicAvailable={data.music.enabled && settings.music.enabled && !!settings.music.trackId} suspendMusicOnCleanup={!published} />}
-    {opened && <AmbientEffects />}
     <div className="invitation-theme" data-custom-palette={customPalette ? "true" : undefined} data-continuous-editor={editorPreview ? "true" : undefined} data-editor-opening-hidden={editorPreview && !data.sections.hero ? "true" : undefined} data-template={template.slug} data-rsvp-visible={rsvpVisible} data-theme-variant={settings.resolvedThemeVariant} data-live-wishes-enabled={settings.liveWishes.enabled && settings.effects.guestbook} style={{ ...themeVariables(customPalette ?? settings.themeTokens), "--wedding-accent": data.theme.accent, "--wedding-accent-text": customPalette?.heading ?? accent.text, "--wedding-button-text": customPalette?.buttonText ?? accent.buttonText, "--wedding-background": customPalette?.background ?? data.theme.background, "--wedding-text": customPalette?.text ?? data.theme.text } as React.CSSProperties}>
-    <InvitationImageProvider value={showcase ? {} : imageOverrides.value}>
+    {opened && <AmbientEffects />}
+    <InvitationImageProvider value={showcase ? {} : imageOverrides.value}><ImageTransformProvider value={showcase ? {} : settings.imageTransforms ?? {}}>
     {!opened && <OpeningAnimation style={settings.effects.opening} data={data} onOpen={() => { window.scrollTo({ top: 0, behavior: "instant" }); setOpened(true); }} />}
     {opened && <main id="main-content">
       {!embed && <Suspense fallback={null}><PersonalizedGreeting /></Suspense>}
@@ -98,7 +99,7 @@ export function WeddingExperience({ template, wedding, embed = false, detailPrev
         {cover && (data.sections.hero || editorPreview) && <AnimatedSection section="hero"><section className="saved-artwork-hero"><div className="saved-artwork-wrap"><InvitationArtwork document={editorPreview && !data.sections.hero ? { ...cover, layers: cover.layers.filter((layer) => layer.binding !== "headline") } : cover} data={data} invitationImage /></div><p>Trang bìa tùy chỉnh · Bản demo</p></section></AnimatedSection>}
         <Template data={cover || editorPreview ? { ...data, sections: { ...data.sections, hero: !cover } } : data} storageKey={demoInteractionKey(template.slug, data.id, showcase, storageId)} />
     </main>}
-    </InvitationImageProvider>
+    </ImageTransformProvider></InvitationImageProvider>
     {data.music.enabled && <WeddingMusicPlayer settings={settings.music} openingLocked={!opened} published={published} />}
     {opened && data.guestbook.enabled && settings.liveWishes.enabled && settings.effects.guestbook && (editorPreview || settings.liveWishes.guestbookEnabled) && <FloatingGuestbook settings={customPalette && !presentation.value.liveWishes ? { ...settings.liveWishes, backgroundColor: customPalette.wishBubbleBackground, textColor: customPalette.wishBubbleText } : settings.liveWishes} rsvpVisible={rsvpVisible} editor={editorPreview} demo={!published} />}
     </div>

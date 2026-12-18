@@ -19,7 +19,8 @@ import { RepublishingDialog } from "./republishing-dialog";
 import { editorPublicationLabel, publicationStateSchema, republicationResultSchema, type InvitationPublicationState, type RepublicationResult } from "@/lib/invitation-publication";
 import { scrollToGalleryImage, useGallerySelection } from "./gallery-selection";
 import { invitationImageKey, invitationImageOverridesSchema, invitationImages } from "@/lib/invitation-images";
-import { localImageRepository } from "@/lib/wedding-images";
+import { localImageRepository, IMAGE_ACCEPT } from "@/lib/wedding-images";
+import { ImageUploadQueue, useImageUploads } from "../editor/ImageUploadQueue";
 import { ModulePhoto } from "../wedding/modules/ModulePhoto";
 import { HeroBackgroundSettings } from "../editor/HeroBackgroundSettings";
 import { heroBackgroundDefaults, type HeroBackground } from "@/lib/hero-background";
@@ -51,6 +52,8 @@ import { publishLoginUrl, publishSession } from "@/lib/publish-auth";
 import { useAccountSession } from "../auth/AccountNav";
 import { InvitationSaveError, updateInvitationDraft } from "@/lib/invitation-save";
 import { invalidateInvitationDashboard } from "@/lib/invitation-dashboard-cache";
+import { ImageAdjustment, imageAdjustmentTarget, type ImageAdjustmentTarget } from "./image-adjustment";
+import { uploadInvitationImage } from "@/lib/image-storage-upload";
 
 const MOBILE_VIEWPORT_WIDTH = 390;
 const MOBILE_PREVIEW_WIDTH = 460;
@@ -202,6 +205,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     return () => window.clearInterval(timer);
   }, [publication?.paid, publication?.expiresAt, publication?.expired]);
   const [selection, setSelection] = useState<CanvasSelection>(null);
+  const [adjustment, setAdjustment] = useState<ImageAdjustmentTarget | null>(null);
   const selectedImage = selection?.kind === "image" ? selection.id : null;
   const selectedText = selection?.kind === "text" ? selection : null;
   const [imageHistory, setImageHistory] = useState<{ undo: { id: string; before: string; after: string }[]; redo: { id: string; before: string; after: string }[] }>({ undo: [], redo: [] });
@@ -240,6 +244,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
   const effectiveZoom = Math.round(previewScale / baseScale * 100);
   const fitZoom = Math.max(25, Math.min(200, Math.floor(fitScale / baseScale * 100)));
   const fileInput = useRef<HTMLInputElement>(null);
+  const imageUploads = useImageUploads();
   const replacementTarget = useRef<string | null>(null);
   const replaceCurrent = useRef<(id: string, src: string) => boolean>(() => false);
   const isPanelOpen = panelOpen ?? !mobileViewport;
@@ -262,6 +267,23 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     return next;
   };
   const images = invitationImages(legacyData, resolved, overrides.value, presentation.value.useTemplateHero ? null : artwork.value);
+  useEffect(() => {
+    const transforms = presentation.value.imageTransforms;
+    if (!transforms) return;
+    const next = { ...transforms };
+    let changed = false;
+    for (const image of images) {
+      if (next[image.id]?.source && next[image.id].source !== image.src) {
+        delete next[image.id];
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    const timer = window.setTimeout(() => {
+      if (!presentation.save({ ...presentation.value, imageTransforms: next })) setNotice("Không đặt lại được căn chỉnh cho ảnh mới. Hãy kiểm tra bộ nhớ trình duyệt.");
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [images, presentation]);
   const returnTo = cloud ? `/editor/cloud/${cloud.id}` : `/editor/${storageId ?? template.slug}`;
   const previewEditorUrl = new URL(editorLocation || returnTo, "https://cardora.invalid");
   previewEditorUrl.searchParams.delete("publish");
@@ -291,11 +313,19 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     if (scroll && !scrollToGalleryImage(frame.current, id)) setNotice("Không tìm thấy ảnh trong bản xem trước. Hãy bật phần album và mở thiệp.");
   };
   const openImageFile = (id: string) => {
+    if (imageUploads.busy) return;
     replacementTarget.current = id;
     fileInput.current?.click();
   };
-  useGallerySelection(frame, selectedImage, (id) => selectImage(id), revision, openImageFile, initialEditorState !== "pending");
+  const adjustImage = (id: string) => {
+    const image = images.find((item) => item.id === id);
+    const target = image && imageAdjustmentTarget(frame.current, image, presentation.value.imageTransforms?.[id]);
+    if (!target) { setNotice("Ảnh chưa sẵn sàng. Hãy mở phần chứa ảnh, chờ ảnh tải xong rồi thử lại."); return; }
+    setAdjustment(target);
+  };
+  useGallerySelection(frame, selectedImage, (id) => selectImage(id), revision, openImageFile, initialEditorState !== "pending", adjustImage);
   useTextSelection(frame, selection, selectText, textEditor.commit, (value) => { if (selectedText) setSelection({ ...selectedText, value }); }, initialEditorState !== "pending");
+  const heroSettings = presentation.value.heroBackground ?? heroBackgroundDefaults(template.slug);
   const replaceImage = (id: string, src: string, record = true) => {
     const image = images.find((item) => item.id === id);
     if (!image) { setNotice("Ảnh không còn trong thiệp."); return false; }
@@ -305,16 +335,23 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
       setNotice("Không lưu được ảnh mặc định. Hãy kiểm tra bộ nhớ trình duyệt.");
       return false;
     }
+    const imageTransforms = { ...presentation.value.imageTransforms };
+    delete imageTransforms[id];
+    const nextPresentation = { ...presentation.value, imageTransforms };
+    if (id === "hero-background" && !resetBackground && !heroSettings.visible && !presentation.save({ ...nextPresentation, heroBackground: { ...heroSettings, visible: true } })) {
+      setNotice("Không lưu được thiết lập ảnh nền. Hãy kiểm tra bộ nhớ trình duyệt.");
+      return false;
+    }
     const saved = image.section === "Album ảnh"
-      ? presentation.save({ ...presentation.value, galleryImages: resolved.galleryImages.map((item) => `gallery:${item.id}` === id ? { ...item, src } : item) })
+      ? presentation.save({ ...nextPresentation, galleryImages: resolved.galleryImages.map((item) => `gallery:${item.id}` === id ? { ...item, src } : item) })
       : image.section === "Địa điểm"
-      ? presentation.save({ ...presentation.value, weddingEvents: resolved.weddingEvents.map((event) => `venue:${event.id}` === id ? { ...event, image: src } : event) })
+      ? presentation.save({ ...nextPresentation, weddingEvents: resolved.weddingEvents.map((event) => `venue:${event.id}` === id ? { ...event, image: src } : event) })
       : image.section === "Quà mừng cưới"
       ? (() => {
         const [, side, field] = id.split(":");
         if ((side !== "bride" && side !== "groom") || (field !== "avatar" && field !== "qr")) return false;
         const recipients = resolved.giftSettings.recipients;
-        return presentation.save({ ...presentation.value, giftSettings: { ...resolved.giftSettings, recipients: { ...recipients, [side]: { ...recipients[side], [field === "qr" ? "qrImage" : "avatar"]: src } } } });
+        return presentation.save({ ...nextPresentation, giftSettings: { ...resolved.giftSettings, recipients: { ...recipients, [side]: { ...recipients[side], [field === "qr" ? "qrImage" : "avatar"]: src } } } });
       })()
       : (() => {
         const next = { ...overrides.value };
@@ -347,7 +384,6 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
   };
   const selected = images.find((item) => item.id === selectedImage);
   const heroImage = images.find((item) => item.id === "hero-background")!;
-  const heroSettings = presentation.value.heroBackground ?? heroBackgroundDefaults(template.slug);
   const displayedHeroImage = heroSettings.visible && overrides.value["hero-background"]
     ? heroImage
     : heroSettings.visible && template.slug === "the-eternity"
@@ -558,7 +594,9 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     for (const assetId of localAssets) {
       if (assetId.startsWith("local-image:")) {
         const blob = await localImageRepository.read(assetId);
-        pathMap[assetId] = await upload(blob, blob.type === "image/png" ? "png" : blob.type === "image/webp" ? "webp" : "jpg", blob.type);
+        pathMap[assetId] = await uploadInvitationImage(client, identityValue.ownerId, identityValue.id, assetId, blob, {
+          onProgress: (percent) => setNotice(`Đang tải ảnh lên... ${Object.keys(pathMap).length}/${localAssets.size} ảnh/tệp hoàn tất · ${percent}% ảnh hiện tại`),
+        });
       } else {
         const local = await localMusicRepository.get(assetId);
         if (!local) throw new Error("Không tìm thấy nhạc tải lên trên thiết bị này.");
@@ -781,7 +819,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     } finally { publishClickInFlight.current = false; }
   };
   if (initialEditorState === "pending") return <main className="route-state" role="status">Đang mở bản nháp…</main>;
-  return <main id="main-content" className="storefront editor-app" onChangeCapture={(event) => { if (!(event.target instanceof Element) || !event.target.closest(".publishing-dialog")) markChanged(); }}>
+  return <main id="main-content" className="storefront editor-app" onChangeCapture={(event) => { if (!(event.target instanceof Element) || !event.target.closest(".publishing-dialog, .image-adjustment")) markChanged(); }}>
     <header className="editor-topbar">
       <Link href={`/templates/${template.slug}`} className="editor-back" aria-label="Về chi tiết mẫu" onClick={guardLink}><ArrowLeft size={18} /></Link>
       <Link href="/" className="editor-brand" aria-label="Cardora — trang chủ" onClick={guardLink}><Logo /></Link>
@@ -852,24 +890,17 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
       </section>
       <aside className={`editor-inspector${selectedText ? " is-text-editing" : ""}`} aria-label="Thông tin thiệp">{selectedText ? <><button className="text-panel-close" aria-label="Đóng chỉnh sửa văn bản" onClick={() => setSelection(null)}>×</button><TextEditorPanel selection={selectedText} override={presentation.value.textElements?.[selectedText.id] ?? {}} error={textEditor.error} onContent={textEditor.content} onStyle={textEditor.style} onAnimation={textEditor.animation} onReset={textEditor.reset} onUndo={textEditor.undo} onRedo={textEditor.redo} canUndo={textEditor.canUndo} canRedo={textEditor.canRedo} /></> : selected && (tool === "gallery" || (tool === "cover" && selected.id === "hero-background")) ? <><h2>Thuộc tính ảnh</h2><p className="editor-inspector-intro">{selected.section} · {selected.alt}</p><ModulePhoto key={selected.src} image={selected} /><button className="button" onClick={() => openImageFile(selected.id)}>{selected.id === "hero-background" ? "Thay ảnh nền" : "Đổi ảnh"}</button><button className="text-link" disabled={selected.src === selected.defaultSrc} onClick={() => replaceImage(selected.id, selected.defaultSrc)}>Khôi phục ảnh mặc định</button>{tool === "gallery" && <div><button className="text-link" disabled={imageHistory.undo.length === 0} onClick={() => moveImageHistory("undo")}>Hoàn tác</button><button className="text-link" disabled={imageHistory.redo.length === 0} onClick={() => moveImageHistory("redo")}>Làm lại</button></div>}<p className="form-hint">Khung ảnh và hiệu ứng hiện tại được giữ nguyên.</p></> : <><h2>Thiệp của bạn</h2><p className="editor-inspector-intro">Mọi thay đổi được lưu riêng trên trình duyệt này.</p><details open><summary>Thông tin chung</summary><dl><div><dt>Mẫu</dt><dd>{template.name}</dd></div><div><dt>Danh mục</dt><dd>{template.category}</dd></div><div><dt>Trạng thái</dt><dd>Bản nháp trên thiết bị</dd></div><div><dt>Cặp đôi</dt><dd>{data.couple.groom.name} &amp; {data.couple.bride.name}</dd></div></dl><button className="text-link" onClick={() => chooseTool("details")}>Chỉnh sửa thông tin</button></details><details><summary>Kiểm tra thiệp</summary><p>{draft.error || presentation.error || artwork.error || projectName.error || overrides.error || "Thông tin mẫu đã sẵn sàng để xem trước. Hãy kiểm tra tên, ngày cưới và địa điểm trước khi chia sẻ."}</p></details><details><summary>Xem trước và xuất bản</summary><p>Bản xem trước chỉ hoạt động trên thiết bị này. Tính năng xuất bản chưa mở.</p></details></>}</aside>
     </div>
+    {adjustment && <ImageAdjustment target={adjustment} onCancel={() => setAdjustment(null)} onReplace={() => { const id = adjustment.image.id; setAdjustment(null); openImageFile(id); }} onApply={(transform) => presentation.save({ ...presentation.value, imageTransforms: { ...presentation.value.imageTransforms, [adjustment.image.id]: transform } })} />}
     {notice && <div className="editor-notice" role={saveStatus === "error" ? "alert" : "status"}><span>{notice}</span><button aria-label="Đóng thông báo" onClick={() => setNotice("")}>×</button></div>}
-    <input ref={fileInput} className="sr-only" type="file" accept="image/jpeg,image/png,image/webp" aria-label="Đổi ảnh đã chọn" onChange={async (event) => {
+    <div className="editor-image-upload-status"><ImageUploadQueue queue={imageUploads} /></div>
+    <input ref={fileInput} className="sr-only" type="file" accept={IMAGE_ACCEPT} aria-label="Đổi ảnh đã chọn" onChange={(event) => {
       const file = event.target.files?.[0];
       const id = replacementTarget.current;
       event.target.value = "";
       if (!file || !id) return;
-      let src: string | undefined;
-      try {
-        setNotice("Đang lưu ảnh…");
-        src = await localImageRepository.upload(file);
-        if (!replaceCurrent.current(id, src)) throw new Error("Không lưu được ảnh thay thế.");
-        if (id === "hero-background" && !heroSettings.visible) saveHero({ ...heroSettings, visible: true });
-        setNotice("Đã thay ảnh trên thiết bị.");
-      } catch (error) {
-        let message = error instanceof Error ? error.message : "Không thay được ảnh.";
-        if (src) try { await localImageRepository.remove(src); } catch { message += " Không dọn được ảnh đã tải lên."; }
-        setNotice(message);
-      }
+      void imageUploads.upload([file], (_, src) => {
+        return replaceCurrent.current(id, src);
+      });
     }} />
     {publishing && (publication?.status === "published" && publication.paid
       ? <RepublishingDialog publication={publication} onPublish={republishInvitation} onClose={() => setPublishing(false)} />

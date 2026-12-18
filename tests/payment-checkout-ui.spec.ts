@@ -70,7 +70,15 @@ test("development checkout shows the real-provider payload and resumes without a
   await enableRsvp(page);
   await page.getByRole("button", { name: "Xuất bản", exact: true }).click();
   const dialog = page.locator(".publishing-dialog");
-  await expect(dialog).toContainText("Không chuyển tiền.");
+  await expect(dialog.locator("p.publishing-notice")).toHaveCount(0);
+  await expect(dialog).not.toContainText("Thanh toán an toàn qua payOS để xuất bản thiệp.");
+  const recovery = dialog.getByRole("button", { name: "Kiểm tra đơn thanh toán hiện có" });
+  await expect(recovery).toBeVisible();
+  expect(await recovery.evaluate((button) => button.previousElementSibling?.textContent)).toBe("Chọn gói phù hợp để xuất bản tấm thiệp của riêng bạn.");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(recovery).toBeVisible();
+  expect(await recovery.evaluate((button) => button.previousElementSibling?.textContent)).toBe("Chọn gói phù hợp để xuất bản tấm thiệp của riêng bạn.");
+  await page.setViewportSize({ width: 1440, height: 1000 });
   for (const price of ["129.000đ", "249.000đ", "349.000đ"]) {
     await expect(dialog).toContainText(price);
   }

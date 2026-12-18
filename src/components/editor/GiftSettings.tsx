@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, ImagePlus, RefreshCw, Trash2, UserRound } from "lucide-react";
 import { giftStyles, giftStyleLabels, type GiftSettings as GiftSettingsValue, type GiftRecipient } from "@/lib/wedding-gifts";
-import { localImageRepository } from "@/lib/wedding-images";
+import { IMAGE_ACCEPT } from "@/lib/wedding-images";
+import { ImageUploadQueue, useImageUploads } from "./ImageUploadQueue";
 import { ModulePhoto } from "../wedding/modules/ModulePhoto";
 import { FeatureEntitlementLabel } from "@/components/PlanEntitlementLabel";
 
@@ -31,7 +32,7 @@ function RecipientSettings({ side, recipient, onChange, onUpload }: { side: "bri
                 <label className="gift-upload-button">
                   {recipient[field] ? <RefreshCw size={15} aria-hidden="true" /> : <ImagePlus size={15} aria-hidden="true" />}
                   <span>{recipient[field] ? "Thay ảnh" : "Tải ảnh lên"}</span>
-                  <input type="file" aria-label={label} accept=".jpg,.jpeg,.png,.webp" onChange={(event) => { const file = event.target.files?.[0]; if (file) void onUpload(side, field, file); event.target.value = ""; }} />
+                  <input type="file" aria-label={label} accept={IMAGE_ACCEPT} onChange={(event) => { const file = event.target.files?.[0]; if (file) void onUpload(side, field, file); event.target.value = ""; }} />
                 </label>
                 {recipient[field] && <button type="button" aria-label={`Bỏ ${field === "avatar" ? "ảnh đại diện" : "ảnh QR"}`} title={`Bỏ ${field === "avatar" ? "ảnh đại diện" : "ảnh QR"}`} onClick={() => onChange(side, { [field]: null })}><Trash2 size={15} aria-hidden="true" /><span>Bỏ ảnh</span></button>}
               </div>
@@ -44,29 +45,21 @@ function RecipientSettings({ side, recipient, onChange, onUpload }: { side: "bri
 }
 
 export function GiftSettings({ value, onChange }: { value: GiftSettingsValue; onChange: (value: GiftSettingsValue) => boolean; demo: boolean }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const uploads = useImageUploads();
   const current = useRef(value);
   useEffect(() => { current.current = value; }, [value]);
-  const mounted = useRef(true);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  const change = useRef(onChange);
+  useEffect(() => { change.current = onChange; }, [onChange]);
   const updateRecipient = (side: "bride" | "groom", patch: Partial<GiftRecipient>) => {
     const latest = current.current;
-    return onChange({ ...latest, recipients: { ...latest.recipients, [side]: { ...latest.recipients[side], ...patch } } });
+    return change.current({ ...latest, recipients: { ...latest.recipients, [side]: { ...latest.recipients[side], ...patch } } });
   };
   const upload = async (side: "bride" | "groom", field: "avatar" | "qrImage", file: File) => {
-    setBusy(true); setError("");
-    try {
-      const id = await localImageRepository.upload(file);
-      if (!mounted.current || !updateRecipient(side, { [field]: id })) {
-        await localImageRepository.remove(id);
-        if (mounted.current) setError("Không lưu được thiết lập ảnh. Kiểm tra bộ nhớ rồi thử lại.");
-      }
-    } catch (failure) { if (mounted.current) setError(failure instanceof Error ? failure.message : "Không lưu được ảnh."); }
-    finally { if (mounted.current) setBusy(false); }
+    if (uploads.busy) return;
+    await uploads.upload([file], (_, id) => updateRecipient(side, { [field]: id }));
   };
   return <section className="gift-settings" aria-label="Cài đặt quà mừng cưới">
-    <div inert={busy}>
+    <div inert={uploads.busy}>
     <div className="gift-settings-group">
       <h3>Thiết lập hộp quà <FeatureEntitlementLabel feature="weddingGiftQr" /></h3>
       <p className="form-hint">Chỉ hiện mã sau khi khách mở hộp quà. Ảnh lưu trên thiết bị, không tải lên máy chủ.</p>
@@ -79,8 +72,8 @@ export function GiftSettings({ value, onChange }: { value: GiftSettingsValue; on
       </>}
     </div>
     {value.enabled && (["bride", "groom"] as const).map((side) => <RecipientSettings key={side} side={side} recipient={value.recipients[side]} onChange={updateRecipient} onUpload={upload} />)}
-    <p className="form-hint">JPEG, PNG hoặc WebP, tối đa 8 MB/ảnh. Giữ nguyên mã và khoảng trắng quanh QR. Hãy quét thử bằng ứng dụng ngân hàng để xác minh nội dung; hệ thống chỉ kiểm tra định dạng ảnh. Thiệp phát hành chỉ hiện người nhận có đầy đủ thông tin và ảnh QR.</p>
+    <p className="form-hint">JPEG, PNG, WebP hoặc HEIC/HEIF, tối đa 50 MB/ảnh; ảnh lớn được tối ưu trước khi lưu. Giữ nguyên mã và khoảng trắng quanh QR. Hãy quét thử bằng ứng dụng ngân hàng để xác minh nội dung. Thiệp phát hành chỉ hiện người nhận có đầy đủ thông tin và ảnh QR.</p>
     </div>
-    {busy && <p role="status">Đang kiểm tra và lưu ảnh…</p>}{error && <p role="alert">{error}</p>}
+    <ImageUploadQueue queue={uploads} />
   </section>;
 }

@@ -19,6 +19,14 @@ export async function GET(request: Request) {
     return new Response(null, { status: 503, headers });
   }
   if (allowed !== true) return new Response(null, { status: 404, headers });
+  if (/\.(?:jpg|png|webp)$/.test(path)) {
+    const { data, error: signedError } = await admin.storage.from("invitation-assets").createSignedUrl(path, 300);
+    if (signedError || !data) {
+      console.error("[public invitation asset] signing failed", { status: signedError?.status });
+      return new Response(null, { status: 503, headers });
+    }
+    return new Response(null, { status: 307, headers: { ...headers, Location: data.signedUrl } });
+  }
   const { data, error: downloadError } = await admin.storage.from("invitation-assets").download(path);
   if (downloadError || !data) {
     console.error("[public invitation asset] download failed", { status: downloadError?.status });

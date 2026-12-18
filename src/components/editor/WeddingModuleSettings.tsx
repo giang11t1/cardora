@@ -7,7 +7,8 @@ import { CSS } from "@dnd-kit/utilities";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronUp, Columns3, Film, GalleryHorizontal, Grid2X2, GripVertical, Image as ImageIcon, Images, LayoutGrid, LockKeyhole, Minus, Play, Plus, RectangleHorizontal, Trash2 } from "lucide-react";
 import { calendarSettingsSchema, directionsUrl, eventSchema, galleryImageSchema, galleryLayouts, galleryLayoutLabels, isGoogleMapsUrl, reorderItems, weddingSections, type GalleryImage, type WeddingEvent } from "@/lib/wedding-modules";
 import { localDateTime, zonedDateTimeToIso } from "@/lib/wedding-calendar";
-import { localImageRepository } from "@/lib/wedding-images";
+import { IMAGE_ACCEPT } from "@/lib/wedding-images";
+import { ImageUploadQueue, useImageUploads } from "./ImageUploadQueue";
 import { templateAlbumLimit, type ResolvedWeddingDocument, type WeddingDocument } from "@/lib/wedding-document";
 import type { TemplateSlug } from "@/lib/catalog";
 import { ModulePhoto } from "../wedding/modules/ModulePhoto";
@@ -127,7 +128,7 @@ function SortablePhoto({ photo, index, length, update, move, remove, replace, se
   return <details ref={setNodeRef} className="module-photo-editor" style={{ transform: CSS.Transform.toString(transform), transition }}>
     <summary onClick={select}><span className="gallery-settings-thumb"><ModulePhoto image={photo} /></span><span className="gallery-settings-photo-text"><strong>Ảnh {index + 1}</strong><span>{photo.caption || photo.alt}</span></span><ChevronDown size={16} aria-hidden="true" /></summary>
     <div className="gallery-settings-photo-fields"><div className="module-editor-actions"><button type="button" className="gallery-drag-handle" {...attributes} {...listeners} aria-label={`Kéo ảnh ${index + 1} để sắp xếp`} title="Kéo sắp xếp"><GripVertical size={16} /></button><button type="button" aria-label="Lên" title="Đưa ảnh lên" disabled={index === 0} onClick={() => move(-1)}><ArrowUp size={16} /></button><button type="button" aria-label="Xuống" title="Đưa ảnh xuống" disabled={index === length - 1} onClick={() => move(1)}><ArrowDown size={16} /></button><button type="button" aria-label="Xóa ảnh" title="Xóa ảnh" onClick={remove}><Trash2 size={16} /></button></div>
-    <label>Thay ảnh<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) replace(file); }} /></label>
+    <label>Thay ảnh<input type="file" accept={IMAGE_ACCEPT} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) replace(file); }} /></label>
     <label>Chú thích<input maxLength={300} value={photo.caption} onChange={(e) => update({ caption: e.target.value })} /></label>
     <label>Văn bản thay thế<input required maxLength={250} value={photo.alt} onChange={(e) => update({ alt: e.target.value })} /></label>
     <label>Cách cắt ảnh<select value={photo.crop} onChange={(e) => update({ crop: e.target.value === "cover" ? "cover" : "contain" })}><option value="cover">Lấp đầy khung, cắt theo tiêu điểm</option><option value="contain">Giữ toàn bộ ảnh</option></select></label>
@@ -142,15 +143,12 @@ const galleryLayoutIcons = { grid: Grid2X2, masonry: LayoutGrid, carousel: Galle
 
 export function GallerySettingsPanel({ value, onChange, slug, onSelectImage }: { value: ResolvedWeddingDocument; onChange: (value: WeddingDocument) => boolean; slug: TemplateSlug; onSelectImage?: (id: string) => void }) {
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const uploads = useImageUploads();
   const advanced = useRef<HTMLDetailsElement>(null);
   useEffect(() => { if (window.matchMedia("(max-width: 767px)").matches && advanced.current) advanced.current.open = false; }, []);
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
   const latest = useRef({ value, onChange });
-  const mounted = useRef(false);
-  const uploading = useRef(false);
   useLayoutEffect(() => { latest.current = { value, onChange }; }, [value, onChange]);
-  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const limit = value.galleryLimit;
   const defaultLimit = templateAlbumLimit(slug);
   const settings = value.gallerySettings;
@@ -161,31 +159,26 @@ export function GallerySettingsPanel({ value, onChange, slug, onSelectImage }: {
     else setError("Không lưu được giới hạn ảnh. Hãy thử lại.");
   };
   const upload = async (files: File[], replaceId?: string) => {
-    if (uploading.current || !files.length) return;
-    uploading.current = true;
-    setError(""); setBusy(true);
-    const added: string[] = [];
-    try {
-      if (!replaceId && images.length + files.length > limit) throw new Error(`Giới hạn hiện tại cho phép tối đa ${limit} ảnh. Không ảnh nào được thêm.`);
-      const photos: GalleryImage[] = [];
-      for (const file of files) {
-        if (!mounted.current) throw new Error("Đã hủy tải ảnh khi đóng bảng chỉnh sửa.");
-        const src = await localImageRepository.upload(file); added.push(src);
-        photos.push(galleryImageSchema.parse({ id: replaceId ?? crypto.randomUUID(), src, alt: file.name.replace(/\.[^.]+$/, "").replaceAll(/[<>\u0000-\u001f]/g, "").slice(0, 250) || "Ảnh cưới" }));
-      }
-      if (!mounted.current) throw new Error("Đã hủy tải ảnh khi đóng bảng chỉnh sửa.");
+    if (uploads.busy || !files.length) return;
+    setError("");
+    if (!replaceId && images.length + files.length > limit) { setError(`Giới hạn hiện tại cho phép tối đa ${limit} ảnh. Không ảnh nào được thêm.`); return; }
+    await uploads.upload(files, (file, src) => {
       const current = latest.current.value;
+      if (!replaceId && current.galleryImages.length >= current.galleryLimit) throw new Error("Album đã đủ số ảnh theo giới hạn hiện tại.");
       if (replaceId && !current.galleryImages.some((photo) => photo.id === replaceId)) throw new Error("Ảnh cần thay đã bị xóa. Hãy thêm lại ảnh.");
-      const next = replaceId ? current.galleryImages.map((photo) => photo.id === replaceId ? { ...photo, src: photos[0].src } : photo) : [...current.galleryImages, ...photos];
-      if (!latest.current.onChange({ ...current, galleryImages: next })) throw new Error("Không lưu được album. Kiểm tra dung lượng trình duyệt.");
-    } catch (failure) {
-      if (mounted.current) setError(errorMessage(failure));
-      for (const id of added) { try { await localImageRepository.remove(id); } catch (cleanup) { if (mounted.current) setError(`${errorMessage(failure)} ${errorMessage(cleanup)}`); else console.error("Không xóa được ảnh tải lên chưa được lưu.", cleanup); } }
-    } finally { uploading.current = false; if (mounted.current) setBusy(false); }
+      const photo = galleryImageSchema.parse({ id: replaceId ?? crypto.randomUUID(), src, alt: file.name.replace(/\.[^.]+$/, "").replaceAll(/[<>\u0000-\u001f]/g, "").slice(0, 250) || "Ảnh cưới" });
+      const next = replaceId ? current.galleryImages.map((item) => item.id === replaceId ? { ...item, src } : item) : [...current.galleryImages, photo];
+      const transforms = { ...current.imageTransforms };
+      if (replaceId) delete transforms[`gallery:${replaceId}`];
+      const updated = { ...current, galleryImages: next, imageTransforms: transforms };
+      const saved = latest.current.onChange(updated);
+      if (saved) latest.current.value = updated;
+      return saved;
+    });
   };
   const reorder = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) onChange({ ...value, galleryImages: reorderItems(images, String(active.id), String(over.id)) }); };
   return <div className="module-editor-fields gallery-settings"><h3>Album ảnh cưới <span className="gallery-mobile-count">{images.length}/{limit} ảnh</span></h3>
-    <p className="form-hint">Ảnh có quyền sử dụng, tối đa 8 MB / ảnh và 40 megapixel. Lưu riêng trong IndexedDB, không đưa ảnh vào localStorage. Kéo ảnh vào vùng tải lên hoặc dùng nút chọn tệp.</p>
+    <p className="form-hint">JPEG, PNG, WebP, HEIC/HEIF có quyền sử dụng, tối đa 50 MB / ảnh. Ảnh lớn tự động tối ưu xuống cạnh dài tối đa 2560 pixel; không cắt ảnh gốc. Kéo ảnh vào vùng tải lên hoặc dùng nút chọn tệp.</p>
     <label>Giới hạn ảnh theo gói<select value={limit} onChange={(e) => {
       const selected = publishingPackages.find((plan) => plan.photoLimit === Number(e.target.value));
       if (!selected) { setError("Gói ảnh không hợp lệ."); return; }
@@ -193,7 +186,7 @@ export function GallerySettingsPanel({ value, onChange, slug, onSelectImage }: {
     }}>{publishingPackages.map((plan) => <option key={plan.id} value={plan.photoLimit}>{plan.name} · {plan.photoLimit} ảnh</option>)}</select></label>
     <p className="form-hint">Giới hạn mặc định của mẫu: {defaultLimit} ảnh.</p>
     <button type="button" onClick={() => selectLimit(defaultLimit, "default")}>Khôi phục giới hạn mặc định</button>
-    {busy && <p role="status">Đang kiểm tra và lưu ảnh…</p>}{error && <p role="alert" className="form-error">{error}</p>}
+    <ImageUploadQueue queue={uploads} />{error && <p role="alert" className="form-error">{error}</p>}
     <div className="gallery-settings-control"><span>Bố cục album</span><div className="gallery-layout-options" role="group" aria-label="Bố cục album">{galleryLayouts.map((layout) => { const Icon = galleryLayoutIcons[layout]; return <button type="button" key={layout} aria-pressed={settings.layout === layout} onClick={() => onChange({ ...value, gallerySettings: { ...settings, layout } })}><Icon size={18} aria-hidden="true" /><span>{galleryLayoutLabels[layout]}</span></button>; })}</div></div>
     <details ref={advanced} className="gallery-advanced-settings" open><summary>Cài đặt album nâng cao</summary><div>
     <div className="gallery-settings-control"><span>Số cột trên máy tính</span><div className="gallery-settings-segment" role="group" aria-label="Số cột trên máy tính">{[1, 2, 3, 4].map((columns) => <button type="button" key={columns} aria-pressed={settings.columns === columns} onClick={() => onChange({ ...value, gallerySettings: { ...settings, columns } })}>{columns}</button>)}</div></div>
@@ -208,7 +201,7 @@ export function GallerySettingsPanel({ value, onChange, slug, onSelectImage }: {
     <div className="gallery-settings-stepper"><span>Giây mỗi ảnh</span><div><button type="button" aria-label="Giảm thời gian mỗi ảnh" disabled={!settings.slideshow || settings.interval <= 3} onClick={() => onChange({ ...value, gallerySettings: { ...settings, interval: settings.interval - 1 } })}><Minus size={16} /></button><output aria-label="Giây mỗi ảnh">{settings.interval}</output><button type="button" aria-label="Tăng thời gian mỗi ảnh" disabled={!settings.slideshow || settings.interval >= 20} onClick={() => onChange({ ...value, gallerySettings: { ...settings, interval: settings.interval + 1 } })}><Plus size={16} /></button></div></div>
     </section></div></details>
     <section className="gallery-settings-section"><h4>Ảnh trong album <span>{images.length}/{limit}</span></h4>
-    <label className="gallery-upload-zone" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void upload(Array.from(e.dataTransfer.files)); }}><Plus size={16} aria-hidden="true" /> Thêm ảnh vào album<input aria-label="Thêm nhiều ảnh" disabled={busy} type="file" multiple accept="image/jpeg,image/png,image/webp" onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void upload(files); }} /></label>
+    <label className="gallery-upload-zone" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void upload(Array.from(e.dataTransfer.files)); }}><Plus size={16} aria-hidden="true" /> Thêm ảnh vào album<input aria-label="Thêm nhiều ảnh" disabled={uploads.busy} type="file" multiple accept={IMAGE_ACCEPT} onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void upload(files); }} /></label>
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={reorder} accessibility={{ screenReaderInstructions: { draggable: "Nhấn phím cách để chọn ảnh. Dùng phím mũi tên để sắp xếp, nhấn phím cách để thả hoặc Escape để hủy." }, announcements: {
       onDragStart: () => "Đã chọn ảnh để sắp xếp.", onDragOver: ({ over }) => over ? `Ảnh đang ở vị trí ${images.findIndex((photo) => photo.id === over.id) + 1} trong ${images.length} ảnh.` : "Ảnh đang ngoài vùng sắp xếp.", onDragEnd: () => "Đã thả ảnh.", onDragCancel: () => "Đã hủy sắp xếp ảnh.",
     } }}><SortableContext items={images.map((photo) => photo.id)} strategy={rectSortingStrategy}><div className="gallery-photo-list">{images.map((photo, index) => <SortablePhoto key={photo.id} photo={photo} index={index} length={images.length} select={() => onSelectImage?.(photo.id)} update={(patch) => onChange({ ...value, galleryImages: images.map((item) => item.id === photo.id ? { ...photo, ...patch } : item) })} move={(offset) => onChange({ ...value, galleryImages: reorderItems(images, photo.id, images[index + offset].id) })} remove={() => onChange({ ...value, galleryImages: images.filter((item) => item.id !== photo.id) })} replace={(file) => void upload([file], photo.id)} />)}</div></SortableContext></DndContext>

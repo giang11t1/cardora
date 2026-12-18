@@ -9,7 +9,7 @@ test("all shared editors render a content-sized continuous invitation", async ({
     await page.goto(`/editor/${slug}`);
     const iframe = page.locator(title);
     const frame = page.frameLocator(title);
-    await expect(frame.locator("html")).toHaveAttribute("data-continuous-editor", "true");
+    await expect(frame.locator(".invitation-theme")).toHaveAttribute("data-continuous-editor", "true");
     await expect.poll(() => iframe.evaluate((element) => {
       const frame = element as HTMLIFrameElement;
       return Math.abs(frame.clientHeight - frame.contentDocument!.body.getBoundingClientRect().height);
@@ -55,7 +55,7 @@ test("mobile canvas fills the workspace without horizontal scrolling, including 
     await page.setViewportSize({ width, height: 800 });
     await page.goto("/editor/dear-love");
     const iframe = page.locator(title);
-    await expect(page.frameLocator(title).locator("html")).toHaveAttribute("data-continuous-editor", "true");
+    await expect(page.frameLocator(title).locator(".invitation-theme")).toHaveAttribute("data-continuous-editor", "true");
     await expect.poll(() => iframe.evaluate((element) => element.getBoundingClientRect().width)).toBe(width);
     await page.getByRole("button", { name: "Phóng to", exact: true }).click();
     expect(await page.locator(".editor-canvas-scroll").evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
@@ -66,7 +66,7 @@ test("mobile canvas fills the workspace without horizontal scrolling, including 
 test("workspace scrolling drives reveal and road progress while decorations follow its viewport", async ({ page }) => {
   await page.goto("/editor/just-married");
   const frame = page.frameLocator(title);
-  await expect(frame.locator("html")).toHaveAttribute("data-continuous-editor", "true");
+  await expect(frame.locator(".invitation-theme")).toHaveAttribute("data-continuous-editor", "true");
   await expect.poll(() => page.locator(title).evaluate((element) => element.clientHeight)).toBeGreaterThan(3000);
   const road = frame.locator('[data-testid="wedding-road"]');
   const car = road.locator('g[style*="offset-path"]');
@@ -78,7 +78,7 @@ test("workspace scrolling drives reveal and road progress while decorations foll
   await expect(road.locator(".road-hearts-active")).toBeAttached();
   await expect(frame.locator(".wedding-ambient")).toBeInViewport();
   expect(await frame.locator(".wedding-ambient").evaluate((element) => {
-    const root = getComputedStyle(document.documentElement);
+    const root = getComputedStyle(element.closest(".invitation-theme")!);
     return Math.abs(element.getBoundingClientRect().height - parseFloat(root.getPropertyValue("--editor-viewport-height")) ) < 1
       && getComputedStyle(element).pointerEvents === "none";
   })).toBe(true);
@@ -88,7 +88,7 @@ test("music controls remain clickable and playback survives workspace scrolling 
   await page.addInitScript(observeAudio);
   await page.goto("/editor/just-married");
   const frame = page.frameLocator(title);
-  await expect(frame.locator("html")).toHaveAttribute("data-continuous-editor", "true");
+  await expect(frame.locator(".invitation-theme")).toHaveAttribute("data-continuous-editor", "true");
   await expect.poll(() => page.evaluate(() => window.musicTestAudio?.some((audio) => audio.readyState >= 2))).toBe(true);
   const toggle = frame.locator(".wedding-music-toggle");
   await expect(toggle).toBeInViewport();
@@ -113,7 +113,7 @@ test("calendar replay scrolls the workspace and personalization updates the canv
   await page.goto("/editor/dear-love");
   const frame = page.frameLocator(title);
   const iframe = page.locator(title);
-  await expect(frame.locator("html")).toHaveAttribute("data-continuous-editor", "true");
+  await expect(frame.locator(".invitation-theme")).toHaveAttribute("data-continuous-editor", "true");
   await expect.poll(() => iframe.evaluate((element) => element.clientHeight)).toBeGreaterThan(3000);
   const nav = page.getByRole("navigation", { name: "Công cụ thiết kế" });
   await nav.getByRole("button", { name: "Tiện ích", exact: true }).click();

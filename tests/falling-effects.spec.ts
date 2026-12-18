@@ -250,6 +250,20 @@ test.describe("published emoji effects", () => {
       await page.getByRole("button", { name: "Mở thiệp cưới" }).click();
       await expect(page.locator(".wedding-ambient")).toHaveAttribute("data-falling-effect", preset);
       await expect(page.locator(".falling-particle").first().locator("image")).toHaveAttribute("href", `/effects/noto-emoji/${asset}`);
+      const overlay = page.locator(".invitation-theme > .wedding-ambient");
+      await overlay.evaluate((element) => element.setAttribute("data-scroll-identity", "original"));
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 844 });
+        for (const selector of ["#gallery", ".wedding-closing"]) {
+          await page.locator(selector).first().evaluate((element) => window.scrollTo({ top: element.getBoundingClientRect().top + window.scrollY, behavior: "instant" }));
+          expect(await overlay.evaluate((element) => {
+            const rect = element.getBoundingClientRect();
+            return rect.top === 0 && rect.left === 0 && rect.width === innerWidth && rect.height === innerHeight;
+          })).toBe(true);
+          await expect(overlay).toHaveAttribute("data-scroll-identity", "original");
+          await expect(overlay).toHaveCSS("pointer-events", "none");
+        }
+      }
     });
   }
 });

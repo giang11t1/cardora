@@ -335,7 +335,6 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
     </div> : <>
     <h2>Ngày vui của bạn sắp bắt đầu!</h2>
     <p>Chọn gói phù hợp để xuất bản tấm thiệp của riêng bạn.</p>
-    <p className="publishing-notice" role="status">{developmentPayment ? "Chỉ dành cho phát triển: payOS tạo đơn thật với giá đầy đủ. Không chuyển tiền." : developmentPublishing ? "Chế độ phát triển: xuất bản thử nghiệm không thu phí, chỉ dùng trên môi trường development." : paymentEnabled ? "Thanh toán an toàn qua payOS để xuất bản thiệp." : "Thanh toán hiện chưa khả dụng."}</p>
     {existing ? <section className="publishing-notice" aria-label="Đơn thanh toán hiện có">
       <p>Đơn hiện có: <strong>{publishingPackages.find((item) => item.id === existing.plan)?.name}</strong>.</p>
       {publishError && <p className="form-error" role="alert">{publishError}</p>}

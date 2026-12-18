@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import type { InvitationImage } from "@/lib/invitation-images";
-import { localImageRepository, MAX_IMAGE_BYTES } from "@/lib/wedding-images";
+import { localImageRepository, MAX_IMAGE_BYTES, IMAGE_ACCEPT } from "@/lib/wedding-images";
+import { ImageUploadQueue, useImageUploads } from "../editor/ImageUploadQueue";
 import { ModulePhoto } from "../wedding/modules/ModulePhoto";
 
 export function ImageLibrary({ images, selectedId, onSelect, onReplace, onUpload, onRestore, canRestore, onUndo, onRedo, canUndo, canRedo }: {
@@ -11,7 +12,7 @@ export function ImageLibrary({ images, selectedId, onSelect, onReplace, onUpload
   onUndo: () => void; onRedo: () => void; canUndo: boolean; canRedo: boolean;
 }) {
   const [assets, setAssets] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
+  const uploads = useImageUploads();
   const [message, setMessage] = useState("");
   const [hasError, setHasError] = useState(false);
   const [version, setVersion] = useState(0);
@@ -24,28 +25,16 @@ export function ImageLibrary({ images, selectedId, onSelect, onReplace, onUpload
     return () => { active = false; };
   }, [version, images]);
   const upload = async (files: FileList | File[]) => {
-    if (busy) return;
-    setBusy(true); setHasError(false); setMessage("");
-    let completed = 0;
-    const failures: string[] = [];
-    for (const file of Array.from(files)) {
-      try {
-        setMessage(`Đang lưu ảnh ${completed + failures.length + 1}/${files.length}…`);
-        await localImageRepository.upload(file);
-        completed++;
-      } catch (failure) { failures.push(`${file.name}: ${failure instanceof Error ? failure.message : "Không lưu được ảnh."}`); }
-    }
-    setVersion((value) => value + 1);
-    setHasError(failures.length > 0);
-    setMessage([completed ? `Đã thêm ${completed} ảnh vào thư viện.` : "", ...failures].filter(Boolean).join(" "));
-    setBusy(false);
+    if (uploads.busy) return;
+    await uploads.upload(Array.from(files), () => { setVersion((value) => value + 1); return true; });
   };
   return <div className="image-library">
     <div className="image-upload-zone" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void upload(event.dataTransfer.files); }}>
-      <label className="button button-outline">Tải ảnh lên<input type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={busy} onChange={(event) => { if (event.target.files) void upload(event.target.files); event.target.value = ""; }} /></label>
-      <p>Kéo ảnh vào đây · JPEG, PNG, WebP · tối đa {MAX_IMAGE_BYTES / 1024 / 1024} MB mỗi ảnh</p>
+      <label className="button button-outline">Tải ảnh lên<input type="file" multiple accept={IMAGE_ACCEPT} disabled={uploads.busy} onChange={(event) => { if (event.target.files) void upload(event.target.files); event.target.value = ""; }} /></label>
+      <p>Kéo ảnh vào đây · JPEG, PNG, WebP, HEIC/HEIF · tối đa {MAX_IMAGE_BYTES / 1024 / 1024} MB mỗi ảnh</p>
     </div>
     {message && <p role={hasError ? "alert" : "status"}>{message}</p>}
+    <ImageUploadQueue queue={uploads} completionMessage="Đã lưu trong thư viện trên thiết bị. Chọn ảnh để dùng trong thiệp." />
     <h3>Ảnh trong thiệp</h3><p>{images.length} ảnh</p>
     <div className="image-library-grid">{images.map((image) => <button key={image.id} type="button" aria-pressed={selectedId === image.id} onClick={() => onSelect(image.id)} aria-label={image.section === "Album ảnh" ? `Chọn ảnh album ${images.filter((item) => item.section === "Album ảnh").indexOf(image) + 1}: ${image.alt}` : `Chọn ${image.alt}`}><ModulePhoto image={image} /><span>{image.section} · {image.src.startsWith("local-image:") ? "Đã thay" : "Ảnh mẫu"}</span></button>)}</div>
     {selected && <div className="image-selected-properties"><h3>Ảnh đang chọn</h3><p>{selected.alt}</p><ModulePhoto image={selected} /><button type="button" onClick={onUpload}>Đổi ảnh</button><button type="button" disabled={!canRestore} onClick={onRestore}>Khôi phục ảnh mặc định</button><div><button type="button" disabled={!canUndo} onClick={onUndo}>Hoàn tác</button><button type="button" disabled={!canRedo} onClick={onRedo}>Làm lại</button></div><p>Chọn một ảnh trong thư viện bên dưới để thay ảnh này.</p></div>}

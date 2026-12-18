@@ -84,14 +84,17 @@ test("saved artwork cover accepts direct local replacement", async ({ page }) =>
   await expect(frame.locator('[data-invitation-image-id="cover"] img')).toHaveAttribute("src", /^blob:/);
 });
 
-test("double clicking a photo opens direct replacement", async ({ page }) => {
+test("double clicking a photo opens adjustment with explicit replacement", async ({ page }) => {
   await page.goto("/editor/just-married");
   const frame = page.frameLocator('iframe[title="Xem trước hiệu ứng thiệp đang chỉnh sửa"]');
   await expect(frame.locator("#editor-image-toolbar")).toHaveCount(1);
   const bride = frame.locator('[data-invitation-image-id="bride"]');
   await bride.scrollIntoViewIfNeeded();
-  const chooser = page.waitForEvent("filechooser");
   await bride.dblclick();
+  const adjustment = page.getByRole("dialog", { name: "Căn chỉnh ảnh" });
+  await expect(adjustment).toBeVisible();
+  const chooser = page.waitForEvent("filechooser");
+  await adjustment.getByRole("button", { name: "Đổi ảnh", exact: true }).click();
   await (await chooser).setFiles("public/images/table.jpg");
   await expect(bride.locator("img")).toHaveAttribute("src", /^blob:/);
 });

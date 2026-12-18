@@ -1,0 +1,14 @@
+.image-upload-queue { border: 1px solid #e7dedb; border-radius: 8px; padding: 10px; background: #fffdfb; color: #30272a; font: 12px/1.5 var(--font-body), Arial, sans-serif; }
+.image-upload-queue header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.image-upload-queue ul { list-style: none; margin: 8px 0 0; padding: 0; max-height: 240px; overflow-y: auto; overscroll-behavior: contain; }
+.image-upload-queue li { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 10px 0; border-top: 1px solid #e7dedb; }
+.image-upload-name { grid-column: 1 / -1; overflow-wrap: anywhere; font-weight: 600; }
+.image-upload-queue li > span:not(.image-upload-name) { display: flex; align-items: center; gap: 6px; }
+.image-upload-queue small { grid-column: 1 / -1; color: #796c6c; }
+.image-upload-queue [data-upload-stage="error"] [role="alert"] { color: #a33a45; }
+.image-upload-queue button { min-width: 44px; min-height: 44px; padding: 6px 10px; border: 1px solid #ded0cd; border-radius: 5px; background: white; color: #792e3d; cursor: pointer; }
+.image-upload-queue button:focus-visible { outline: 2px solid #792e3d; outline-offset: 2px; }
+.image-upload-spinner { animation: image-upload-spin 1s linear infinite; }
+@keyframes image-upload-spin { to { transform: rotate(360deg); } }
+.editor-image-upload-status { position: fixed; z-index: 30; right: 16px; bottom: 90px; width: min(360px, calc(100vw - 32px)); max-height: 50dvh; overflow-y: auto; }
+@media (prefers-reduced-motion: reduce) { .image-upload-spinner { animation: none; } }

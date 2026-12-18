@@ -1,5 +1,7 @@
 "use client";
 
+
+import { T, useAppLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useId, useRef, useState } from "react";
 import { Check, Info, Music2, Pause, Play, Search, Trash2, Upload, RefreshCw } from "lucide-react";
 import { musicCategories, musicLibrary, type MusicTrack } from "../../config/music-library.ts";
@@ -15,6 +17,7 @@ export interface MusicSettingsProps {
 }
 
 export function MusicSettings({ value, onChange }: MusicSettingsProps) {
+  const { t } = useAppLocale();
   const [uploads, setUploads] = useState<MusicTrack[]>([]);
   const [availableTracks, setAvailableTracks] = useState<MusicTrack[]>([]);
   const [search, setSearch] = useState("");
@@ -128,64 +131,64 @@ export function MusicSettings({ value, onChange }: MusicSettingsProps) {
   const unavailable = (track: MusicTrack) => !track.id.startsWith("local:") &&
     !availableTracks.some((active) => active.id === track.id) && (process.env.NODE_ENV === "production" || track.publication !== "demo-only");
 
-  return <section className="hy-music-settings" aria-label="Cài đặt nhạc nền" aria-busy={busy || loading}>
+  return <section className="hy-music-settings" aria-label={t("Cài đặt nhạc nền")} aria-busy={busy || loading}>
     <fieldset disabled={busy}>
-      <legend className="hy-music-sr-only">Tùy chỉnh nhạc nền</legend>
-      <label className="hy-music-check"><input type="checkbox" checked={value.enabled} onChange={(event) => update({ enabled: event.target.checked })} /><span>Bật nhạc nền cho thiệp</span></label>
+      <legend className="hy-music-sr-only"><T text={"Tùy chỉnh nhạc nền"} /></legend>
+      <label className="hy-music-check"><input type="checkbox" checked={value.enabled} onChange={(event) => update({ enabled: event.target.checked })} /><span><T text={"Bật nhạc nền cho thiệp"} /></span></label>
       {selected && <div className="hy-music-current">
-        <span className="hy-music-current-label">Đang chọn <Check size={14} aria-hidden="true" /></span>
+        <span className="hy-music-current-label"><T text={"Đang chọn"} /> <Check size={14} aria-hidden="true" /></span>
         <div className="hy-music-current-track"><Music2 size={18} aria-hidden="true" /><span><strong>{selected.title}</strong><small>{duration(selected)}</small></span>
-          <button type="button" className="hy-music-icon-button" disabled={unavailable(selected)} onClick={() => audition(selected)} aria-label={`${isPlaying(selected) ? "Dừng nghe thử" : "Nghe thử"} nhạc đã chọn: ${selected.title}`} title={unavailable(selected) ? "Bản nhạc chưa có quyền phân phối" : isPlaying(selected) ? "Dừng nghe thử" : "Nghe thử"}>{isPlaying(selected) ? <Pause size={17} /> : <Play size={17} />}</button>
+          <button type="button" className="hy-music-icon-button" disabled={unavailable(selected)} onClick={() => audition(selected)} aria-label={`${t(isPlaying(selected) ? "Dừng nghe thử" : "Nghe thử")}: ${selected.title}`} title={t(unavailable(selected) ? "Bản nhạc chưa có quyền phân phối" : isPlaying(selected) ? "Dừng nghe thử" : "Nghe thử")}>{isPlaying(selected) ? <Pause size={17} /> : <Play size={17} />}</button>
         </div>
       </div>}
-      {selected && unavailable(selected) && <p className="hy-music-error" role="status">Bản nhạc này chưa có quyền phân phối và sẽ không phát trên thiệp công khai. Hãy chọn nhạc được phép, tải nhạc có quyền sử dụng hoặc tắt nhạc.</p>}
-      <h3>Thư viện âm nhạc</h3>
-      <label className="hy-music-search"><span className="hy-music-sr-only">Tìm bản nhạc</span><Search size={16} aria-hidden="true" /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tên bài hoặc nghệ sĩ" /></label>
-      {loading ? <p role="status">Đang mở thư viện nhạc…</p> : filtered.length ? <ul className="hy-music-tracks" aria-label="Thư viện nhạc">
+      {selected && unavailable(selected) && <p className="hy-music-error" role="status"><T text={"Bản nhạc này chưa có quyền phân phối và sẽ không phát trên thiệp công khai. Hãy chọn nhạc được phép, tải nhạc có quyền sử dụng hoặc tắt nhạc."} /></p>}
+      <h3><T text={"Thư viện âm nhạc"} /></h3>
+      <label className="hy-music-search"><span className="hy-music-sr-only"><T text={"Tìm bản nhạc"} /></span><Search size={16} aria-hidden="true" /><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("Tên bài hoặc nghệ sĩ")} /></label>
+      {loading ? <p role="status"><T text={"Đang mở thư viện nhạc…"} /></p> : filtered.length ? <ul className="hy-music-tracks" aria-label={t("Thư viện nhạc")}>
         {filtered.map((track) => <li key={track.id} className={value.trackId === track.id ? "is-selected" : ""}>
           <div className="hy-music-track-row">
           <label className="hy-music-track-choice">
             <input type="radio" name={radioGroup} aria-label={track.title} checked={value.trackId === track.id} onChange={() => { player.current?.stop(); update({ trackId: track.id }); }} />
             <Music2 size={17} aria-hidden="true" />
-            <span><strong>{track.title}</strong><small>{musicCategories.find((item) => item.id === track.category)?.label} · {duration(track)}</small>{track.publication === "demo-only" && <small>Chỉ dùng thử</small>}</span>
+            <span><strong>{track.title}</strong><small>{t(musicCategories.find((item) => item.id === track.category)?.label ?? track.category)} · {duration(track)}</small>{track.publication === "demo-only" && <small><T text={"Chỉ dùng thử"} /></small>}</span>
           </label>
-          {value.trackId === track.id && <Check size={16} className="hy-music-selected-check" aria-label="Đã chọn" />}
+          {value.trackId === track.id && <Check size={16} className="hy-music-selected-check" aria-label={t("Đã chọn")} />}
           <div className="hy-music-track-actions">
-            <button type="button" className="hy-music-icon-button" disabled={unavailable(track)} onClick={() => audition(track)} aria-label={`${isPlaying(track) ? "Dừng nghe thử" : "Nghe thử"}: ${track.title}`} title={unavailable(track) ? "Bản nhạc chưa có quyền phân phối" : isPlaying(track) ? "Dừng nghe thử" : "Nghe thử"}>{isPlaying(track) ? <Pause size={17} /> : <Play size={17} />}</button>
+            <button type="button" className="hy-music-icon-button" disabled={unavailable(track)} onClick={() => audition(track)} aria-label={`${t(isPlaying(track) ? "Dừng nghe thử" : "Nghe thử")}: ${track.title}`} title={t(unavailable(track) ? "Bản nhạc chưa có quyền phân phối" : isPlaying(track) ? "Dừng nghe thử" : "Nghe thử")}>{isPlaying(track) ? <Pause size={17} /> : <Play size={17} />}</button>
             {track.id.startsWith("local:") && <>
-              <button type="button" className="hy-music-icon-button" disabled={!rights} onClick={() => chooseFile(track.id)} aria-label={`Thay tệp: ${track.title}`} title="Thay tệp"><RefreshCw size={15} /></button>
-              <button type="button" className="hy-music-icon-button" onClick={() => void remove(track)} aria-label={`Xóa: ${track.title}`} title="Xóa"><Trash2 size={15} /></button>
+              <button type="button" className="hy-music-icon-button" disabled={!rights} onClick={() => chooseFile(track.id)} aria-label={`${t("Thay tệp")}: ${track.title}`} title={t("Thay tệp")}><RefreshCw size={15} /></button>
+              <button type="button" className="hy-music-icon-button" onClick={() => void remove(track)} aria-label={`${t("Xóa")}: ${track.title}`} title={t("Xóa")}><Trash2 size={15} /></button>
             </>}
           </div>
           </div>
-          <details className="hy-music-license"><summary><Info size={13} aria-hidden="true" /> Quyền sử dụng</summary><p>{track.license}. {track.attribution}</p></details>
+          <details className="hy-music-license"><summary><Info size={13} aria-hidden="true" /> <T text={"Quyền sử dụng"} /></summary><p>{track.license}. {track.attribution}</p></details>
         </li>)}
-      </ul> : <p className="hy-music-empty">{tracks.length ? "Không tìm thấy bản nhạc phù hợp. Hãy đổi từ khóa." : "Thư viện chưa có bản nhạc được cấp phép phân phối. Bạn có thể thêm tệp có quyền sử dụng ở bên dưới."}</p>}
-      {value.trackId && !loading && !selected && <p className="hy-music-error" role="status">Bản nhạc đã chọn không có trên thiết bị này. Hãy tải lại tệp hoặc chọn bản khác.</p>}
-      {value.trackId && <button type="button" onClick={() => { player.current?.stop(); update({ trackId: null }); }}>Bỏ chọn nhạc</button>}
+      </ul> : <p className="hy-music-empty">{t(tracks.length ? "Không tìm thấy bản nhạc phù hợp. Hãy đổi từ khóa." : "Thư viện chưa có bản nhạc được cấp phép phân phối. Bạn có thể thêm tệp có quyền sử dụng ở bên dưới.")}</p>}
+      {value.trackId && !loading && !selected && <p className="hy-music-error" role="status"><T text={"Bản nhạc đã chọn không có trên thiết bị này. Hãy tải lại tệp hoặc chọn bản khác."} /></p>}
+      {value.trackId && <button type="button" onClick={() => { player.current?.stop(); update({ trackId: null }); }}><T text={"Bỏ chọn nhạc"} /></button>}
       <div className="hy-music-upload">
-        <h4>Nhạc của bạn</h4>
-        <p>MP3, WAV, OGG hoặc M4A, tối đa 15 MB.</p>
-        <label className="hy-music-check"><input type="checkbox" checked={rights} onChange={(event) => setRights(event.target.checked)} /><span>Tôi sở hữu hoặc đã được cấp quyền sử dụng bản nhạc này trong thiệp cưới.</span></label>
-        <input ref={input} className="hy-music-file" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/mpeg,audio/wav,audio/ogg,audio/mp4" aria-label="Chọn tệp nhạc có quyền sử dụng" onChange={(event) => {
+        <h4><T text={"Nhạc của bạn"} /></h4>
+        <p><T text={"MP3, WAV, OGG hoặc M4A, tối đa 15 MB."} /></p>
+        <label className="hy-music-check"><input type="checkbox" checked={rights} onChange={(event) => setRights(event.target.checked)} /><span><T text={"Tôi sở hữu hoặc đã được cấp quyền sử dụng bản nhạc này trong thiệp cưới."} /></span></label>
+        <input ref={input} className="hy-music-file" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/mpeg,audio/wav,audio/ogg,audio/mp4" aria-label={t("Chọn tệp nhạc có quyền sử dụng")} onChange={(event) => {
           const file = event.target.files?.[0];
           if (file) void upload(file);
         }} disabled={!rights || busy} />
-        <button type="button" className="hy-music-upload-button" disabled={!rights || busy} onClick={() => chooseFile()}><Upload size={15} aria-hidden="true" />{busy ? "Đang kiểm tra và lưu…" : "Thêm tệp nhạc"}</button>
-        <p>Nhạc nháp lưu trên trình duyệt này và có thể mất khi xóa dữ liệu. Khi xuất bản, tệp có quyền sử dụng sẽ được tải lên để khách nghe.</p>
+        <button type="button" className="hy-music-upload-button" disabled={!rights || busy} onClick={() => chooseFile()}><Upload size={15} aria-hidden="true" />{t(busy ? "Đang kiểm tra và lưu…" : "Thêm tệp nhạc")}</button>
+        <p><T text={"Nhạc nháp lưu trên trình duyệt này và có thể mất khi xóa dữ liệu. Khi xuất bản, tệp có quyền sử dụng sẽ được tải lên để khách nghe."} /></p>
       </div>
-      <label>Âm lượng · {Math.round(value.volume * 100)}%<input type="range" min="0" max="1" step="0.05" value={value.volume} onChange={(event) => update({ volume: Number(event.target.value) })} /></label>
-      <label className="hy-music-check"><input type="checkbox" checked={value.loop} onChange={(event) => update({ loop: event.target.checked })} /><span>Lặp lại bản nhạc</span></label>
-      <label>Bắt đầu phát<select value={value.start} onChange={(event) => update({ start: event.target.value as WeddingMusicSettings["start"] })}>
-        <option value="manual">Chỉ khi khách bấm bật nhạc</option>
-        <option value="automatic">Thử tự phát khi mở thiệp</option>
-        <option value="opening-consent">Tương thích bản cũ · Thử phát khi mở thiệp</option>
+      <label><T text={"Âm lượng ·"} /> {Math.round(value.volume * 100)}%<input type="range" min="0" max="1" step="0.05" value={value.volume} onChange={(event) => update({ volume: Number(event.target.value) })} /></label>
+      <label className="hy-music-check"><input type="checkbox" checked={value.loop} onChange={(event) => update({ loop: event.target.checked })} /><span><T text={"Lặp lại bản nhạc"} /></span></label>
+      <label><T text={"Bắt đầu phát"} /><select value={value.start} onChange={(event) => update({ start: event.target.value as WeddingMusicSettings["start"] })}>
+        <option value="manual"><T text={"Chỉ khi khách bấm bật nhạc"} /></option>
+        <option value="automatic"><T text={"Thử tự phát khi mở thiệp"} /></option>
+        <option value="opening-consent"><T text={"Tương thích bản cũ · Thử phát khi mở thiệp"} /></option>
       </select></label>
-      <p>Khách có thể bật nhạc bằng đĩa nhạc nếu trình duyệt chặn tự phát.</p>
+      <p><T text={"Khách có thể bật nhạc bằng đĩa nhạc nếu trình duyệt chặn tự phát."} /></p>
     </fieldset>
-    {(error || preview.error) && <p className="hy-music-error" role="alert">{error || preview.error}<button type="button" onClick={() => { setError(""); setRevision((previous) => previous + 1); }}>Thử đọc lại thư viện</button></p>}
-    {notice && <p role="status">{notice}</p>}
-    {preview.playing && <p role="status">Đang nghe thử: {preview.track?.title}<button type="button" onClick={() => player.current?.stop()}>Dừng nghe thử</button></p>}
+    {(error || preview.error) && <p className="hy-music-error" role="alert"><T text={error || preview.error} /><button type="button" onClick={() => { setError(""); setRevision((previous) => previous + 1); }}><T text={"Thử đọc lại thư viện"} /></button></p>}
+    {notice && <p role="status"><T text={notice} /></p>}
+    {preview.playing && <p role="status"><T text={"Đang nghe thử:"} /> {preview.track?.title}<button type="button" onClick={() => player.current?.stop()}><T text={"Dừng nghe thử"} /></button></p>}
   </section>;
 }
 

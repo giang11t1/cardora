@@ -6,6 +6,7 @@ import { PublicWeddingInvitation } from "@/components/wedding/PublicWeddingInvit
 import { z } from "zod";
 import { cloudContentSchema } from "@/lib/cloud-invitation";
 import { weddingPresentationSchema } from "@/lib/wedding-document";
+import { InvitationLoading, InvitationUnavailable } from "@/components/i18n/InvitationUnavailable";
 
 async function PublishedWeddingInvitation({ params }: { params: Promise<{ slug: string }> }) {
   await io();
@@ -30,9 +31,9 @@ async function PublishedWeddingInvitation({ params }: { params: Promise<{ slug: 
 
         notFound();
     }
-  const row = data as { status?: unknown; template_id?: unknown; snapshot?: unknown };
+  const row = data as { status?: unknown; template_id?: unknown; snapshot?: unknown; bilingual?: unknown };
   if (row.status === "expired") {
-    return <main id="main-content" className="route-state"><h1>Thiệp mời đã hết thời hạn hiển thị</h1><p>Cảm ơn bạn đã ghé thăm. Vui lòng liên hệ chủ thiệp để biết thêm thông tin.</p></main>;
+    return <InvitationUnavailable expired />;
   }
   const snapshot = row.snapshot;
     if (
@@ -81,9 +82,9 @@ async function PublishedWeddingInvitation({ params }: { params: Promise<{ slug: 
 
         notFound();
     }
-  return <PublicWeddingInvitation templateId={row.template_id} snapshot={parsed.data} />;
+  return <PublicWeddingInvitation templateId={row.template_id} snapshot={parsed.data} bilingual={row.bilingual === true} />;
 }
 
 export default function PublishedWeddingPage({ params }: { params: Promise<{ slug: string }> }) {
-  return <Suspense fallback={<main className="route-state" role="status">Đang mở thiệp…</main>}><PublishedWeddingInvitation params={params} /></Suspense>;
+  return <Suspense fallback={<InvitationLoading />}><PublishedWeddingInvitation params={params} /></Suspense>;
 }

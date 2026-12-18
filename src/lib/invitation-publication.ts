@@ -12,6 +12,7 @@ export const publicationStateSchema = z.object({
   expiresAt: z.string().nullable(),
   paid: z.boolean(),
   expired: z.boolean(),
+  bilingual: z.boolean().default(false),
 });
 export type InvitationPublicationState = z.infer<typeof publicationStateSchema>;
 export const republicationRequestSchema = z.object({

@@ -1,5 +1,7 @@
 "use client";
 
+
+import { T, useAppLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DndContext, closestCenter, KeyboardSensor, PointerSensor, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, sortableKeyboardCoordinates, useSortable, rectSortingStrategy } from "@dnd-kit/sortable";
@@ -17,9 +19,12 @@ import { effectMinimumPlan } from "@/lib/entitlement-labels";
 import { templateAnimationProfiles } from "@/config/template-animation-profiles";
 import { publishingPackages } from "@/config/publishing-packages";
 import type { SectionNavigator } from "../atelier/section-navigation";
+import { localizeDefaultEvent, localizeDefaultPhoto } from "@/lib/i18n/default-wedding";
 
 const errorMessage = (failure: unknown) => failure instanceof Error ? failure.message : "Không lưu được thay đổi.";
-export function WeddingInformationSettings({ value, onChange }: { value: ResolvedWeddingDocument; onChange: (value: WeddingDocument) => boolean }) {
+export function WeddingInformationSettings({ value, onChange, contentLocale = "vi" }: { value: ResolvedWeddingDocument; onChange: (value: WeddingDocument) => boolean; contentLocale?: "vi" | "en" }) {
+  const { t } = useAppLocale();
+  const locale = contentLocale;
   const [error, setError] = useState("");
   const [mapNotice, setMapNotice] = useState<{ id: string; message: string } | null>(null);
   const [date, setDate] = useState(localDateTime(value.weddingDate, DEFAULT_TIMEZONE));
@@ -34,34 +39,35 @@ export function WeddingInformationSettings({ value, onChange }: { value: Resolve
   const updateEvent = (event: WeddingEvent) => onChange({ ...value, weddingEvents: value.weddingEvents.map((item) => item.id === event.id ? event : item) });
   return <div className="utilities-event-settings">
     <section className="utilities-group module-editor-fields">
-    <h3>Ngày cưới</h3>
-    <label>Ngày giờ cưới chính<input type="datetime-local" value={date} min="1900-01-01T00:00" max="2199-12-31T23:59" onChange={(event) => setDate(event.target.value)} /></label>
-    <button className="button button-outline" onClick={changeDate}>Lưu ngày cưới</button>
-    {error && <p role="alert" className="form-error">{error}</p>}
+    <h3><T text={"Ngày cưới"} /></h3>
+    <label><T text={"Ngày giờ cưới chính"} /><input type="datetime-local" value={date} min="1900-01-01T00:00" max="2199-12-31T23:59" onChange={(event) => setDate(event.target.value)} /></label>
+    <button className="button button-outline" onClick={changeDate}><T text={"Lưu ngày cưới"} /></button>
+    {error && <p role="alert" className="form-error"><T text={error} /></p>}
     </section>
-    <section className="utilities-group module-editor-fields"><h3>Sự kiện cưới</h3><p className="form-hint">Ngày và giờ nhập theo giờ Việt Nam (UTC+7). Lưu từng buổi lễ sau khi sửa. Tối đa 20 sự kiện.</p>
-    {value.weddingEvents.map((event, index) => <div key={event.id} className="module-event-editor"><div className="utilities-event-header"><h4>{event.title}</h4><div className="module-editor-actions"><button type="button" aria-label="Lên" title="Đưa sự kiện lên" disabled={index === 0} onClick={() => onChange({ ...value, weddingEvents: reorderItems(value.weddingEvents, event.id, value.weddingEvents[index - 1].id) })}><ArrowUp size={16} aria-hidden="true" /></button><button type="button" aria-label="Xuống" title="Đưa sự kiện xuống" disabled={index === value.weddingEvents.length - 1} onClick={() => onChange({ ...value, weddingEvents: reorderItems(value.weddingEvents, event.id, value.weddingEvents[index + 1].id) })}><ArrowDown size={16} aria-hidden="true" /></button><button type="button" aria-label="Xóa sự kiện" title="Xóa sự kiện" disabled={value.weddingEvents.length === 1} onClick={() => onChange({ ...value, weddingEvents: value.weddingEvents.filter((item) => item.id !== event.id) })}><Trash2 size={16} aria-hidden="true" /></button></div></div><EventForm key={JSON.stringify(event)} event={event} save={updateEvent} mapNotice={mapNotice?.id === event.id ? mapNotice.message : ""} onMapNotice={(message) => setMapNotice(message ? { id: event.id, message } : null)} /></div>)}
-    <button className="button button-outline" disabled={value.weddingEvents.length >= 20} onClick={() => onChange({ ...value, weddingEvents: [...value.weddingEvents, eventSchema.parse({ id: crypto.randomUUID(), title: "Buổi lễ mới", date: value.weddingDate, timezone: DEFAULT_TIMEZONE, family: "both", venue: "Địa điểm mới", address: "Cập nhật địa chỉ buổi lễ" })] })}><Plus size={16} aria-hidden="true" /> Thêm sự kiện</button>
+    <section className="utilities-group module-editor-fields"><h3><T text={"Sự kiện cưới"} /></h3><p className="form-hint"><T text={"Ngày và giờ nhập theo giờ Việt Nam (UTC+7). Lưu từng buổi lễ sau khi sửa. Tối đa 20 sự kiện."} /></p>
+    {value.weddingEvents.map((event, index) => <div key={event.id} className="module-event-editor"><div className="utilities-event-header"><h4>{localizeDefaultEvent(event, locale).title}</h4><div className="module-editor-actions"><button type="button" aria-label={t("Lên")} title={t("Đưa sự kiện lên")} disabled={index === 0} onClick={() => onChange({ ...value, weddingEvents: reorderItems(value.weddingEvents, event.id, value.weddingEvents[index - 1].id) })}><ArrowUp size={16} aria-hidden="true" /></button><button type="button" aria-label={t("Xuống")} title={t("Đưa sự kiện xuống")} disabled={index === value.weddingEvents.length - 1} onClick={() => onChange({ ...value, weddingEvents: reorderItems(value.weddingEvents, event.id, value.weddingEvents[index + 1].id) })}><ArrowDown size={16} aria-hidden="true" /></button><button type="button" aria-label={t("Xóa sự kiện")} title={t("Xóa sự kiện")} disabled={value.weddingEvents.length === 1} onClick={() => onChange({ ...value, weddingEvents: value.weddingEvents.filter((item) => item.id !== event.id) })}><Trash2 size={16} aria-hidden="true" /></button></div></div><EventForm key={JSON.stringify(event)} locale={locale} event={event} save={updateEvent} mapNotice={mapNotice?.id === event.id ? mapNotice.message : ""} onMapNotice={(message) => setMapNotice(message ? { id: event.id, message } : null)} /></div>)}
+    <button className="button button-outline" disabled={value.weddingEvents.length >= 20} onClick={() => onChange({ ...value, weddingEvents: [...value.weddingEvents, eventSchema.parse({ id: crypto.randomUUID(), title: "Buổi lễ mới", date: value.weddingDate, timezone: DEFAULT_TIMEZONE, family: "both", venue: "Địa điểm mới", address: "Cập nhật địa chỉ buổi lễ" })] })}><Plus size={16} aria-hidden="true" /> <T text={"Thêm sự kiện"} /></button>
     </section>
   </div>;
 }
 
 export function WeddingUtilitySettings({ value, onChange, onReplay }: { value: ResolvedWeddingDocument; onChange: (value: WeddingDocument) => boolean; onReplay: () => void }) {
   return <div className="utilities-event-settings">
-    <section className="utilities-group module-editor-fields"><h3>Lịch & đếm ngược</h3>
-      <label className="checkbox-label"><input type="checkbox" checked={value.calendarSettings.lunar} onChange={(event) => onChange({ ...value, calendarSettings: { ...value.calendarSettings, lunar: event.target.checked } })} /><span>Hiện ngày âm lịch Việt Nam</span></label>
-      <label>Kiểu lịch<select value={value.calendarSettings.style} onChange={(event) => onChange({ ...value, calendarSettings: calendarSettingsSchema.parse({ ...value.calendarSettings, style: event.target.value }) })}><option value="profile">Theo thiết kế mẫu</option><option value="classic">Cổ điển</option><option value="handwritten">Viết tay</option><option value="minimal">Tối giản</option></select></label>
-      <button className="button button-outline" onClick={onReplay}><Play size={16} aria-hidden="true" /> Chạy thử hiệu ứng lịch</button>
+    <section className="utilities-group module-editor-fields"><h3><T text={"Lịch & đếm ngược"} /></h3>
+      <label className="checkbox-label"><input type="checkbox" checked={value.calendarSettings.lunar} onChange={(event) => onChange({ ...value, calendarSettings: { ...value.calendarSettings, lunar: event.target.checked } })} /><span><T text={"Hiện ngày âm lịch Việt Nam"} /></span></label>
+      <label><T text={"Kiểu lịch"} /><select value={value.calendarSettings.style} onChange={(event) => onChange({ ...value, calendarSettings: calendarSettingsSchema.parse({ ...value.calendarSettings, style: event.target.value }) })}><option value="profile"><T text={"Theo thiết kế mẫu"} /></option><option value="classic"><T text={"Cổ điển"} /></option><option value="handwritten"><T text={"Viết tay"} /></option><option value="minimal"><T text={"Tối giản"} /></option></select></label>
+      <button className="button button-outline" onClick={onReplay}><Play size={16} aria-hidden="true" /> <T text={"Chạy thử hiệu ứng lịch"} /></button>
     </section>
-    <section className="utilities-group module-editor-fields"><h3>Bản đồ & địa điểm</h3>
-      <label className="checkbox-label"><input type="checkbox" checked={value.venueSettings.embed} onChange={(event) => onChange({ ...value, venueSettings: { ...value.venueSettings, embed: event.target.checked } })} /><span>Hiện bản đồ nhúng hoặc hướng dẫn chỉ đường</span></label>
-      <label className="checkbox-label"><input type="checkbox" checked={value.venueSettings.photos} onChange={(event) => onChange({ ...value, venueSettings: { ...value.venueSettings, photos: event.target.checked } })} /><span>Hiện ảnh địa điểm</span></label>
+    <section className="utilities-group module-editor-fields"><h3><T text={"Bản đồ & địa điểm"} /></h3>
+      <label className="checkbox-label"><input type="checkbox" checked={value.venueSettings.embed} onChange={(event) => onChange({ ...value, venueSettings: { ...value.venueSettings, embed: event.target.checked } })} /><span><T text={"Hiện bản đồ nhúng hoặc hướng dẫn chỉ đường"} /></span></label>
+      <label className="checkbox-label"><input type="checkbox" checked={value.venueSettings.photos} onChange={(event) => onChange({ ...value, venueSettings: { ...value.venueSettings, photos: event.target.checked } })} /><span><T text={"Hiện ảnh địa điểm"} /></span></label>
     </section>
   </div>;
 }
 
-function EventForm({ event, save, mapNotice, onMapNotice }: { event: WeddingEvent; save: (event: WeddingEvent) => boolean; mapNotice: string; onMapNotice: (message: string) => void }) {
+function EventForm({ event, save, mapNotice, onMapNotice, locale }: { event: WeddingEvent; save: (event: WeddingEvent) => boolean; mapNotice: string; onMapNotice: (message: string) => void; locale: "vi" | "en" }) {
   const [draft, setDraft] = useState(event);
+  const displayed = localizeDefaultEvent(draft, locale);
   const [date, setDate] = useState(localDateTime(event.date, DEFAULT_TIMEZONE));
   const eventDate = () => date === localDateTime(event.date, DEFAULT_TIMEZONE)
     ? { date: event.date, timezone: event.timezone }
@@ -112,49 +118,52 @@ function EventForm({ event, save, mapNotice, onMapNotice }: { event: WeddingEven
     const parsed = eventSchema.parse({ ...draft, ...eventDate() });
     if (save(parsed)) { setError(""); setNotice("Đã lưu buổi lễ."); }
   } catch (failure) { setError(errorMessage(failure)); } }}>
-    <label>Tên sự kiện<input required maxLength={150} value={draft.title} onChange={(e) => update({ title: e.target.value })} /></label>
-    <label>Loại sự kiện<select value={draft.kind} onChange={(e) => update({ kind: eventSchema.shape.kind.parse(e.target.value) })}>{Object.entries({ engagement: "Lễ đính hôn", bride: "Lễ nhà gái", groom: "Lễ nhà trai", reception: "Tiệc cưới", custom: "Sự kiện riêng" }).map(([id, name]) => <option value={id} key={id}>{name}</option>)}</select></label>
-    <label>Gia đình<select value={draft.family} onChange={(e) => update({ family: eventSchema.shape.family.parse(e.target.value) })}><option value="bride">Nhà gái</option><option value="groom">Nhà trai</option><option value="both">Hai gia đình</option></select></label>
-    <label>Ngày giờ buổi lễ<input type="datetime-local" required value={date} onChange={(e) => { cancelMap(); setDate(e.target.value); setNotice(""); }} /></label>
-    <label>Tên địa điểm<input required maxLength={150} value={draft.venue} onChange={(e) => update({ venue: e.target.value })} /></label>
-    <label>Địa chỉ đầy đủ<textarea required maxLength={500} value={draft.address} onChange={(e) => update({ address: e.target.value })} /></label>
-    <label>Liên kết Google Maps<input type="url" value={draft.mapsUrl} onChange={(e) => update({ mapsUrl: e.target.value })} /></label>
-    <button className="button button-outline" type="button" disabled={resolving} onClick={() => void resolveMap()}>{resolving ? "Đang cập nhật bản đồ…" : "Cập nhật bản đồ"}</button>
-    {resolving && <p role="status">Đang tìm địa điểm trên Google Maps…</p>}
-    {mapNotice && <p role="status">{mapNotice}</p>}
+    <label><T text={"Tên sự kiện"} /><input required maxLength={150} value={displayed.title} onChange={(e) => update({ title: e.target.value, customText: { ...draft.customText, title: true } })} /></label>
+    <label><T text={"Loại sự kiện"} /><select value={draft.kind} onChange={(e) => update({ kind: eventSchema.shape.kind.parse(e.target.value) })}>{Object.entries({ engagement: "Lễ đính hôn", bride: "Lễ nhà gái", groom: "Lễ nhà trai", reception: "Tiệc cưới", custom: "Sự kiện riêng" }).map(([id, name]) => <option value={id} key={id}><T text={name} /></option>)}</select></label>
+    <label><T text={"Gia đình"} /><select value={draft.family} onChange={(e) => update({ family: eventSchema.shape.family.parse(e.target.value) })}><option value="bride"><T text={"Nhà gái"} /></option><option value="groom"><T text={"Nhà trai"} /></option><option value="both"><T text={"Hai gia đình"} /></option></select></label>
+    <label><T text={"Ngày giờ buổi lễ"} /><input type="datetime-local" required value={date} onChange={(e) => { cancelMap(); setDate(e.target.value); setNotice(""); }} /></label>
+    <label><T text={"Tên địa điểm"} /><input required maxLength={150} value={displayed.venue} onChange={(e) => update({ venue: e.target.value, customText: { ...draft.customText, venue: true } })} /></label>
+    <label><T text={"Địa chỉ đầy đủ"} /><textarea required maxLength={500} value={draft.address} onChange={(e) => update({ address: e.target.value })} /></label>
+    <label><T text={"Liên kết Google Maps"} /><input type="url" value={draft.mapsUrl} onChange={(e) => update({ mapsUrl: e.target.value })} /></label>
+    <button className="button button-outline" type="button" disabled={resolving} onClick={() => void resolveMap()}><T text={resolving ? "Đang cập nhật bản đồ…" : "Cập nhật bản đồ"} /></button>
+    {resolving && <p role="status"><T text={"Đang tìm địa điểm trên Google Maps…"} /></p>}
+    {mapNotice && <p role="status"><T text={mapNotice} /></p>}
     <button className="button button-outline" type="button" aria-expanded={mapPreview} onClick={() => {
       const parsed = eventSchema.safeParse(draft); if (!parsed.success) { setError(parsed.error.issues[0].message); return; }
       setError(""); setMapPreview(!mapPreview);
-    }}><MapPin size={16} aria-hidden="true" />Xem bản đồ &amp; chỉ đường</button>
+    }}><MapPin size={16} aria-hidden="true" /><T text="Xem bản đồ & chỉ đường" /></button>
     {mapPreview && <section className="editor-event-map-preview" aria-label={`Bản đồ ${draft.venue}`}>
-      <strong>{draft.venue}</strong><p>{draft.address}</p>
-      {draft.embedUrl ? <iframe className="editor-map-preview" title={`Xem trước bản đồ ${draft.venue}`} src={draft.embedUrl} loading="lazy" referrerPolicy="no-referrer" /> : <p role="status">Chưa có URL nhúng. Chỉ đường vẫn hoạt động.</p>}
-      <a className="button button-outline" href={directionsUrl(draft)} target="_blank" rel="noopener noreferrer"><Navigation size={16} aria-hidden="true" />Chỉ đường</a>
+      <strong>{displayed.venue}</strong><p>{draft.address}</p>
+      {draft.embedUrl ? <iframe className="editor-map-preview" title={`Xem trước bản đồ ${draft.venue}`} src={draft.embedUrl} loading="lazy" referrerPolicy="no-referrer" /> : <p role="status"><T text={"Chưa có URL nhúng. Chỉ đường vẫn hoạt động."} /></p>}
+      <a className="button button-outline" href={directionsUrl(draft)} target="_blank" rel="noopener noreferrer"><Navigation size={16} aria-hidden="true" /><T text={"Chỉ đường"} /></a>
     </section>}
-    <button className="button" type="submit">Lưu buổi lễ</button>
-    {error && <p role="alert" className="form-error">{error}</p>}{notice && <p role="status">{notice}</p>}
+    <button className="button" type="submit"><T text={"Lưu buổi lễ"} /></button>
+    {error && <p role="alert" className="form-error"><T text={error} /></p>}{notice && <p role="status"><T text={notice} /></p>}
   </form>;
 }
 
-function SortablePhoto({ photo, index, length, update, move, remove, replace, select }: { photo: GalleryImage; index: number; length: number; update: (patch: Partial<GalleryImage>) => void; move: (offset: number) => void; remove: () => void; replace: (file: File) => void; select: () => void }) {
+function SortablePhoto({ photo, index, length, update, move, remove, replace, select, locale }: { photo: GalleryImage; index: number; length: number; update: (patch: Partial<GalleryImage>) => void; move: (offset: number) => void; remove: () => void; replace: (file: File) => void; select: () => void; locale: "vi" | "en" }) {
+  const { t } = useAppLocale();
+  const displayed = localizeDefaultPhoto(photo, locale);
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({ id: photo.id });
   return <details ref={setNodeRef} className="module-photo-editor" style={{ transform: CSS.Transform.toString(transform), transition }}>
-    <summary onClick={select}><span className="gallery-settings-thumb"><ModulePhoto image={photo} /></span><span className="gallery-settings-photo-text"><strong>Ảnh {index + 1}</strong><span>{photo.caption || photo.alt}</span></span><ChevronDown size={16} aria-hidden="true" /></summary>
-    <div className="gallery-settings-photo-fields"><div className="module-editor-actions"><button type="button" className="gallery-drag-handle" {...attributes} {...listeners} aria-label={`Kéo ảnh ${index + 1} để sắp xếp`} title="Kéo sắp xếp"><GripVertical size={16} /></button><button type="button" aria-label="Lên" title="Đưa ảnh lên" disabled={index === 0} onClick={() => move(-1)}><ArrowUp size={16} /></button><button type="button" aria-label="Xuống" title="Đưa ảnh xuống" disabled={index === length - 1} onClick={() => move(1)}><ArrowDown size={16} /></button><button type="button" aria-label="Xóa ảnh" title="Xóa ảnh" onClick={remove}><Trash2 size={16} /></button></div>
-    <label>Thay ảnh<input type="file" accept={IMAGE_ACCEPT} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) replace(file); }} /></label>
-    <label>Chú thích<input maxLength={300} value={photo.caption} onChange={(e) => update({ caption: e.target.value })} /></label>
-    <label>Văn bản thay thế<input required maxLength={250} value={photo.alt} onChange={(e) => update({ alt: e.target.value })} /></label>
-    <label>Cách cắt ảnh<select value={photo.crop} onChange={(e) => update({ crop: e.target.value === "cover" ? "cover" : "contain" })}><option value="cover">Lấp đầy khung, cắt theo tiêu điểm</option><option value="contain">Giữ toàn bộ ảnh</option></select></label>
-    <label>Tiêu điểm ngang: {photo.focalX}%<input type="range" min={0} max={100} value={photo.focalX} onChange={(e) => update({ focalX: Number(e.target.value) })} /></label>
-    <label>Tiêu điểm dọc: {photo.focalY}%<input type="range" min={0} max={100} value={photo.focalY} onChange={(e) => update({ focalY: Number(e.target.value) })} /></label>
-    <label>Tỷ lệ ảnh: {photo.aspectRatio}<input type="range" min={0.4} max={2.5} step={0.05} value={photo.aspectRatio} onChange={(e) => update({ aspectRatio: Number(e.target.value) })} /></label>
+    <summary onClick={select}><span className="gallery-settings-thumb"><ModulePhoto image={displayed} /></span><span className="gallery-settings-photo-text"><strong><T text={"Ảnh"} /> {index + 1}</strong><span>{photo.caption || displayed.alt}</span></span><ChevronDown size={16} aria-hidden="true" /></summary>
+    <div className="gallery-settings-photo-fields"><div className="module-editor-actions"><button type="button" className="gallery-drag-handle" {...attributes} {...listeners} aria-label={`Kéo ảnh ${index + 1} để sắp xếp`} title={t("Kéo sắp xếp")}><GripVertical size={16} /></button><button type="button" aria-label={t("Lên")} title={t("Đưa ảnh lên")} disabled={index === 0} onClick={() => move(-1)}><ArrowUp size={16} /></button><button type="button" aria-label={t("Xuống")} title={t("Đưa ảnh xuống")} disabled={index === length - 1} onClick={() => move(1)}><ArrowDown size={16} /></button><button type="button" aria-label={t("Xóa ảnh")} title={t("Xóa ảnh")} onClick={remove}><Trash2 size={16} /></button></div>
+    <label><T text={"Thay ảnh"} /><input type="file" accept={IMAGE_ACCEPT} onChange={(e) => { const file = e.target.files?.[0]; e.target.value = ""; if (file) replace(file); }} /></label>
+    <label><T text={"Chú thích"} /><input maxLength={300} value={photo.caption} onChange={(e) => update({ caption: e.target.value })} /></label>
+    <label><T text={"Văn bản thay thế"} /><input required maxLength={250} value={displayed.alt} onChange={(e) => update({ alt: e.target.value, customText: { ...photo.customText, alt: true } })} /></label>
+    <label><T text={"Cách cắt ảnh"} /><select value={photo.crop} onChange={(e) => update({ crop: e.target.value === "cover" ? "cover" : "contain" })}><option value="cover"><T text={"Lấp đầy khung, cắt theo tiêu điểm"} /></option><option value="contain"><T text={"Giữ toàn bộ ảnh"} /></option></select></label>
+    <label><T text={"Tiêu điểm ngang:"} /> {photo.focalX}%<input type="range" min={0} max={100} value={photo.focalX} onChange={(e) => update({ focalX: Number(e.target.value) })} /></label>
+    <label><T text={"Tiêu điểm dọc:"} /> {photo.focalY}%<input type="range" min={0} max={100} value={photo.focalY} onChange={(e) => update({ focalY: Number(e.target.value) })} /></label>
+    <label><T text={"Tỷ lệ ảnh:"} /> {photo.aspectRatio}<input type="range" min={0.4} max={2.5} step={0.05} value={photo.aspectRatio} onChange={(e) => update({ aspectRatio: Number(e.target.value) })} /></label>
     </div>
   </details>;
 }
 
 const galleryLayoutIcons = { grid: Grid2X2, masonry: LayoutGrid, carousel: GalleryHorizontal, polaroid: ImageIcon, filmstrip: Film, scrapbook: Images, editorial: Columns3, slideshow: RectangleHorizontal } satisfies Record<(typeof galleryLayouts)[number], typeof Grid2X2>;
 
-export function GallerySettingsPanel({ value, onChange, slug, onSelectImage }: { value: ResolvedWeddingDocument; onChange: (value: WeddingDocument) => boolean; slug: TemplateSlug; onSelectImage?: (id: string) => void }) {
+export function GallerySettingsPanel({ value, onChange, slug, onSelectImage, contentLocale = "vi" }: { value: ResolvedWeddingDocument; onChange: (value: WeddingDocument) => boolean; slug: TemplateSlug; onSelectImage?: (id: string) => void; contentLocale?: "vi" | "en" }) {
+  const { t } = useAppLocale();
   const [error, setError] = useState("");
   const uploads = useImageUploads();
   const advanced = useRef<HTMLDetailsElement>(null);
@@ -190,47 +199,47 @@ export function GallerySettingsPanel({ value, onChange, slug, onSelectImage }: {
     });
   };
   const reorder = ({ active, over }: DragEndEvent) => { if (over && active.id !== over.id) onChange({ ...value, galleryImages: reorderItems(images, String(active.id), String(over.id)) }); };
-  return <div className="module-editor-fields gallery-settings"><h3>Album ảnh cưới <span className="gallery-mobile-count">{images.length}/{limit} ảnh</span></h3>
-    <p className="form-hint">JPEG, PNG, WebP, HEIC/HEIF có quyền sử dụng, tối đa 50 MB / ảnh. Ảnh lớn tự động tối ưu xuống cạnh dài tối đa 2560 pixel; không cắt ảnh gốc. Kéo ảnh vào vùng tải lên hoặc dùng nút chọn tệp.</p>
-    <label>Giới hạn ảnh theo gói<select value={limit} onChange={(e) => {
+  return <div className="module-editor-fields gallery-settings"><h3><T text={"Album ảnh cưới"} /> <span className="gallery-mobile-count">{images.length}/{limit} <T text={"ảnh"} /></span></h3>
+    <p className="form-hint"><T text="JPEG, PNG, WebP, HEIC/HEIF có quyền sử dụng, tối đa 50 MB / ảnh. Ảnh lớn tự động tối ưu xuống cạnh dài tối đa 2560 pixel; không cắt ảnh gốc. Kéo ảnh vào vùng tải lên hoặc dùng nút chọn tệp." /></p>
+    <label><T text={"Giới hạn ảnh theo gói"} /><select value={limit} onChange={(e) => {
       const selected = publishingPackages.find((plan) => plan.photoLimit === Number(e.target.value));
       if (!selected) { setError("Gói ảnh không hợp lệ."); return; }
       selectLimit(selected.photoLimit, "manual");
-    }}>{publishingPackages.map((plan) => <option key={plan.id} value={plan.photoLimit}>{plan.name} · {plan.photoLimit} ảnh</option>)}</select></label>
-    <p className="form-hint">Giới hạn mặc định của mẫu: {defaultLimit} ảnh.</p>
-    <button type="button" onClick={() => selectLimit(defaultLimit, "default")}>Khôi phục giới hạn mặc định</button>
-    <ImageUploadQueue queue={uploads} />{error && <p role="alert" className="form-error">{error}</p>}
-    <div className="gallery-settings-control"><span>Bố cục album</span><div className="gallery-layout-options" role="group" aria-label="Bố cục album">{galleryLayouts.map((layout) => { const Icon = galleryLayoutIcons[layout]; return <button type="button" key={layout} aria-pressed={settings.layout === layout} onClick={() => onChange({ ...value, gallerySettings: { ...settings, layout } })}><Icon size={18} aria-hidden="true" /><span>{galleryLayoutLabels[layout]}</span></button>; })}</div></div>
-    <details ref={advanced} className="gallery-advanced-settings" open><summary>Cài đặt album nâng cao</summary><div>
-    <div className="gallery-settings-control"><span>Số cột trên máy tính</span><div className="gallery-settings-segment" role="group" aria-label="Số cột trên máy tính">{[1, 2, 3, 4].map((columns) => <button type="button" key={columns} aria-pressed={settings.columns === columns} onClick={() => onChange({ ...value, gallerySettings: { ...settings, columns } })}>{columns}</button>)}</div></div>
-    <label>Tỷ lệ chung<select value={settings.aspectRatio ?? ""} onChange={(e) => onChange({ ...value, gallerySettings: { ...settings, aspectRatio: e.target.value ? Number(e.target.value) : null } })}><option value="">Theo từng ảnh</option><option value="0.75">Dọc 3:4</option><option value="1">Vuông 1:1</option><option value="1.5">Ngang 3:2</option><option value="1.7778">Điện ảnh 16:9</option></select></label>
-    <label><span className="entitlement-control-heading">Hiệu ứng ảnh {settings.animation === "profile" ? <EffectEntitlementLabel kind="animation" id={templateAnimationProfiles[slug].photo.preset} /> : <EffectEntitlementLabel kind="animation" id={settings.animation} />}</span><select value={settings.animation} onChange={(e) => onChange({ ...value, gallerySettings: { ...settings, animation: value.gallerySettings.animation === e.target.value ? settings.animation : (["profile", "fade-up", "rotate-in", "clip-reveal", "flower-bloom", "none"] as const).find((item) => item === e.target.value) ?? "profile" } })}>{Object.entries({ profile: "Theo mẫu", "fade-up": "Hiện nhẹ", "rotate-in": "Xoay ảnh", "clip-reveal": "Mở khung", "flower-bloom": "Hoa nở", none: "Không hiệu ứng" }).map(([id, label]) => {
+    }}>{publishingPackages.map((plan) => <option key={plan.id} value={plan.photoLimit}>{plan.name} · {plan.photoLimit} <T text={"ảnh"} /></option>)}</select></label>
+    <p className="form-hint"><T text={"Giới hạn mặc định của mẫu:"} /> {defaultLimit} <T text={"ảnh."} /></p>
+    <button type="button" onClick={() => selectLimit(defaultLimit, "default")}><T text={"Khôi phục giới hạn mặc định"} /></button>
+    <ImageUploadQueue queue={uploads} />{error && <p role="alert" className="form-error"><T text={error} /></p>}
+    <div className="gallery-settings-control"><span><T text={"Bố cục album"} /></span><div className="gallery-layout-options" role="group" aria-label={t("Bố cục album")}>{galleryLayouts.map((layout) => { const Icon = galleryLayoutIcons[layout]; return <button type="button" key={layout} aria-pressed={settings.layout === layout} onClick={() => onChange({ ...value, gallerySettings: { ...settings, layout } })}><Icon size={18} aria-hidden="true" /><span><T text={galleryLayoutLabels[layout]} /></span></button>; })}</div></div>
+    <details ref={advanced} className="gallery-advanced-settings" open><summary><T text={"Cài đặt album nâng cao"} /></summary><div>
+    <div className="gallery-settings-control"><span><T text={"Số cột trên máy tính"} /></span><div className="gallery-settings-segment" role="group" aria-label={t("Số cột trên máy tính")}>{[1, 2, 3, 4].map((columns) => <button type="button" key={columns} aria-pressed={settings.columns === columns} onClick={() => onChange({ ...value, gallerySettings: { ...settings, columns } })}>{columns}</button>)}</div></div>
+    <label><T text={"Tỷ lệ chung"} /><select value={settings.aspectRatio ?? ""} onChange={(e) => onChange({ ...value, gallerySettings: { ...settings, aspectRatio: e.target.value ? Number(e.target.value) : null } })}><option value=""><T text={"Theo từng ảnh"} /></option><option value="0.75"><T text={"Dọc 3:4"} /></option><option value="1"><T text={"Vuông 1:1"} /></option><option value="1.5"><T text="Ngang 3:2" /></option><option value="1.7778"><T text={"Điện ảnh 16:9"} /></option></select></label>
+    <label><span className="entitlement-control-heading"><T text={"Hiệu ứng ảnh"} /> {settings.animation === "profile" ? <EffectEntitlementLabel kind="animation" id={templateAnimationProfiles[slug].photo.preset} /> : <EffectEntitlementLabel kind="animation" id={settings.animation} />}</span><select value={settings.animation} onChange={(e) => onChange({ ...value, gallerySettings: { ...settings, animation: value.gallerySettings.animation === e.target.value ? settings.animation : (["profile", "fade-up", "rotate-in", "clip-reveal", "flower-bloom", "none"] as const).find((item) => item === e.target.value) ?? "profile" } })}>{Object.entries({ profile: "Theo mẫu", "fade-up": "Hiện nhẹ", "rotate-in": "Xoay ảnh", "clip-reveal": "Mở khung", "flower-bloom": "Hoa nở", none: "Không hiệu ứng" }).map(([id, label]) => {
       const preset = id === "profile" ? templateAnimationProfiles[slug].photo.preset : id;
       const plan = id === "none" ? null : effectMinimumPlan("animation", preset);
-      return <option key={id} value={id}>{label}{plan ? ` · ${plan.charAt(0).toUpperCase()}${plan.slice(1)}` : ""}</option>;
+      return <option key={id} value={id}><T text={label} />{plan ? ` · ${plan.charAt(0).toUpperCase()}${plan.slice(1)}` : ""}</option>;
     })}</select></label>
-    <section className="gallery-settings-section"><h4>Trình chiếu ảnh</h4>
-    <label className="gallery-settings-check"><input type="checkbox" checked={settings.slideshow} onChange={(e) => onChange({ ...value, gallerySettings: { ...settings, slideshow: e.target.checked } })} /><span>Cho phép khách bật trình chiếu (không tự chạy)</span></label>
-    <div className="gallery-settings-stepper"><span>Giây mỗi ảnh</span><div><button type="button" aria-label="Giảm thời gian mỗi ảnh" disabled={!settings.slideshow || settings.interval <= 3} onClick={() => onChange({ ...value, gallerySettings: { ...settings, interval: settings.interval - 1 } })}><Minus size={16} /></button><output aria-label="Giây mỗi ảnh">{settings.interval}</output><button type="button" aria-label="Tăng thời gian mỗi ảnh" disabled={!settings.slideshow || settings.interval >= 20} onClick={() => onChange({ ...value, gallerySettings: { ...settings, interval: settings.interval + 1 } })}><Plus size={16} /></button></div></div>
+    <section className="gallery-settings-section"><h4><T text={"Trình chiếu ảnh"} /></h4>
+    <label className="gallery-settings-check"><input type="checkbox" checked={settings.slideshow} onChange={(e) => onChange({ ...value, gallerySettings: { ...settings, slideshow: e.target.checked } })} /><span><T text={"Cho phép khách bật trình chiếu (không tự chạy)"} /></span></label>
+    <div className="gallery-settings-stepper"><span><T text={"Giây mỗi ảnh"} /></span><div><button type="button" aria-label={t("Giảm thời gian mỗi ảnh")} disabled={!settings.slideshow || settings.interval <= 3} onClick={() => onChange({ ...value, gallerySettings: { ...settings, interval: settings.interval - 1 } })}><Minus size={16} /></button><output aria-label={t("Giây mỗi ảnh")}>{settings.interval}</output><button type="button" aria-label={t("Tăng thời gian mỗi ảnh")} disabled={!settings.slideshow || settings.interval >= 20} onClick={() => onChange({ ...value, gallerySettings: { ...settings, interval: settings.interval + 1 } })}><Plus size={16} /></button></div></div>
     </section></div></details>
-    <section className="gallery-settings-section"><h4>Ảnh trong album <span>{images.length}/{limit}</span></h4>
-    <label className="gallery-upload-zone" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void upload(Array.from(e.dataTransfer.files)); }}><Plus size={16} aria-hidden="true" /> Thêm ảnh vào album<input aria-label="Thêm nhiều ảnh" disabled={uploads.busy} type="file" multiple accept={IMAGE_ACCEPT} onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void upload(files); }} /></label>
+    <section className="gallery-settings-section"><h4><T text={"Ảnh trong album"} /> <span>{images.length}/{limit}</span></h4>
+    <label className="gallery-upload-zone" onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); void upload(Array.from(e.dataTransfer.files)); }}><Plus size={16} aria-hidden="true" /> <T text={"Thêm ảnh vào album"} /><input aria-label={t("Thêm nhiều ảnh")} disabled={uploads.busy} type="file" multiple accept={IMAGE_ACCEPT} onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ""; void upload(files); }} /></label>
     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={reorder} accessibility={{ screenReaderInstructions: { draggable: "Nhấn phím cách để chọn ảnh. Dùng phím mũi tên để sắp xếp, nhấn phím cách để thả hoặc Escape để hủy." }, announcements: {
       onDragStart: () => "Đã chọn ảnh để sắp xếp.", onDragOver: ({ over }) => over ? `Ảnh đang ở vị trí ${images.findIndex((photo) => photo.id === over.id) + 1} trong ${images.length} ảnh.` : "Ảnh đang ngoài vùng sắp xếp.", onDragEnd: () => "Đã thả ảnh.", onDragCancel: () => "Đã hủy sắp xếp ảnh.",
-    } }}><SortableContext items={images.map((photo) => photo.id)} strategy={rectSortingStrategy}><div className="gallery-photo-list">{images.map((photo, index) => <SortablePhoto key={photo.id} photo={photo} index={index} length={images.length} select={() => onSelectImage?.(photo.id)} update={(patch) => onChange({ ...value, galleryImages: images.map((item) => item.id === photo.id ? { ...photo, ...patch } : item) })} move={(offset) => onChange({ ...value, galleryImages: reorderItems(images, photo.id, images[index + offset].id) })} remove={() => onChange({ ...value, galleryImages: images.filter((item) => item.id !== photo.id) })} replace={(file) => void upload([file], photo.id)} />)}</div></SortableContext></DndContext>
+    } }}><SortableContext items={images.map((photo) => photo.id)} strategy={rectSortingStrategy}><div className="gallery-photo-list">{images.map((photo, index) => <SortablePhoto key={photo.id} locale={contentLocale} photo={photo} index={index} length={images.length} select={() => onSelectImage?.(photo.id)} update={(patch) => onChange({ ...value, galleryImages: images.map((item) => item.id === photo.id ? { ...photo, ...patch } : item) })} move={(offset) => onChange({ ...value, galleryImages: reorderItems(images, photo.id, images[index + offset].id) })} remove={() => onChange({ ...value, galleryImages: images.filter((item) => item.id !== photo.id) })} replace={(file) => void upload([file], photo.id)} />)}</div></SortableContext></DndContext>
     </section>
   </div>;
 }
 const sectionLabels = { hero: "Mở đầu", countdown: "Lịch & đếm ngược", couple: "Cô dâu & chú rể", story: "Chuyện tình", gallery: "Album", events: "Buổi lễ & bản đồ", rsvp: "Xác nhận", guestbook: "Lưu bút", gift: "Quà cưới", closing: "Cảm ơn" };
 export function SectionOrderSettings({ value, onChange, onNavigate }: { value: ResolvedWeddingDocument; onChange: (value: WeddingDocument) => boolean; onNavigate: SectionNavigator }) {
   const order = value.sectionOrder ?? [...weddingSections];
-  return <details className="section-order-settings"><summary>Thứ tự nội dung thiệp</summary>
-    <p className="form-hint">Trang bìa luôn ở đầu. Bật / tắt nội dung trong phần thông tin thiệp.</p>
+  return <details className="section-order-settings"><summary><T text={"Thứ tự nội dung thiệp"} /></summary>
+    <p className="form-hint"><T text={"Trang bìa luôn ở đầu. Bật / tắt nội dung trong phần thông tin thiệp."} /></p>
     <div className="section-order-list">
-      <div className="section-order-row"><span className="section-order-number">1</span><button type="button" className="section-order-name" onClick={() => onNavigate("hero")}>{sectionLabels.hero}</button><span className="section-order-fixed"><LockKeyhole size={14} aria-hidden="true" /> Cố định</span></div>
+      <div className="section-order-row"><span className="section-order-number">1</span><button type="button" className="section-order-name" onClick={() => onNavigate("hero")}>{sectionLabels.hero}</button><span className="section-order-fixed"><LockKeyhole size={14} aria-hidden="true" /> <T text={"Cố định"} /></span></div>
       {order.filter((section) => section !== "hero").map((section, index, sections) => <div className="section-order-row" key={section}>
         <span className="section-order-number">{index + 2}</span>
-        <button type="button" className="section-order-name" onClick={() => onNavigate(section)}>{sectionLabels[section]}</button>
+        <button type="button" className="section-order-name" onClick={() => onNavigate(section)}><T text={sectionLabels[section]} /></button>
         <div className="section-order-controls">
           <button type="button" aria-label={`Đưa ${sectionLabels[section]} lên`} title={`Đưa ${sectionLabels[section]} lên`} disabled={index === 0} onClick={() => { const next = [...order]; const from = next.indexOf(section); const to = next.indexOf(sections[index - 1]); [next[from], next[to]] = [next[to], next[from]]; onChange({ ...value, sectionOrder: next }); }}><ChevronUp size={16} aria-hidden="true" /></button>
           <button type="button" aria-label={`Đưa ${sectionLabels[section]} xuống`} title={`Đưa ${sectionLabels[section]} xuống`} disabled={index === sections.length - 1} onClick={() => { const next = [...order]; const from = next.indexOf(section); const to = next.indexOf(sections[index + 1]); [next[from], next[to]] = [next[to], next[from]]; onChange({ ...value, sectionOrder: next }); }}><ChevronDown size={16} aria-hidden="true" /></button>

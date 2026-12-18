@@ -1,0 +1,20 @@
+.language-flag { display: block; flex: none; width: 20px; height: 14px; border-radius: 2px; box-shadow: 0 0 0 1px #30272a1a; }
+.editor-top-actions .editor-language .header-language-trigger { min-height: 40px; padding: 0 9px; gap: 6px; border: 1px solid #ded0cd; border-radius: 5px; background: #fff; color: #5c4246; }
+.editor-top-actions .editor-language .header-language-trigger:is(:hover, [aria-expanded="true"]) { border-color: #bf9698; background: #f8efed; }
+.editor-top-actions .editor-language .header-language-panel button { justify-content: flex-start; min-height: 44px; padding: 8px 10px; white-space: nowrap; }
+.editor-language .header-language-panel .language-flag { margin-left: 0; }
+.editor-language .header-language-panel button svg:not(.language-flag) { color: #792e3d; }
+.invitation-locale-switcher { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); z-index: 110; display: inline-flex; gap: 2px; padding: 2px; border: 1px solid #e6d5d0; border-radius: 999px; background: #fffdfbf0; color: #5c4246; box-shadow: 0 2px 10px #4023281a; font: 600 12px/1 var(--font-body), Arial, sans-serif; backdrop-filter: blur(8px); }
+.invitation-locale-switcher button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 30px; padding: 4px 8px; border: 1px solid transparent; border-radius: 999px; background: transparent; color: inherit; font: inherit; cursor: pointer; transition: background .2s, border-color .2s, color .2s; }
+.invitation-locale-switcher button:hover { background: #f8efed; }
+.invitation-locale-switcher button[aria-pressed="true"] { border-color: #792e3d; background: #f7e9e7; color: #792e3d; }
+.invitation-locale-switcher button:focus-visible { outline: 2px solid #792e3d; outline-offset: 2px; }
+.demo-toolbar ~ .invitation-theme .invitation-locale-switcher { top: calc(72px + env(safe-area-inset-top, 0px)); }
+.locale-error { position: fixed; bottom: 16px; left: 16px; z-index: 2147483647; max-width: calc(100vw - 32px); padding: 12px; background: #fff; color: #a33a45; border: 1px solid #a33a45; }
+@media (max-width: 767px) {
+  .editor-top-actions .editor-language .header-language-trigger { min-height: 44px; padding-inline: 4px; gap: 4px; }
+  .editor-language .header-language-panel { left: auto; right: 0; }
+  .invitation-locale-switcher button { min-width: 52px; min-height: 44px; }
+}
+@media (max-width: 360px) { .editor-language .header-language-panel { left: 0; right: auto; } }
+@media (prefers-reduced-motion: reduce) { .invitation-locale-switcher button { transition: none; } }

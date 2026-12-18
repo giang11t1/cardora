@@ -5,6 +5,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { subscribeMusicLibrary, type WeddingMusicSettings } from "../../../lib/wedding-audio.ts";
 import { MusicPlayback, musicRouteEligible, musicSessions, publishMusicRoute, type MusicSession, type PlaybackState } from "./playback.ts";
 import "./music.css";
+import { useInvitationLocale } from "@/components/i18n/LocaleProvider";
 
 export interface WeddingMusicPlayerProps { settings: WeddingMusicSettings; openingLocked?: boolean; published?: boolean }
 
@@ -19,6 +20,7 @@ export function MusicRouteLifecycle() {
 }
 
 export function WeddingMusicPlayer({ settings, openingLocked = false, published = false }: WeddingMusicPlayerProps) {
+  const { t } = useInvitationLocale();
   const locked = useRef(openingLocked);
   const openingRequested = useRef(false);
   const engine = useRef<MusicPlayback | null>(null);
@@ -142,13 +144,13 @@ export function WeddingMusicPlayer({ settings, openingLocked = false, published 
   }, [eligible, settings.trackId, revision]);
   useEffect(() => { engine.current?.configure(settings.volume, settings.loop); }, [settings.volume, settings.loop]);
   if (!eligible) return null;
-  return <aside className="music-control wedding-music music-icon-only" aria-label="Nhạc nền thiệp cưới" hidden={openingLocked}>
+  return <aside className="music-control wedding-music music-icon-only" aria-label={t("Nhạc nền thiệp cưới")} hidden={openingLocked}>
     <button type="button" className="wedding-music-toggle" onClick={() => toggle()} aria-pressed={state.playing}
-      aria-label={state.playing ? "Tắt nhạc nền" : "Bật nhạc nền"} aria-busy={state.loading}
-      title={state.error || (state.playing ? "Tạm dừng nhạc" : "Chạm để phát nhạc")}>
+      aria-label={t(state.playing ? "Tắt nhạc nền" : "Bật nhạc nền")} aria-busy={state.loading}
+      title={t(state.error || (state.playing ? "Tạm dừng nhạc" : "Chạm để phát nhạc"))}>
       <span className={`wedding-music-disc${state.playing ? " is-playing" : ""}`} aria-hidden="true">♪</span>
     </button>
-    <span className="hy-music-sr-only" role="status">{state.error || (state.loading ? "Đang tải nhạc…" : state.playing ? "Đang phát nhạc nền" : "Chạm nút đĩa nhạc để phát")}</span>
+    <span className="hy-music-sr-only" role="status">{t(state.error || (state.loading ? "Đang tải nhạc…" : state.playing ? "Đang phát nhạc nền" : "Chạm nút đĩa nhạc để phát"))}</span>
   </aside>;
 }
 

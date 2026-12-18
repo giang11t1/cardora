@@ -170,3 +170,57 @@ test("legacy editor refresh recognizes only the exact original protected payment
   original = { ...protectedRow, updated_at: "2026-12-16T00:00:00Z" };
   assert.equal((await get()).publishedRevision, updatedAt);
 });
+
+test("editor bilingual capability is derived from the owned paid Luxury invitation, not request parameters", async () => {
+  const filters = [];
+  let entitlement = { package_id: "premium", status: "active", expires_at: "2099-01-01" };
+  let orders = [{ id: "paid-order" }];
+  let authenticated = true;
+  const row = { id, status: "draft", wedding_slug: null, updated_at: updatedAt, draft_revision: updatedAt, published_revision: null };
+  const chain = (table, data) => {
+    const query = {
+      select: () => query,
+      eq: (column, value) => { filters.push([table, column, value]); return query; },
+      not: (column, operator, value) => { filters.push([table, column, operator, value]); return query; },
+      limit: async () => ({ data: orders, error: null }),
+      maybeSingle: async () => ({ data, error: null }),
+    };
+    return query;
+  };
+  const client = {
+    auth: { getUser: async () => ({ data: { user: authenticated ? { id: owner } : null }, error: null }) },
+    from: (table) => chain(table, row),
+  };
+  const admin = { from: (table) => chain(table, entitlement) };
+  const dependencies = {
+    zod: { z }, "@/lib/supabase/server": { serverSupabase: async () => client }, "@/lib/supabase/admin": { adminSupabase: () => admin },
+    "@/lib/invitation-publication": { publicationStateSchema },
+    "@/lib/cloud-invitation": { cloudRowSchema: z.any(), canonicalJson: JSON.stringify },
+    "@/lib/effective-invitation": { resolveEffectiveInvitation: (value) => value },
+  };
+  const code = ts.transpileModule(readFileSync(new URL("../src/app/api/invitations/[invitationId]/publication/route.ts", import.meta.url), "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  }).outputText;
+  const module = { exports: {} };
+  vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((name) => {
+    if (!(name in dependencies)) throw new Error(`Unexpected dependency ${name}`);
+    return dependencies[name];
+  }, module, module.exports);
+  const get = () => module.exports.GET(new Request("http://localhost?bilingual=true&locale=en"), params);
+  assert.equal((await (await get()).json()).bilingual, false);
+  entitlement = { ...entitlement, package_id: "luxury" };
+  orders = [];
+  assert.equal((await (await get()).json()).bilingual, false);
+  orders = [{ id: "paid-order" }];
+  assert.equal((await (await get()).json()).bilingual, true);
+  assert.ok(filters.some((entry) => entry.join(":") === `invitations:owner_id:${owner}`));
+  for (const [column, value] of [["user_id", owner], ["invitation_id", id], ["plan_key", "luxury"], ["status", "paid"], ["fulfillment_status", "completed"]]) {
+    assert.ok(filters.some((entry) => entry.join(":") === `payment_orders:${column}:${value}`));
+  }
+  entitlement = { ...entitlement, status: "revoked" };
+  assert.equal((await (await get()).json()).bilingual, false);
+  entitlement = { ...entitlement, status: "active", expires_at: "2000-01-01" };
+  assert.equal((await (await get()).json()).bilingual, false);
+  authenticated = false;
+  assert.equal((await get()).status, 401);
+});

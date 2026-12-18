@@ -7,8 +7,10 @@ import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { visibleGiftRecipients, type GiftSettings } from "@/lib/wedding-gifts";
 import { WeddingGiftRecipientCard } from "./WeddingGiftRecipientCard";
+import { useInvitationLocale, T } from "@/components/i18n/LocaleProvider";
 
 export function WeddingGiftDialog({ settings, demo, preview = false, close, opener }: { settings: GiftSettings; demo: boolean; preview?: boolean; close: () => void; opener: RefObject<HTMLButtonElement | null> }) {
+  const { t } = useInvitationLocale();
   const dialog = useRef<HTMLDialogElement>(null);
   const recipients = preview
     ? (["bride", "groom"] as const).filter((side) => settings.recipients[side].enabled)
@@ -96,7 +98,7 @@ export function WeddingGiftDialog({ settings, demo, preview = false, close, open
       if (trigger?.isConnected) trigger.focus({ preventScroll: true });
     };
   }, [opener]);
-  return createPortal(<dialog ref={dialog} className={`wedding-gift-dialog gift-style-${settings.style}${settings.animation ? " gift-dialog-animated" : ""}`} aria-label="Hộp quà mừng cưới"
+  return createPortal(<dialog ref={dialog} className={`wedding-gift-dialog gift-style-${settings.style}${settings.animation ? " gift-dialog-animated" : ""}`} aria-label={t("Hộp quà mừng cưới")}
     onKeyDown={(event) => {
       if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); return; }
       if (event.key !== "Tab") return;
@@ -110,11 +112,11 @@ export function WeddingGiftDialog({ settings, demo, preview = false, close, open
       const rect = event.currentTarget.getBoundingClientRect();
       if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) close();
     }}>
-    <button className="gift-dialog-close" type="button" autoFocus aria-label="Đóng hộp quà" onClick={close}><X size={21} /></button>
+    <button className="gift-dialog-close" type="button" autoFocus aria-label={t("Đóng hộp quà")} onClick={close}><X size={21} /></button>
     <div className="gift-dialog-content">
     <header className="gift-dialog-header"><div><InvitationText as="h2" textId="gift.dialog-heading" binding="gift:heading">{settings.heading}</InvitationText><InvitationText as="p" textId="gift.dialog-description" binding="gift:description">{settings.description}</InvitationText></div></header>
     {demo && <InvitationText as="p" textId="gift.dialog-demo" className="gift-demo-notice">Bản trải nghiệm · Thông tin minh họa, không thanh toán.</InvitationText>}
-    {preview && recipients.length === 0 && <p className="gift-demo-placeholder">Bật người nhận và thêm thông tin, ảnh QR để hoàn thiện hộp quà.</p>}
+    {preview && recipients.length === 0 && <p className="gift-demo-placeholder"><T text="Bật người nhận và thêm thông tin, ảnh QR để hoàn thiện hộp quà." /></p>}
     <div className="gift-recipient-grid">{recipients.map((side) => <WeddingGiftRecipientCard key={side} recipient={settings.recipients[side]} side={side} demo={demo} preview={preview} />)}</div>
     </div>
   </dialog>, document.body);

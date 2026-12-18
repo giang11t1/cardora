@@ -60,8 +60,8 @@ export const plans = publishingPackages.map((plan) => ({
   popular: plan.id === "premium",
 }));
 
-export function currency(value: number) {
-  return new Intl.NumberFormat("vi-VN").format(value) + "đ";
+export function currency(value: number, locale: "vi" | "en" = "vi") {
+  return locale === "en" ? new Intl.NumberFormat("en-US", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(value) : new Intl.NumberFormat("vi-VN").format(value) + "đ";
 }
 
 export function getTemplate(slug: string) {

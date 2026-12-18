@@ -1,0 +1,15 @@
+export const invitationStatusDictionary: Record<string, string> = {
+  "Không tìm thấy thiệp": "Invitation not found",
+  "Đang mở thiệp…": "Opening the invitation…",
+  "Thiệp mời đã hết thời hạn hiển thị": "This invitation has expired",
+  "Cảm ơn bạn đã ghé thăm. Vui lòng liên hệ chủ thiệp để biết thêm thông tin.": "Thank you for visiting. Please contact the hosts for more information.",
+  "Lời mời này chưa có ở đây.": "This invitation is not available.",
+  "Vui lòng kiểm tra lại đường dẫn hoặc liên hệ chủ thiệp.": "Please check the link or contact the hosts.",
+  "Không mở được bản nháp.": "Unable to open the draft.",
+  "Bản nháp không có trên thiết bị này hoặc không thuộc mẫu đã chọn.": "This draft is not available on this device or does not belong to the selected template.",
+  "Đang mở bản nháp trên thiết bị…": "Opening the draft on this device…",
+  "Về bộ sưu tập": "Back to templates",
+  "Xóa bản lưu": "Clear saved draft",
+  "Xóa trang bìa lỗi": "Clear invalid cover",
+  "Trang bìa tùy chỉnh · Bản demo": "Custom cover · Demo",
+};

@@ -8,14 +8,16 @@ import { useDetailVariant, useVariantFrame } from "./template-theme";
 import { themeHref } from "@/lib/template-themes";
 import { TemplatePreviewControls } from "./TemplatePreviewControls";
 import { TemplateEntitlementLabel } from "../PlanEntitlementLabel";
+import { T, useAppLocale } from "../i18n/LocaleProvider";
 
 const subscribe = () => () => {};
 export function DetailLivePreview({ template }: { template: TemplateInfo }) {
   const ready = useSyncExternalStore(subscribe, () => true, () => false);
-  return ready ? <LivePreview key={template.slug} template={template} /> : <div className="detail-live-preview detail-live-placeholder" role="status">Đang mở lời mời…</div>;
+  return ready ? <LivePreview key={template.slug} template={template} /> : <div className="detail-live-preview detail-live-placeholder" role="status"><T text="Đang mở lời mời…" /></div>;
 }
 
 function LivePreview({ template }: { template: TemplateInfo }) {
+  const { t } = useAppLocale();
   const frame = useRef<HTMLIFrameElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const inView = useRef(false);
@@ -57,11 +59,11 @@ function LivePreview({ template }: { template: TemplateInfo }) {
     };
   }, [session, send, template.slug]);
   const loaded = () => { send("ping"); send(inView.current ? "visible" : "hidden"); };
-  return <div className="detail-live-preview" ref={stage} aria-label={`Xem trước trực tiếp ${template.name}`}>
-    {session && <iframe ref={frame} src={`/demo/${template.slug}?embed=true&previewSession=${session}&cinematic=true`} title={`Thiệp trực tiếp ${template.name}`} allow="autoplay" onLoad={loaded} onError={() => setFailed(true)} />}
+  return <div className="detail-live-preview" ref={stage} aria-label={`${t("Xem trước trực tiếp")} ${template.name}`}>
+    {session && <iframe ref={frame} src={`/demo/${template.slug}?embed=true&previewSession=${session}&cinematic=true`} title={`${t("Thiệp trực tiếp")} ${template.name}`} allow="autoplay" onLoad={loaded} onError={() => setFailed(true)} />}
     <TemplateEntitlementLabel id={template.slug} overlay />
     <TemplatePreviewControls state={state} send={send} demoUrl={themeHref(demoUrl(template.slug, { readOnly: true }), variant)} />
-    {!state && !failed && <div className="detail-live-status" role="status">Đang mở lời mời…</div>}
-    {failed && <div className="detail-live-status" role="alert">Chưa mở được lời mời. <button onClick={() => { setState(null); setFailed(false); setSession(crypto.randomUUID()); }}>Thử lại</button> <a href={themeHref(demoUrl(template.slug, { readOnly: true, returnTo: themeHref(`/templates/${template.slug}`, variant) }), variant)}>Mở demo</a></div>}
+    {!state && !failed && <div className="detail-live-status" role="status"><T text="Đang mở lời mời…" /></div>}
+    {failed && <div className="detail-live-status" role="alert"><T text="Chưa mở được lời mời." /> <button onClick={() => { setState(null); setFailed(false); setSession(crypto.randomUUID()); }}><T text="Thử lại" /></button> <a href={themeHref(demoUrl(template.slug, { readOnly: true, returnTo: themeHref(`/templates/${template.slug}`, variant) }), variant)}><T text="Mở demo" /></a></div>}
   </div>;
 }

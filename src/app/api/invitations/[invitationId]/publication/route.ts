@@ -52,11 +52,23 @@ export async function GET(_request: Request, { params }: { params: Promise<{ inv
     }
   }
   const plan = z.enum(["basic", "premium", "luxury"]).safeParse(entitlement.data?.package_id);
+  let bilingual = false;
+  if (plan.success && plan.data === "luxury" && entitlement.data?.status === "active"
+    && Number.isFinite(Date.parse(entitlement.data.expires_at)) && Date.parse(entitlement.data.expires_at) > Date.now()) {
+    const orders = await admin.from("payment_orders").select("id")
+      .eq("user_id", user.id).eq("invitation_id", invitationId).eq("plan_key", "luxury")
+      .eq("status", "paid").eq("fulfillment_status", "completed").not("paid_at", "is", null).not("fulfilled_at", "is", null).limit(1);
+    if (orders.error) {
+      console.error("[publication state] Bilingual entitlement verification failed", { code: orders.error.code });
+      return Response.json({ error: "Không kiểm tra được quyền sử dụng ngôn ngữ thiệp." }, { status: 503, headers });
+    }
+    bilingual = !!orders.data?.length;
+  }
   const parsed = publicationStateSchema.safeParse({
     invitationId, status: invitation.data.status, slug: invitation.data.wedding_slug,
     updatedAt: invitation.data.updated_at, draftRevision: invitation.data.draft_revision,
     publishedRevision, plan: plan.success ? plan.data : null,
-    expiresAt: entitlement.data?.expires_at ?? null, paid: !!entitlement.data,
+    expiresAt: entitlement.data?.expires_at ?? null, paid: !!entitlement.data, bilingual,
     expired: !!entitlement.data && (entitlement.data.status !== "active" || !plan.success
       || !Number.isFinite(Date.parse(entitlement.data.expires_at)) || Date.parse(entitlement.data.expires_at) <= Date.now()),
   });

@@ -16,5 +16,5 @@ async function DemoPageContent({ params }: { params: Promise<{ template: string 
   return <WeddingDemoRoute template={template} wedding={weddingForTemplate(template)} />;
 }
 export default function DemoPage({ params }: { params: Promise<{ template: string }> }) {
-  return <Suspense fallback={<p role="status">Đang mở lời mời…</p>}><DemoPageContent params={params} /></Suspense>;
+  return <Suspense fallback={null}><DemoPageContent params={params} /></Suspense>;
 }

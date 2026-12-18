@@ -5,6 +5,7 @@ import vm from "node:vm";
 import { createHash, timingSafeEqual } from "node:crypto";
 import ts from "typescript";
 import { z } from "zod";
+import { musicLibrary } from "../src/config/music-library.ts";
 
 function load(path, imports, env) {
   const code = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), {
@@ -132,6 +133,7 @@ test("proxy exempts only the scheduler path from customer authentication", async
     "next/server": { NextResponse: { next: () => ({ cookies: { set() {} }, headers: new Headers() }), json: (body, options) => Response.json(body, options) } },
     "@/lib/supabase/config": { supabaseConfig: () => ({ url: "http://localhost", key: "public" }) },
     "@/lib/admin-authorization": { authorizeAdmin: async () => { adminCalls++; return { status: "forbidden" }; } },
+    "@/config/music-library": { musicLibrary },
   }, {}).proxy;
   const req = (pathname) => ({ nextUrl: { pathname }, cookies: { getAll: () => [] } });
   await proxy(req("/api/cron/payment-recovery"));

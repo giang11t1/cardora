@@ -1,5 +1,7 @@
 "use client";
 
+
+import { T, useAppLocale } from "@/components/i18n/LocaleProvider";
 import { useMemo } from "react";
 import { animationLabels, fallingLabels } from "@/config/animation-presets";
 import { getTemplate } from "@/lib/catalog";
@@ -20,6 +22,7 @@ const moduleLabels: Record<string, string> = {
   map: "Bản đồ",
   guestManagement: "Quản lý khách mời",
   brandingRemoval: "Ẩn thương hiệu",
+  bilingualInvitation: "Thiệp cưới song ngữ Anh – Việt",
 };
 const openingLabels: Record<string, string> = {
   "silk-curtain": "Rèm lụa",
@@ -28,8 +31,17 @@ const openingLabels: Record<string, string> = {
   "illustrated-card": "Thiệp minh họa",
 };
 
-export function reasonLabel(reason: UpgradeReason) {
+export function reasonLabel(reason: UpgradeReason, locale: "vi" | "en" = "vi", t: (source: string) => string = (source) => source) {
   const plan = reason.minimumPlan.charAt(0).toUpperCase() + reason.minimumPlan.slice(1);
+  if (locale === "en") {
+    if (reason.kind === "images") return reason.id === "gallery-plan"
+      ? `An album limit of ${reason.imageCount} photos requires the ${plan} plan.`
+      : `${reason.imageCount} photos require the ${plan} plan.`;
+    if (reason.kind === "template") return `The ${getTemplate(reason.id)?.name ?? reason.id} template requires the ${plan} plan.`;
+    if (reason.kind === "module") return `${t(moduleLabels[reason.id] ?? reason.id)} requires the ${plan} plan.`;
+    const labels = reason.kind === "animation" ? animationLabels : reason.kind === "falling" ? fallingLabels : openingLabels;
+    return `The ${t(labels[reason.id as keyof typeof labels] ?? reason.id)} effect requires the ${plan} plan.`;
+  }
   if (reason.kind === "images") return reason.id === "gallery-plan"
     ? `Giới hạn album ${reason.imageCount} ảnh cần gói ${plan}.`
     : `${reason.imageCount} ảnh cần gói ${plan}.`;
@@ -65,24 +77,25 @@ export function useMinimumPlan({ templateId, content, presentation, draft, readE
 }
 
 export function MinimumPlanIndicator({ result }: { result: ReturnType<typeof useMinimumPlan> }) {
+  const { locale, t } = useAppLocale();
   const imageLimit = getPaymentPlan("luxury").imageLimit;
   const tooManyImages = result && result.requirements.imageCount > imageLimit;
   const plan = result?.minimumPlan && !result.validationIssues.length ? getPaymentPlan(result.minimumPlan) : null;
   const name = plan && plan.key.charAt(0).toUpperCase() + plan.key.slice(1);
-  const label = plan ? `Gói phù hợp: ${name} · ${new Intl.NumberFormat("vi-VN").format(plan.amount)}đ`
-    : tooManyImages ? `Vượt giới hạn ${imageLimit} ảnh` : "Chưa xác định được gói";
+  const label = plan ? `${t("Gói phù hợp:")} ${name} · ${new Intl.NumberFormat("vi-VN").format(plan.amount)}đ`
+    : tooManyImages ? (locale === "en" ? `Exceeds ${imageLimit} photo limit` : `Vượt giới hạn ${imageLimit} ảnh`) : t("Chưa xác định được gói");
 
   return <details className="editor-minimum-plan" data-invalid={!plan || undefined}>
-    <summary><span className="editor-plan-full">{label}</span><span className="editor-plan-mobile">{name ?? (tooManyImages ? "Quá ảnh" : "Chưa rõ")}</span></summary>
+    <summary><span className="editor-plan-full">{label}</span><span className="editor-plan-mobile">{name ?? t(tooManyImages ? "Quá ảnh" : "Chưa rõ")}</span></summary>
     <div className="editor-minimum-plan-tooltip" role="note">
       {tooManyImages
-        ? <p>Thiệp có {result.requirements.imageCount} ảnh, vượt giới hạn {imageLimit} ảnh của gói cao nhất. Hãy giảm số ảnh trước khi xuất bản.</p>
+        ? <p>{locale === "en" ? `This invitation has ${result.requirements.imageCount} photos, exceeding the highest plan's limit of ${imageLimit}. Reduce the number before publishing.` : `Thiệp có ${result.requirements.imageCount} ảnh, vượt giới hạn ${imageLimit} ảnh của gói cao nhất. Hãy giảm số ảnh trước khi xuất bản.`}</p>
         : !plan || !result
-          ? <p>Không thể xác định gói từ dữ liệu hoặc thiết lập hiện tại. Hãy kiểm tra thông tin và thiết lập thiệp.</p>
+          ? <p><T text={"Không thể xác định gói từ dữ liệu hoặc thiết lập hiện tại. Hãy kiểm tra thông tin và thiết lập thiệp."} /></p>
           : result.upgradeReasons.length
-            ? <><p>Gói phù hợp với các tính năng đang dùng:</p><ul>{result.upgradeReasons.map((reason) => <li key={`${reason.kind}:${reason.id}`}>{reasonLabel(reason)}</li>)}</ul></>
-            : <p>Các tính năng hiện tại phù hợp với gói Basic.</p>}
-      <p>Đây là ước tính theo bản đang chỉnh sửa; hệ thống sẽ kiểm tra lại khi xuất bản.</p>
+            ? <><p><T text={"Gói phù hợp với các tính năng đang dùng:"} /></p><ul>{result.upgradeReasons.map((reason) => <li key={`${reason.kind}:${reason.id}`}>{reasonLabel(reason, locale, t)}</li>)}</ul></>
+            : <p><T text={"Các tính năng hiện tại phù hợp với gói Basic."} /></p>}
+      <p><T text={"Đây là ước tính theo bản đang chỉnh sửa; hệ thống sẽ kiểm tra lại khi xuất bản."} /></p>
     </div>
   </details>;
 }

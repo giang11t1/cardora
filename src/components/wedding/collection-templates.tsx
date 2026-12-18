@@ -1,7 +1,8 @@
 
 import { InvitationText } from "./InvitationText";
 import { Heart } from "lucide-react";
-import { formatWeddingDate, invitationAnchor } from "@/lib/wedding";
+import { invitationAnchor } from "@/lib/wedding";
+import { InvitationDate } from "./InvitationDate";
 import { InvitationPhoto as Photo } from "./InvitationPhoto";
 import { AnimatedElement } from "./animation/AnimatedElement";
 import { WeddingCarAnimation } from "./animation/WeddingCarAnimation";
@@ -16,7 +17,7 @@ function Names({ data }: Pick<WeddingTemplateProps, "data">) {
   return <HeroInvitation><h1><InvitationText as="b" textId="hero.groom" binding="groomName" className="hero-editable-text" data-hero-field="groomName">{data.couple.groom.name}</InvitationText><span>&</span><InvitationText as="b" textId="hero.bride" binding="brideName" className="hero-editable-text" data-hero-field="brideName">{data.couple.bride.name}</InvitationText></h1></HeroInvitation>;
 }
 function DateLine({ data }: Pick<WeddingTemplateProps, "data">) {
-  return <><InvitationText as="p" textId="hero.date" binding="date" generated className="collection-date">{formatWeddingDate(data)}</InvitationText><HeroLunarDate date={data.couple.date} /><a className="wedding-hero-link" href={invitationAnchor(data)}><InvitationText textId="hero.action">Cùng chung vui</InvitationText></a></>;
+  return <><InvitationText as="p" textId="hero.date" binding="date" generated className="collection-date"><InvitationDate date={data} /></InvitationText><HeroLunarDate date={data.couple.date} /><a className="wedding-hero-link" href={invitationAnchor(data)}><InvitationText textId="hero.action">Cùng chung vui</InvitationText></a></>;
 }
 function Sections({ data, storageKey }: WeddingTemplateProps) {
   return <WeddingSections data={data} storageKey={storageKey} order={["countdown", "couple", "story", "gallery", "events", "rsvp", "guestbook", "gift", "closing"]} />;

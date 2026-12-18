@@ -4,6 +4,7 @@ import { createContext, Suspense, useCallback, useContext, useRef, useState } fr
 import type { TemplateInfo } from "@/lib/catalog";
 import { TemplatePreviewModal } from "./TemplatePreviewModal";
 import { MusicRouteLifecycle } from "../wedding/music/WeddingMusicPlayer";
+import { useAppLocale } from "../i18n/LocaleProvider";
 
 const PreviewContext = createContext<((template: TemplateInfo, variant?: string) => void) | null>(null);
 
@@ -31,5 +32,6 @@ export function useTemplatePreview() {
 
 export function TemplatePreviewTrigger({ template, children, className }: { template: TemplateInfo; children: React.ReactNode; className?: string }) {
   const open = useTemplatePreview();
-  return <button className={className ?? "template-preview-thumbnail"} onClick={() => open(template)} aria-label={`Xem trước mẫu ${template.name}`}>{children}</button>;
+  const { t } = useAppLocale();
+  return <button className={className ?? "template-preview-thumbnail"} onClick={() => open(template)} aria-label={`${t("Xem trước mẫu")} ${template.name}`}>{children}</button>;
 }

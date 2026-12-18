@@ -9,6 +9,7 @@ import { browserSupabase } from "@/lib/supabase/browser";
 import { supabaseConfig } from "@/lib/supabase/config";
 import { useAdminAccess } from "./useAdminAccess";
 import { visibleAccountNavigation } from "./account-navigation";
+import { useAppLocale } from "@/components/i18n/LocaleProvider";
 
 export function UserAvatar({ name, url, initials, className = "account-avatar" }: { name: string; url: unknown; initials?: string; className?: string }) {
   const [failed, setFailed] = useState(false);
@@ -66,6 +67,7 @@ export async function signOutAccount(): Promise<string | null> {
 }
 
 export function AccountNav({ mobile = false, onNavigate }: { mobile?: boolean; onNavigate?: () => void }) {
+  const { t } = useAppLocale();
   const state = useAccountSession();
   const isAdmin = useAdminAccess(state.status === "user" ? state.user.id : null);
   const [error, setError] = useState("");
@@ -96,14 +98,14 @@ export function AccountNav({ mobile = false, onNavigate }: { mobile?: boolean; o
     if (failure) { setError(failure); return; }
     onNavigate?.(); router.replace("/"); router.refresh();
   }
-  if (state.status === "loading") return <span className="account-nav-status" role="status">Đang tải tài khoản…</span>;
-  if (state.status === "error") return <span className="account-nav-status" role="alert">Không tải được tài khoản. Hãy tải lại trang.</span>;
-  if (state.status === "guest") return <div className={`account-nav${mobile ? " account-nav-mobile account-nav-guest-mobile" : ""}`}><Link className="account-login" href="/dang-nhap" onClick={onNavigate}><UserRound size={17} aria-hidden="true" />Đăng nhập</Link><Link className="account-register" href="/dang-ky" onClick={onNavigate}>Đăng ký</Link></div>;
+  if (state.status === "loading") return <span className="account-nav-status" role="status">{t("Đang tải tài khoản…")}</span>;
+  if (state.status === "error") return <span className="account-nav-status" role="alert">{t("Không tải được tài khoản. Hãy tải lại trang.")}</span>;
+  if (state.status === "guest") return <div className={`account-nav${mobile ? " account-nav-mobile account-nav-guest-mobile" : ""}`}><Link className="account-login" href="/dang-nhap" onClick={onNavigate}><UserRound size={17} aria-hidden="true" />{t("Đăng nhập")}</Link><Link className="account-register" href="/dang-ky" onClick={onNavigate}>{t("Đăng ký")}</Link></div>;
   const { name, avatarUrl } = accountProfile(state.user);
   const avatar = <UserAvatar key={typeof avatarUrl === "string" ? avatarUrl : ""} name={name} url={avatarUrl} />;
   const identity = <div className="account-identity">{avatar}<div><strong>{name}</strong>{state.user.email && <span>{state.user.email}</span>}</div></div>;
   const closeMenu = () => { if (menu.current) menu.current.open = false; onNavigate?.(); };
-  const items = <><div className="account-menu-links">{visibleAccountNavigation(isAdmin).map(({ href, label, icon: Icon }) => <Link key={href} href={href} onClick={closeMenu}><Icon size={18} aria-hidden="true" />{label}</Link>)}</div><div className="account-menu-exit"><button type="button" onClick={signOut}><LogOut size={18} aria-hidden="true" />Đăng xuất</button>{error && <span role="alert">{error}</span>}</div></>;
+  const items = <><div className="account-menu-links">{visibleAccountNavigation(isAdmin).map(({ href, label, icon: Icon }) => <Link key={href} href={href} onClick={closeMenu}><Icon size={18} aria-hidden="true" />{t(label)}</Link>)}</div><div className="account-menu-exit"><button type="button" onClick={signOut}><LogOut size={18} aria-hidden="true" />{t("Đăng xuất")}</button>{error && <span role="alert">{t(error)}</span>}</div></>;
   return mobile ? <div className="account-nav account-nav-mobile account-nav-user-mobile">{identity}{items}</div>
-    : <details className="account-menu" ref={menu}><summary aria-label={`Tài khoản ${name}`}>{avatar}<span className="account-trigger-name">{name}</span><ChevronDown size={16} aria-hidden="true" /></summary><div className="account-menu-panel">{identity}{items}</div></details>;
+    : <details className="account-menu" ref={menu}><summary aria-label={`${t("Tài khoản")} ${name}`}>{avatar}<span className="account-trigger-name">{name}</span><ChevronDown size={16} aria-hidden="true" /></summary><div className="account-menu-panel">{identity}{items}</div></details>;
 }

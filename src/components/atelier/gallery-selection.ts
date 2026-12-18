@@ -3,11 +3,15 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { previewWorkspace, scrollPreviewTarget } from "./continuous-preview";
 import type { ImageTouchPoint } from "@/lib/image-touch-gestures";
+import { useAppLocale } from "@/components/i18n/LocaleProvider";
 
 const selector = "[data-gallery-image-id], [data-invitation-image-id]";
 const imageId = (element: HTMLElement) => element.dataset.galleryImageId ? `gallery:${element.dataset.galleryImageId}` : element.dataset.invitationImageId;
 
 export function useGallerySelection(frame: RefObject<HTMLIFrameElement | null>, selected: string | null, onSelect: (id: string) => void, revision: number, onReplace: (id: string) => void, ready: boolean, onAdjust: (id: string, touches?: ImageTouchPoint[]) => void) {
+  const { t } = useAppLocale();
+  const translate = useRef(t);
+  translate.current = t;
   const callback = useRef(onSelect);
   const replace = useRef(onReplace);
   const selection = useRef(selected);
@@ -44,10 +48,10 @@ export function useGallerySelection(frame: RefObject<HTMLIFrameElement | null>, 
       toolbar.id = "editor-image-toolbar";
       const button = doc.createElement("button");
       button.type = "button";
-      button.textContent = "Đổi ảnh";
+      button.textContent = translate.current("Đổi ảnh");
       const adjustButton = doc.createElement("button");
       adjustButton.type = "button";
-      adjustButton.textContent = "Căn chỉnh ảnh";
+      adjustButton.textContent = translate.current("Căn chỉnh ảnh");
       toolbar.append(button, adjustButton);
       toolbar.style.display = "flex";
       toolbar.style.gap = "4px";
@@ -65,8 +69,10 @@ export function useGallerySelection(frame: RefObject<HTMLIFrameElement | null>, 
         const viewportTop = workspace ? Math.max(0, (workspace.getBoundingClientRect().top - element.getBoundingClientRect().top) / scale) : 0;
         const viewportHeight = workspace ? workspace.clientHeight / scale : doc.defaultView?.innerHeight ?? 0;
         const visible = rect.bottom > viewportTop && rect.top < viewportTop + viewportHeight;
-        const label = selection.current === "hero-background" ? "Thay ảnh nền" : "Đổi ảnh";
+        const label = translate.current(selection.current === "hero-background" ? "Thay ảnh nền" : "Đổi ảnh");
         if (button.textContent !== label) button.textContent = label;
+        const adjustmentLabel = translate.current("Căn chỉnh ảnh");
+        if (adjustButton.textContent !== adjustmentLabel) adjustButton.textContent = adjustmentLabel;
         toolbar.hidden = !visible; handles.hidden = !visible;
         if (!visible) return;
         const dialog = container === doc.body ? null : container;
@@ -144,6 +150,10 @@ export function useGallerySelection(frame: RefObject<HTMLIFrameElement | null>, 
     if (element.contentDocument?.readyState === "complete") attach();
     return () => { element.removeEventListener("load", attach); cleanup(); };
   }, [frame, revision, ready]);
+
+  useEffect(() => {
+    frame.current?.contentDocument?.dispatchEvent(new Event("scroll"));
+  }, [frame, t]);
 
   useEffect(() => {
     const doc = frame.current?.contentDocument;

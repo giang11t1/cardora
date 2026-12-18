@@ -72,10 +72,10 @@ export const mockWedding: WeddingData = {
   sections: { hero: true, countdown: true, couple: true, story: true, gallery: true, events: true, rsvp: true, guestbook: true, gift: true, closing: true },
 };
 
-export function formatWeddingDate(date: string | WeddingData, options?: Intl.DateTimeFormatOptions) {
+export function formatWeddingDate(date: string | WeddingData, options?: Intl.DateTimeFormatOptions, locale: "vi" | "en" = "vi") {
   const instant = typeof date === "string" ? date : date.couple.date;
   const timeZone = typeof date === "string" ? "Asia/Ho_Chi_Minh" : date.presentation?.calendarSettings.timezone ?? "Asia/Ho_Chi_Minh";
-  return new Intl.DateTimeFormat("vi-VN", { timeZone, day: "2-digit", month: "2-digit", year: "numeric", ...options }).format(new Date(instant));
+  return new Intl.DateTimeFormat(locale === "en" ? "en-US" : "vi-VN", { timeZone, day: "2-digit", month: "2-digit", year: "numeric", ...options }).format(new Date(instant));
 }
 
 export function mapUrl(address: string) {

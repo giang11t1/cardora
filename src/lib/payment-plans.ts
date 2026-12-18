@@ -18,6 +18,7 @@ const featureMinimumPlans = {
   guestManagement: "premium",
   weddingGiftQr: "premium",
   brandingRemoval: "premium",
+  bilingualInvitation: "luxury",
 } as const satisfies Record<string, PaymentPlanKey>;
 
 export type PaymentFeature = keyof typeof featureMinimumPlans;

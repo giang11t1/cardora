@@ -16,7 +16,7 @@ async function planUpgradeMessage(response: Response, reservationPending = false
   const plan = z.enum(["basic", "premium", "luxury"]);
   const reason = z.union([
     z.object({ kind: z.enum(["template", "animation", "falling", "opening"]), id: z.string(), minimumPlan: plan }),
-    z.object({ kind: z.literal("module"), id: z.enum(["rsvp", "weddingGiftQr", "backgroundMusic", "photoAlbum", "weddingSchedule", "map", "guestManagement", "brandingRemoval"]), minimumPlan: plan }),
+    z.object({ kind: z.literal("module"), id: z.enum(["rsvp", "weddingGiftQr", "backgroundMusic", "photoAlbum", "weddingSchedule", "map", "guestManagement", "brandingRemoval", "bilingualInvitation"]), minimumPlan: plan }),
     z.object({ kind: z.literal("images"), id: z.string(), minimumPlan: plan, imageCount: z.number().int().nonnegative() }),
   ]);
   const parsed = z.object({
@@ -102,6 +102,7 @@ export async function cancelCheckout(orderId: string): Promise<void> {
 export async function beginCheckout(options: {
   invitationId: string; plan: PaymentPlanKey; slug: string;
   expectedUpdatedAt: string;
+  bilingual?: boolean;
   resumeOnly?: boolean;
   uploadAssets: () => Promise<Record<string, string>>;
   onStage: (stage: CheckoutStage) => void;
@@ -151,7 +152,7 @@ export async function beginCheckout(options: {
     try {
       response = await fetch("/api/payments/prepare", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ invitationId: options.invitationId, plan: options.plan, slug: options.slug, assetMap, expectedUpdatedAt: options.expectedUpdatedAt }),
+        body: JSON.stringify({ invitationId: options.invitationId, plan: options.plan, slug: options.slug, assetMap, expectedUpdatedAt: options.expectedUpdatedAt, bilingual: options.bilingual }),
       });
     } catch {
       throw new Error("Chưa xác nhận được bước chuẩn bị. Hãy thử lại để kiểm tra bản chuẩn bị hiện có.");

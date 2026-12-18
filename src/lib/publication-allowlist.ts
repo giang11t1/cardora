@@ -17,7 +17,7 @@ export function projectPublicWedding(source: Record<string, unknown>, publicId: 
   const couple = pick(source.couple, ["bride", "groom", "headline", "date", "heroImage", "closingMessage"]);
   couple.bride = pick((source.couple as Record<string, unknown> | undefined)?.bride, ["name", "fullName", "introduction", "photo"]);
   couple.groom = pick((source.couple as Record<string, unknown> | undefined)?.groom, ["name", "fullName", "introduction", "photo"]);
-  const events = Array.isArray(source.events) ? source.events.map((event) => pick(event, ["id", "family", "kind", "title", "date", "timezone", "durationMinutes", "venue", "address", "latitude", "longitude", "mapsUrl", "embedUrl", "image", "description", "visible", "mapVisible"])) : [];
+  const events = Array.isArray(source.events) ? source.events.map((event) => pick(event, ["id", "family", "kind", "title", "customText", "date", "timezone", "durationMinutes", "venue", "address", "latitude", "longitude", "mapsUrl", "embedUrl", "image", "description", "visible", "mapVisible"])) : [];
   const loveStory = Array.isArray(source.loveStory) ? source.loveStory.map((story) => pick(story, ["id", "date", "title", "description", "image"])) : [];
   const gallery = Array.isArray(source.gallery) ? source.gallery.map((photo) => pick(photo, ["src", "alt"])) : [];
   const giftSource = source.gift && typeof source.gift === "object" ? source.gift as Record<string, unknown> : {};
@@ -49,7 +49,7 @@ export function projectPublicWedding(source: Record<string, unknown>, publicId: 
 }
 
 export function projectPublicDraft(source: Record<string, unknown>) {
-  const result = pick(source, ["brideName", "groomName", "date", "headline", "events", "accent", "music", "rsvpEnabled", "visibleSections"]);
+  const result = pick(source, ["brideName", "groomName", "date", "headline", "customHeadline", "events", "accent", "music", "rsvpEnabled", "visibleSections"]);
   result.events = Array.isArray(source.events) ? source.events.map((event) => pick(event, ["id", "venue", "address"])) : [];
   result.visibleSections = Array.isArray(source.visibleSections) ? source.visibleSections.filter((section) => section !== "guestbook") : [];
   return result;
@@ -79,7 +79,7 @@ export function projectPublicPresentation(source: Record<string, unknown>) {
   if (output.effects && typeof output.effects === "object") output.effects = { ...pick(output.effects, ["opening", "hearts", "petals", "sparkles", "butterflies", "background", "guestbook", "scroll", "intensity", "falling"]), guestbook: false };
   if (output.music && typeof output.music === "object") output.music = pick(output.music, ["enabled", "trackId", "volume", "loop", "start", "showTitle", "appearance"]);
   if (output.giftSettings && typeof output.giftSettings === "object") {
-    const settings = pick(output.giftSettings, ["enabled", "heading", "description", "style", "animation", "recipients"]);
+    const settings = pick(output.giftSettings, ["enabled", "heading", "description", "customText", "style", "animation", "recipients"]);
     if (settings.recipients && typeof settings.recipients === "object") {
       const recipients = settings.recipients as Record<string, unknown>;
       settings.recipients = Object.fromEntries(["bride", "groom"].filter((side) => recipients[side] && typeof recipients[side] === "object")

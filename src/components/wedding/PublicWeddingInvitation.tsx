@@ -3,10 +3,11 @@
 import { useEffect, useState } from "react";
 import { getTemplate } from "@/lib/catalog";
 import { WeddingExperience } from "./experience";
+import { InvitationLoading, InvitationUnavailable } from "../i18n/InvitationUnavailable";
 
 type Snapshot = { version: 1; title: string; content: { wedding: Record<string, unknown>; draft: unknown; artwork: unknown; images: Record<string, string> }; theme_configuration: Record<string, unknown> };
 
-export function PublicWeddingInvitation({ templateId, snapshot }: { templateId: unknown; snapshot: unknown }) {
+export function PublicWeddingInvitation({ templateId, snapshot, bilingual = false }: { templateId: unknown; snapshot: unknown; bilingual?: boolean }) {
   const [publicId, setPublicId] = useState("");
   const template = typeof templateId === "string" ? getTemplate(templateId) : undefined;
   const value = snapshot as Snapshot;
@@ -33,8 +34,8 @@ export function PublicWeddingInvitation({ templateId, snapshot }: { templateId: 
     window.dispatchEvent(new Event("hy-studio-storage"));
     window.setTimeout(() => setPublicId(id), 0);
   }, [template, value]);
-  if (!template) return <main className="route-state"><h1>Không tìm thấy thiệp</h1></main>;
-  if (!publicId) return <main className="route-state" role="status">Đang mở thiệp…</main>;
+  if (!template) return <InvitationUnavailable />;
+  if (!publicId) return <InvitationLoading />;
   const wedding = { ...value.content.wedding, id: publicId } as never;
-  return <WeddingExperience key={template.slug} template={template} wedding={wedding} storageId={publicId} published legacyBranding={value.theme_configuration.brandingPolicyVersion !== 1} />;
+  return <WeddingExperience key={template.slug} template={template} wedding={wedding} storageId={publicId} published bilingual={bilingual} legacyBranding={value.theme_configuration.brandingPolicyVersion !== 1} />;
 }

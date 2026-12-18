@@ -1,5 +1,7 @@
 "use client";
 
+
+import { useAppLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CheckCircle2, X } from "lucide-react";
@@ -15,10 +17,24 @@ import { startPaymentStatusPolling, type PaymentStatus } from "@/lib/payment-sta
 import { publishedInvitationUrl, sharePublishedInvitation } from "@/lib/payment-publication";
 import { isDraftId } from "@/lib/wedding-drafts";
 
-export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = "chú rể", invitationId, localDraftKey, onPublish, onCheckout, onPublished, requirements }: { onClose: () => void; brideName?: string; groomName?: string; invitationId?: string; localDraftKey?: string; onPublish?: (slug: string) => Promise<void>; onCheckout?: (plan: PaymentPlanKey, slug: string, onStage: (stage: CheckoutStage) => void, resumeOnly?: boolean) => Promise<CheckoutDetails>; onPublished?: () => void; requirements?: ReturnType<typeof useMinimumPlan> }) {
+function T({ text }: { text: string }) {
+  const { t } = useAppLocale();
+  return <>{t(text)}</>;
+}
+
+export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = "chú rể", invitationId, localDraftKey, onPublish, onCheckout, onPublished, requirements, editorHref }: { onClose: () => void; brideName?: string; groomName?: string; invitationId?: string; localDraftKey?: string; onPublish?: (slug: string) => Promise<void>; onCheckout?: (plan: PaymentPlanKey, slug: string, onStage: (stage: CheckoutStage) => void, resumeOnly?: boolean, bilingual?: boolean) => Promise<CheckoutDetails>; onPublished?: () => void; requirements?: ReturnType<typeof useMinimumPlan>; editorHref?: string }) {
+  const { t, locale } = useAppLocale();
+  const errorText = (message: string) => {
+    const upgrade = message.match(/^Thiệp này cần gói (BASIC|PREMIUM|LUXURY) hoặc cao hơn\. Hãy quay lại chọn gói phù hợp\.(.*)$/);
+    if (!upgrade) return t(message);
+    return t("Thiệp này cần gói {plan} hoặc cao hơn. Hãy quay lại chọn gói phù hợp.").replace("{plan}", upgrade[1])
+      + (upgrade[2] ? ` ${t(upgrade[2].trim())}` : "");
+  };
   const dialog = useRef<HTMLDialogElement>(null);
   const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
   const [selected, setSelected] = useState<PaymentPlanKey>(() => requirements?.minimumPlan ?? "premium");
+  const [requestBilingual, setRequestBilingual] = useState(false);
+  const [languageNotice, setLanguageNotice] = useState("");
   const [serverMinimum, setServerMinimum] = useState<PaymentPlanKey | null>(null);
   const [serverReasons, setServerReasons] = useState<PlanUpgradeRequiredError["reasons"]>([]);
   const [reservationPending, setReservationPending] = useState(false);
@@ -176,7 +192,7 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
     setBusy(true); setPublishError("");
     try {
       if (paymentEnabled && onCheckout) {
-        setCheckout(await onCheckout(selected, slug, setStage, resumeOnly));
+        setCheckout(await onCheckout(selected, slug, setStage, resumeOnly, requestBilingual));
         verifiedRef.current = null;
         setVerified(null);
         setPollPaused(false);
@@ -188,20 +204,35 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
     catch (failure) {
       if (failure instanceof ExistingCheckoutError) setExisting({ orderId: failure.orderId, plan: failure.plan });
       if (failure instanceof PlanUpgradeRequiredError) {
-        setServerMinimum((previous) => previous && planOrder.indexOf(previous) > planOrder.indexOf(failure.minimumPlan) ? previous : failure.minimumPlan);
-        setServerReasons(failure.reasons);
+        if (!failure.reasons.length || failure.reasons.some((reason) => reason.kind !== "module" || reason.id !== "bilingualInvitation")) {
+          setServerMinimum((previous) => previous && planOrder.indexOf(previous) > planOrder.indexOf(failure.minimumPlan) ? previous : failure.minimumPlan);
+          setServerReasons(failure.reasons);
+        }
         setReservationPending(failure.reservationPending);
       }
-      setPublishError(failure instanceof Error ? failure.message : "Không thể xuất bản thiệp. Hãy thử lại.");
+      setPublishError(failure instanceof PlanUpgradeRequiredError
+        ? `Thiệp này cần gói ${failure.minimumPlan.toUpperCase()} hoặc cao hơn. Hãy quay lại chọn gói phù hợp.${failure.reservationPending ? " Bản chuẩn bị cũ vẫn giữ đường dẫn; hãy đợi hết hạn trước khi thử lại." : ""}`
+        : failure instanceof Error ? failure.message : "Không thể xuất bản thiệp. Hãy thử lại.");
     }
     finally { inFlight.current = false; setBusy(false); }
   };
   const plan = publishingPackages.find((item) => item.id === selected)!;
   const clientMinimum = requirements?.validationIssues.length ? null : requirements?.minimumPlan;
-  const minimum = serverMinimum && (!clientMinimum || planOrder.indexOf(serverMinimum) > planOrder.indexOf(clientMinimum)) ? serverMinimum : clientMinimum;
-  const eligible = !reservationPending && (requirements === undefined ? !onCheckout : !!minimum && !!clientMinimum && planOrder.indexOf(selected) >= planOrder.indexOf(minimum));
+  const contentMinimum = serverMinimum && (!clientMinimum || planOrder.indexOf(serverMinimum) > planOrder.indexOf(clientMinimum)) ? serverMinimum : clientMinimum;
+  const minimum = requestBilingual && contentMinimum ? "luxury" : contentMinimum;
+  const eligible = !reservationPending && (!requestBilingual || selected === "luxury") && (requirements === undefined ? !onCheckout : !!minimum && !!clientMinimum && planOrder.indexOf(selected) >= planOrder.indexOf(minimum));
   const imageCount = requirements?.requirements.imageCount;
   const tooManyImages = imageCount !== undefined && imageCount > getPaymentPlan("luxury").imageLimit;
+  const blocker = !paymentEnabled && !developmentPublishing ? (editorHref ? "Hãy quay lại trình chỉnh sửa để thanh toán và xuất bản." : "Thanh toán chưa được cấu hình. Vui lòng liên hệ hỗ trợ.")
+    : restoring ? "Đang kiểm tra đơn thanh toán hiện có."
+    : restoreFailed ? "Không thể kiểm tra đơn hiện có. Đóng và mở lại để thử lại."
+    : reservationPending ? "Bản chuẩn bị cũ vẫn giữ đường dẫn; hãy đợi hết hạn trước khi thử lại."
+    : !eligible ? (!clientMinimum && requirements !== undefined ? "Không thể xác định gói phù hợp. Hãy kiểm tra thông tin và thiết lập thiệp." : "Gói đã chọn không đáp ứng yêu cầu của thiệp.")
+    : !isValidWeddingSlug(slug) ? "Dùng 3–60 chữ thường không dấu, số và dấu gạch nối; không dùng đường dẫn dành riêng."
+    : availability === "taken" ? "Đường dẫn này đã được sử dụng."
+    : availability === "checking" ? "Đang kiểm tra đường dẫn…"
+    : availability === "error" ? "Không thể kiểm tra đường dẫn. Hãy thử lại."
+    : "";
   const checkoutPlan = checkout && publishingPackages.find((item) => item.id === checkout.plan);
   const verifiedPlan = verified && publishingPackages.find((item) => item.id === verified.plan);
   const managementInvitationId = invitationId ?? restoredInvitationId;
@@ -267,101 +298,105 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
     setConfirmation(action);
   };
   if (!portalTarget) return null;
-  return createPortal(<dialog ref={dialog} className="publishing-dialog" onClose={() => { stopPolling.current?.(); onClose(); }} onCancel={(event) => { if (inFlight.current) event.preventDefault(); }} onClick={(event) => { if (event.target === dialog.current && !inFlight.current) dialog.current?.close(); }}>
+  return createPortal(<dialog ref={dialog} className="publishing-dialog" lang={locale} onClose={() => { stopPolling.current?.(); onClose(); }} onCancel={(event) => { if (inFlight.current) event.preventDefault(); }} onClick={(event) => { if (event.target === dialog.current && !inFlight.current) dialog.current?.close(); }}>
     <div className={`publishing-dialog-surface${checkout || verified ? " publishing-dialog-surface-payment" : ""}`}>
-    <button className="publishing-close" aria-label="Đóng" disabled={busy} onClick={() => dialog.current?.close()}><X size={20} /></button>
+    <button className="publishing-close" aria-label={t("Đóng")} disabled={busy} onClick={() => dialog.current?.close()}><X size={20} /></button>
     {pendingUpgrade ? <div className="payment-confirmation" role="alertdialog" aria-modal="true" aria-labelledby="upgrade-plan-title" aria-describedby="upgrade-plan-description">
-      <h2 id="upgrade-plan-title">{upgradeFrom ? "Xác nhận chọn gói cao hơn?" : "Xác nhận gói thanh toán?"}</h2>
-      <p id="upgrade-plan-description">{upgradeFrom ? `Chuyển từ ${publishingPackages.find((item) => item.id === upgradeFrom)?.name} (${currency(getPaymentPlan(upgradeFrom).amount)}) sang ` : "Bạn chọn gói "}{publishingPackages.find((item) => item.id === pendingUpgrade)?.name} ({currency(getPaymentPlan(pendingUpgrade).amount)}). Chưa có đơn thanh toán nào được tạo.</p>
+      <h2 id="upgrade-plan-title">{t(upgradeFrom ? "Xác nhận chọn gói cao hơn?" : "Xác nhận gói thanh toán?")}</h2>
+      <p id="upgrade-plan-description">{upgradeFrom ? `${t("Chuyển từ")} ${publishingPackages.find((item) => item.id === upgradeFrom)?.name} (${currency(getPaymentPlan(upgradeFrom).amount, locale)}) ${t("sang")} ` : `${t("Bạn chọn gói")} `}{publishingPackages.find((item) => item.id === pendingUpgrade)?.name} ({currency(getPaymentPlan(pendingUpgrade).amount, locale)}). {t("Chưa có đơn thanh toán nào được tạo.")}</p>
       <div className="payment-actions">
-        <button ref={confirmButton} type="button" className="button button-outline" onClick={() => setPendingUpgrade(null)}>Giữ gói hiện tại</button>
-        <button type="button" className="button" onClick={() => { setSelected(pendingUpgrade); setConfirmedPlan(pendingUpgrade); setPendingUpgrade(null); }}>Xác nhận chọn gói</button>
+        <button ref={confirmButton} type="button" className="button button-outline" onClick={() => setPendingUpgrade(null)}><T text={"Giữ gói hiện tại"} /></button>
+        <button type="button" className="button" onClick={() => { setSelected(pendingUpgrade); setConfirmedPlan(pendingUpgrade); setPendingUpgrade(null); if (!reservationPending) setPublishError(""); }}><T text={"Xác nhận chọn gói"} /></button>
       </div>
     </div> : confirmation ? <div className="payment-confirmation" role="alertdialog" aria-modal="true" aria-labelledby="cancel-payment-title" aria-describedby="cancel-payment-description">
-      <h2 id="cancel-payment-title">Xác nhận hủy thanh toán?</h2>
-      <p id="cancel-payment-description">Đơn hiện tại sẽ được kiểm tra với payOS. Chỉ khi việc hủy hoặc hết hạn được xác nhận, bạn mới có thể chọn gói khác.</p>
-      {publishError && <p className="form-error" role="alert">{publishError}</p>}
+      <h2 id="cancel-payment-title"><T text={"Xác nhận hủy thanh toán?"} /></h2>
+      <p id="cancel-payment-description"><T text={"Đơn hiện tại sẽ được kiểm tra với payOS. Chỉ khi việc hủy hoặc hết hạn được xác nhận, bạn mới có thể chọn gói khác."} /></p>
+      {publishError && <p className="form-error" role="alert">{errorText(publishError)}</p>}
       <div className="payment-actions">
-        <button ref={confirmButton} type="button" className="button button-outline" disabled={busy} onClick={() => { setConfirmation(null); setPublishError(""); }}>Giữ đơn hiện tại</button>
-        <button type="button" className="button" disabled={busy} onClick={() => void cancel()}>{busy ? "Đang xác nhận với payOS…" : "Xác nhận hủy thanh toán"}</button>
+        <button ref={confirmButton} type="button" className="button button-outline" disabled={busy} onClick={() => { setConfirmation(null); setPublishError(""); }}><T text={"Giữ đơn hiện tại"} /></button>
+        <button type="button" className="button" disabled={busy} onClick={() => void cancel()}>{t(busy ? "Đang xác nhận với payOS…" : "Xác nhận hủy thanh toán")}</button>
       </div>
     </div> : verified?.status === "paid" ? <div className="payment-checkout">
       <CheckCircle2 className="payment-success-icon" size={52} aria-hidden="true" />
-      <h2>{verified.fulfillmentStatus === "completed" && publishedUrl ? "Thiệp cưới đã sẵn sàng!" : "Thanh toán thành công!"}</h2>
-      {developmentPayment && <p className="payment-warning">Chế độ phát triển – giao dịch thật. Không chuyển tiền.</p>}
-      <div className="payment-checkout-summary"><p>Gói {verifiedPlan?.name}</p><strong>{currency(verified.amount)}</strong></div>
-      {reconciliation ? <p className="form-error" role="alert">{pollMessage || "Giao dịch cần đối soát. Không thanh toán lại."}</p>
+      <h2>{t(verified.fulfillmentStatus === "completed" && publishedUrl ? "Thiệp cưới đã sẵn sàng!" : "Thanh toán thành công!")}</h2>
+      {developmentPayment && <p className="payment-warning"><T text={"Chế độ phát triển – giao dịch thật. Không chuyển tiền."} /></p>}
+      <div className="payment-checkout-summary"><p><T text={"Gói"} /> {verifiedPlan?.name}</p><strong>{currency(verified.amount, locale)}</strong></div>
+      {reconciliation ? <p className="form-error" role="alert">{t(pollMessage || "Giao dịch cần đối soát. Không thanh toán lại.")}</p>
         : verified.fulfillmentStatus === "completed" && publishedUrl ? <>
-          <p className="payment-status">Thanh toán đã được xác nhận.</p>
+          <p className="payment-status"><T text={"Thanh toán đã được xác nhận."} /></p>
           <p className="payment-public-url">{publishedUrl}</p>
           <div className="payment-actions">
-            <button type="button" className="button button-outline" onClick={() => void copy(publishedUrl)}>Sao chép đường dẫn</button>
-            <a className="button" href={publishedUrl} target="_blank" rel="noopener noreferrer">Xem thiệp cưới</a>
-            <button type="button" className="button button-outline" onClick={() => void share(publishedUrl)}>Chia sẻ thiệp cưới</button>
-            {managementInvitationId && <a className="button button-outline" href={`/thiep-cua-toi/${encodeURIComponent(managementInvitationId)}/khach-moi`}>Quản lý khách mời</a>}
+            <button type="button" className="button button-outline" onClick={() => void copy(publishedUrl)}><T text={"Sao chép đường dẫn"} /></button>
+            <a className="button" href={publishedUrl} target="_blank" rel="noopener noreferrer"><T text={"Xem thiệp cưới"} /></a>
+            <button type="button" className="button button-outline" onClick={() => void share(publishedUrl)}><T text={"Chia sẻ thiệp cưới"} /></button>
+            {managementInvitationId && <a className="button button-outline" href={`/thiep-cua-toi/${encodeURIComponent(managementInvitationId)}/khach-moi`}><T text={"Quản lý khách mời"} /></a>}
           </div>
-          {copyStatus && <p role="status">{copyStatus}</p>}
+          {copyStatus && <p role="status">{t(copyStatus)}</p>}
         </> : verified.fulfillmentStatus === "failed" ? <>
-          <p className="payment-status">Thanh toán đã được xác nhận.</p>
-          <p className="payment-failure">Chưa thể xuất bản thiệp</p>
-          <p className="payment-status">Bạn không cần thanh toán lại. Hãy thử xuất bản lại.</p>
-          {pollMessage && <p className="form-error" role="alert">{pollMessage}</p>}
-          <button type="button" className="button button-outline" disabled={!pollPaused} onClick={() => { setPollMessage(""); setPollPaused(false); setPollVersion((value) => value + 1); }}>Thử xuất bản lại</button>
+          <p className="payment-status"><T text={"Thanh toán đã được xác nhận."} /></p>
+          <p className="payment-failure"><T text={"Chưa thể xuất bản thiệp"} /></p>
+          <p className="payment-status"><T text={"Bạn không cần thanh toán lại. Hãy thử xuất bản lại."} /></p>
+          {pollMessage && <p className="form-error" role="alert">{t(pollMessage)}</p>}
+          <button type="button" className="button button-outline" disabled={!pollPaused} onClick={() => { setPollMessage(""); setPollPaused(false); setPollVersion((value) => value + 1); }}><T text={"Thử xuất bản lại"} /></button>
         </> : <>
-          <p className="payment-status" role="status">Thanh toán đã được xác nhận. Đang xuất bản thiệp...</p>
-          {pollMessage && <p className="form-error" role="alert">{pollMessage}</p>}
+          <p className="payment-status" role="status"><T text={"Thanh toán đã được xác nhận. Đang xuất bản thiệp..."} /></p>
+          {pollMessage && <p className="form-error" role="alert">{t(pollMessage)}</p>}
         </>}
-      <p className="payment-footer">Thanh toán an toàn qua payOS</p>
+      <p className="payment-footer"><T text={"Thanh toán an toàn qua payOS"} /></p>
     </div> : verified && (verified.status === "cancelled" || verified.status === "expired") ? <div className="payment-checkout">
-      <h2>{verified.status === "cancelled" ? "Thanh toán đã được hủy" : "Thanh toán đã hết hạn"}</h2>
-      <p className="payment-status">Kiểm tra lại trạng thái đường dẫn trước khi chọn gói mới.</p>
-      {pollMessage && <p className="form-error" role="alert">{pollMessage}</p>}
-      <button className="button button-outline" type="button" disabled={busy} onClick={() => void releaseConfirmed()}>{busy ? "Đang kiểm tra…" : "Chọn gói mới"}</button>
+      <h2>{t(verified.status === "cancelled" ? "Thanh toán đã được hủy" : "Thanh toán đã hết hạn")}</h2>
+      <p className="payment-status"><T text={"Kiểm tra lại trạng thái đường dẫn trước khi chọn gói mới."} /></p>
+      {pollMessage && <p className="form-error" role="alert">{t(pollMessage)}</p>}
+      <button className="button button-outline" type="button" disabled={busy} onClick={() => void releaseConfirmed()}>{t(busy ? "Đang kiểm tra…" : "Chọn gói mới")}</button>
     </div> : checkout ? <div className="payment-checkout">
-      <h2>Thanh toán thiệp cưới</h2>
-      {developmentPayment && <p className="payment-warning">Chế độ phát triển – giao dịch thật. Không chuyển tiền.</p>}
-      <div className="payment-checkout-summary"><p>Gói {checkoutPlan?.name}</p><strong>{currency(checkout.amount)}</strong></div>
-      <div className="payment-checkout-qr"><QRCodeSVG value={checkout.qrCode} size={220} marginSize={2} title={developmentPayment ? "Mã QR payOS thật, không chuyển tiền" : "Mã QR thanh toán payOS"} /></div>
-      <p className="payment-instruction">Quét mã QR bằng ứng dụng ngân hàng để thanh toán</p>
-      <p className="payment-countdown">Thời gian còn lại (ước tính): <strong>{countdown}</strong></p>
-      {remainingSeconds === 0 && <p className="payment-countdown">Đồng hồ đã về 00:00; trạng thái chưa được xác minh.</p>}
-      <p className="payment-order">Mã đơn <strong>{checkout.orderCode}</strong> <button className="text-link" type="button" onClick={() => void copy(String(checkout.orderCode))}>Sao chép</button></p>
-      <p className="payment-status" role="status">{verified?.status === "partially_paid" ? "Đã nhận một phần thanh toán. Giao dịch cần được đối soát." : "Đang chờ thanh toán..."}</p>
-      {!reconciliation && <p className="payment-status">Hệ thống tự động kiểm tra giao dịch</p>}
-      {pollMessage && <p className="form-error" role="alert">{pollMessage}</p>}
-      {copyStatus && <p role="status">{copyStatus}</p>}
-      {!reconciliation && verified?.status !== "partially_paid" && <div className="payment-actions"><button type="button" className="button button-outline" onClick={() => confirmCancellation("change")}>Đổi gói dịch vụ</button><button type="button" className="button button-outline" onClick={() => confirmCancellation("cancel")}>Hủy thanh toán</button></div>}
-      <p className="payment-footer">Thanh toán an toàn qua payOS</p>
+      <h2><T text={"Thanh toán thiệp cưới"} /></h2>
+      {developmentPayment && <p className="payment-warning"><T text={"Chế độ phát triển – giao dịch thật. Không chuyển tiền."} /></p>}
+      <div className="payment-checkout-summary"><p><T text={"Gói"} /> {checkoutPlan?.name}</p><strong>{currency(checkout.amount, locale)}</strong></div>
+      <div className="payment-checkout-qr"><QRCodeSVG value={checkout.qrCode} size={220} marginSize={2} title={t(developmentPayment ? "Mã QR payOS thật, không chuyển tiền" : "Mã QR thanh toán payOS")} /></div>
+      <p className="payment-instruction"><T text={"Quét mã QR bằng ứng dụng ngân hàng để thanh toán"} /></p>
+      <p className="payment-countdown"><T text={"Thời gian còn lại (ước tính):"} /> <strong>{countdown}</strong></p>
+      {remainingSeconds === 0 && <p className="payment-countdown"><T text={"Đồng hồ đã về 00:00; trạng thái chưa được xác minh."} /></p>}
+      <p className="payment-order"><T text={"Mã đơn"} /> <strong>{checkout.orderCode}</strong> <button className="text-link" type="button" onClick={() => void copy(String(checkout.orderCode))}><T text={"Sao chép"} /></button></p>
+      <p className="payment-status" role="status">{t(verified?.status === "partially_paid" ? "Đã nhận một phần thanh toán. Giao dịch cần được đối soát." : "Đang chờ thanh toán...")}</p>
+      {!reconciliation && <p className="payment-status"><T text={"Hệ thống tự động kiểm tra giao dịch"} /></p>}
+      {pollMessage && <p className="form-error" role="alert">{t(pollMessage)}</p>}
+      {copyStatus && <p role="status">{t(copyStatus)}</p>}
+      {!reconciliation && verified?.status !== "partially_paid" && <div className="payment-actions"><button type="button" className="button button-outline" onClick={() => confirmCancellation("change")}><T text={"Đổi gói dịch vụ"} /></button><button type="button" className="button button-outline" onClick={() => confirmCancellation("cancel")}><T text={"Hủy thanh toán"} /></button></div>}
+      <p className="payment-footer"><T text={"Thanh toán an toàn qua payOS"} /></p>
     </div> : <>
-    <h2>Ngày vui của bạn sắp bắt đầu!</h2>
-    <p>Chọn gói phù hợp để xuất bản tấm thiệp của riêng bạn.</p>
-    {existing ? <section className="publishing-notice" aria-label="Đơn thanh toán hiện có">
-      <p>Đơn hiện có: <strong>{publishingPackages.find((item) => item.id === existing.plan)?.name}</strong>.</p>
-      {publishError && <p className="form-error" role="alert">{publishError}</p>}
-      {pollMessage && <p className="form-error" role="alert">{pollMessage}</p>}
-      {verified?.status === "partially_paid" && <p>Đã nhận một phần thanh toán. Giao dịch cần được đối soát.</p>}
-      <div className="payment-actions"><button className="button button-outline" type="button" disabled={busy || reconciliation || verified?.status === "partially_paid"} onClick={() => void publish(true)}>{busy ? progress[stage] : "Xem đơn hiện có"}</button>{!reconciliation && verified?.status !== "partially_paid" && <><button className="button button-outline" type="button" disabled={busy} onClick={() => confirmCancellation("change")}>Đổi gói dịch vụ</button><button className="button button-outline" type="button" disabled={busy} onClick={() => confirmCancellation("cancel")}>Hủy thanh toán</button></>}</div>
+    <h2><T text={"Ngày vui của bạn sắp bắt đầu!"} /></h2>
+    <p><T text={"Chọn gói phù hợp để xuất bản tấm thiệp của riêng bạn."} /></p>
+    {existing ? <section className="publishing-notice" aria-label={t("Đơn thanh toán hiện có")}>
+      <p><T text={"Đơn hiện có:"} /> <strong>{publishingPackages.find((item) => item.id === existing.plan)?.name}</strong>.</p>
+      {publishError && <p className="form-error" role="alert">{errorText(publishError)}</p>}
+      {pollMessage && <p className="form-error" role="alert">{t(pollMessage)}</p>}
+      {verified?.status === "partially_paid" && <p><T text={"Đã nhận một phần thanh toán. Giao dịch cần được đối soát."} /></p>}
+      <div className="payment-actions"><button className="button button-outline" type="button" disabled={busy || reconciliation || verified?.status === "partially_paid"} onClick={() => void publish(true)}>{t(busy ? progress[stage] : "Xem đơn hiện có")}</button>{!reconciliation && verified?.status !== "partially_paid" && <><button className="button button-outline" type="button" disabled={busy} onClick={() => confirmCancellation("change")}><T text={"Đổi gói dịch vụ"} /></button><button className="button button-outline" type="button" disabled={busy} onClick={() => confirmCancellation("cancel")}><T text={"Hủy thanh toán"} /></button></>}</div>
     </section> : <>
-    {paymentEnabled && <button className="text-link" type="button" disabled={busy || restoring || restoreFailed} onClick={() => void publish(true)}>Kiểm tra đơn thanh toán hiện có</button>}
-    <label className="publishing-slug">Đường dẫn thiệp cưới<input value={slug} disabled={busy} onChange={(event) => setSlug(event.target.value)} maxLength={60} aria-invalid={!isValidWeddingSlug(slug)} aria-describedby="publishing-slug-help" /></label>
-    <p id="publishing-slug-help" role="status">{!isValidWeddingSlug(slug) ? "Dùng 3–60 chữ thường không dấu, số và dấu gạch nối; không dùng đường dẫn dành riêng." : availability === "checking" ? "Đang kiểm tra đường dẫn…" : availability === "available" ? `${origin}/w/${slug} · Đường dẫn khả dụng` : availability === "taken" ? "Đường dẫn này đã được sử dụng." : "Không thể kiểm tra đường dẫn. Hãy thử lại."}</p>
-    {publishError && <p className="form-error" role="alert">{publishError}</p>}
+    {paymentEnabled && <button className="text-link" type="button" disabled={busy || restoring || restoreFailed} onClick={() => void publish(true)}><T text={"Kiểm tra đơn thanh toán hiện có"} /></button>}
+    <label className="publishing-slug"><T text={"Đường dẫn thiệp cưới"} /><input value={slug} disabled={busy} onChange={(event) => { setAvailability("checking"); setSlug(event.target.value); }} maxLength={60} aria-invalid={!isValidWeddingSlug(slug)} aria-describedby="publishing-slug-help" /></label>
+    <p id="publishing-slug-help" role="status">{!isValidWeddingSlug(slug) ? t("Dùng 3–60 chữ thường không dấu, số và dấu gạch nối; không dùng đường dẫn dành riêng.") : availability === "checking" ? t("Đang kiểm tra đường dẫn…") : availability === "available" ? `${origin}/w/${slug} · ${t("Đường dẫn khả dụng")}` : t(availability === "taken" ? "Đường dẫn này đã được sử dụng." : "Không thể kiểm tra đường dẫn. Hãy thử lại.")}</p>
+    <label className="publishing-bilingual"><input type="checkbox" checked={requestBilingual} disabled={busy} onChange={(event) => { const checked = event.target.checked; setRequestBilingual(checked); setLanguageNotice(""); if (checked && selected !== "luxury") { setSelected("luxury"); setConfirmedPlan(null); } if (!reservationPending) setPublishError(""); }} /><span>{t("Tôi muốn xuất bản thiệp song ngữ (cần gói Luxury)")}</span><span className="publishing-bilingual-badge" aria-hidden="true">Luxury</span></label>
+    {languageNotice && <p role="status">{t(languageNotice)}</p>}
+    <p>{t("Basic và Premium xuất bản bằng tiếng Việt; Luxury bao gồm chuyển đổi tiếng Việt và tiếng Anh.")}</p>
+    {publishError && <p className="form-error" role="alert">{errorText(publishError)}</p>}
     {requirements !== undefined && <div className="publishing-requirements" role="note">
-      {tooManyImages ? <p>Thiệp có {imageCount} ảnh, vượt giới hạn {getPaymentPlan("luxury").imageLimit} ảnh. Hãy giảm số ảnh trước khi xuất bản.</p>
-        : !clientMinimum ? <p>Không thể xác định gói phù hợp. Hãy kiểm tra thông tin và thiết lập thiệp.</p>
-          : <><p>Gói phù hợp: <strong>{publishingPackages.find((item) => item.id === minimum)?.name}</strong></p>
-            {requirements?.upgradeReasons.length ? <ul>{requirements.upgradeReasons.map((reason) => <li key={`${reason.kind}:${reason.id}`}>{reasonLabel(reason)}</li>)}</ul> : <p>Theo bản đang chỉnh sửa, các tính năng phù hợp với gói Basic.</p>}
-            {serverMinimum && <><p>Máy chủ yêu cầu tối thiểu gói {publishingPackages.find((item) => item.id === serverMinimum)?.name}. Hãy kiểm tra lại thiệp hoặc chọn gói phù hợp.</p>
-              {serverReasons.length > 0 && <ul>{serverReasons.map((reason) => <li key={`${reason.kind}:${reason.id}`}>{reasonLabel(reason)}</li>)}</ul>}</>}</>}
-      <button type="button" className="text-link" onClick={() => dialog.current?.close()}>Quay lại chỉnh sửa thiệp</button>
+      {tooManyImages ? <p>{t("Thiệp có {count} ảnh, vượt giới hạn {limit} ảnh. Hãy giảm số ảnh trước khi xuất bản.").replace("{count}", String(imageCount)).replace("{limit}", String(getPaymentPlan("luxury").imageLimit))}</p>
+        : !clientMinimum ? <p><T text={"Không thể xác định gói phù hợp. Hãy kiểm tra thông tin và thiết lập thiệp."} /></p>
+          : <><p><T text={"Gói phù hợp:"} /> <strong>{publishingPackages.find((item) => item.id === minimum)?.name}</strong></p>
+            {requirements?.upgradeReasons.length ? <ul>{requirements.upgradeReasons.map((reason) => <li key={`${reason.kind}:${reason.id}`}>{reasonLabel(reason, locale, t)}</li>)}</ul> : !requestBilingual && <p><T text={"Theo bản đang chỉnh sửa, các tính năng phù hợp với gói Basic."} /></p>}
+            {serverMinimum && <><p><T text={"Máy chủ yêu cầu tối thiểu gói"} /> {publishingPackages.find((item) => item.id === serverMinimum)?.name}<T text={". Hãy kiểm tra lại thiệp hoặc chọn gói phù hợp."} /></p>
+              {serverReasons.length > 0 && <ul>{serverReasons.map((reason) => <li key={`${reason.kind}:${reason.id}`}>{reasonLabel(reason, locale, t)}</li>)}</ul>}</>}</>}
+      <button type="button" className="text-link" onClick={() => dialog.current?.close()}><T text={"Quay lại chỉnh sửa thiệp"} /></button>
     </div>}
-    <div className="publishing-plans">{publishingPackages.map((item) => <button type="button" key={item.id} disabled={busy || (requirements !== undefined && (!clientMinimum || !minimum || planOrder.indexOf(item.id) < planOrder.indexOf(minimum)))} className={`publishing-plan${selected === item.id ? " selected" : ""}`} aria-pressed={selected === item.id} onClick={() => { if (item.price > plan.price) { setUpgradeFrom(selected); setPendingUpgrade(item.id); } else if (item.id !== selected) { setSelected(item.id); setConfirmedPlan(null); } }}>
-      {item.id === minimum && <span className="plan-recommended">Được đề xuất</span>}
-      {minimum && planOrder.indexOf(item.id) < planOrder.indexOf(minimum) && <span className="plan-unavailable">Chưa đủ tính năng</span>}
-      <strong>{item.name}</strong><span className="plan-price">{currency(item.price)}</span><small>Một lần · {item.validity} · tối đa {item.photoLimit} ảnh</small>
-      <ul>{item.features.map((feature) => <li key={feature}>{feature}</li>)}</ul>
+    <div className="publishing-plans">{publishingPackages.map((item) => <button type="button" key={item.id} disabled={busy || (requirements !== undefined && (!clientMinimum || !contentMinimum || planOrder.indexOf(item.id) < planOrder.indexOf(contentMinimum)))} className={`publishing-plan${selected === item.id ? " selected" : ""}`} aria-pressed={selected === item.id} onClick={() => { if (item.price > plan.price) { setUpgradeFrom(selected); setPendingUpgrade(item.id); } else if (item.id !== selected) { setSelected(item.id); setConfirmedPlan(null); if (requestBilingual && item.id !== "luxury") { setRequestBilingual(false); setLanguageNotice("Đã tắt song ngữ vì gói đã chọn chỉ hỗ trợ tiếng Việt."); } else setLanguageNotice(""); if (!reservationPending) setPublishError(""); } }}>
+      {item.id === minimum && <span className="plan-recommended"><T text={"Được đề xuất"} /></span>}
+      {contentMinimum && planOrder.indexOf(item.id) < planOrder.indexOf(contentMinimum) && <span className="plan-unavailable"><T text={"Chưa đủ tính năng"} /></span>}
+      <strong>{item.name}</strong><span className="plan-price">{currency(item.price, locale)}</span><small><T text={"Một lần ·"} /> {t(item.validity)} <T text={"· tối đa"} /> {item.photoLimit} <T text={"ảnh"} /></small>
+      <ul>{item.features.map((feature) => <li key={feature}>{t(feature)}</li>)}</ul>
     </button>)}</div>
-    <div className="publishing-summary"><span>{plan.name} · Tổng {paymentEnabled ? "" : "dự kiến "}<strong>{currency(plan.price)}</strong></span><button className="button" disabled={(!paymentEnabled && !developmentPublishing) || !eligible || availability !== "available" || busy || restoring || restoreFailed} onClick={() => void publish()}>{busy ? paymentEnabled ? progress[stage] : "Đang xuất bản…" : paymentEnabled ? "Thanh toán & Xuất bản" : developmentPublishing ? "Xuất bản thử nghiệm" : "Thanh toán chưa khả dụng"}</button></div>
+    <div className="publishing-summary"><span>{plan.name} <T text={"· Tổng"} /> {paymentEnabled ? "" : `${t("dự kiến")} `}<strong>{currency(plan.price, locale)}</strong></span><button className="button" disabled={!!blocker || busy} aria-describedby={blocker ? "publishing-blocker" : undefined} onClick={() => void publish()}>{t(busy ? paymentEnabled ? progress[stage] : "Đang xuất bản…" : paymentEnabled ? "Thanh toán & Xuất bản" : developmentPublishing ? "Xuất bản thử nghiệm" : "Thanh toán chưa khả dụng")}</button></div>
+    {blocker && <p id="publishing-blocker" role="status">{t(blocker)} {editorHref && !paymentEnabled && !developmentPublishing && <a href={editorHref}>{t("Về trình chỉnh sửa")}</a>}</p>}
     </>}
     </>}
     </div>

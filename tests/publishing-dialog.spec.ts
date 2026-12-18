@@ -81,7 +81,7 @@ test("Editor publishing opens, centers, closes and reopens without stale scroll 
   expect(browserErrors).toEqual([]);
 });
 
-test("Demo Preview opens the same centered dialog and remains interactive after close", async ({ page }) => {
+test("Demo Preview has no publishing dialog at any viewport", async ({ page }) => {
   const browserErrors: string[] = [];
   page.on("pageerror", (error) => browserErrors.push(error.message));
   page.on("console", (message) => {
@@ -93,17 +93,9 @@ test("Demo Preview opens the same centered dialog and remains interactive after 
     await page.goto("/demo/dear-love?readOnly=true");
     await page.getByRole("button", { name: "Mở thiệp cưới" }).click();
     await page.locator("#events").scrollIntoViewIfNeeded();
-    const scrollPosition = await page.evaluate(() => window.scrollY);
-    const publishButton = page.locator(".demo-toolbar").getByRole("button", { name: "Xuất bản" });
-    for (let openCount = 0; openCount < 2; openCount++) {
-      await publishButton.click();
-      const dialog = page.locator(".publishing-dialog");
-      await expectCentered(dialog, page, viewport);
-      await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
-      await expect(dialog).toHaveCount(0);
-      expect(await page.evaluate(() => window.scrollY)).toBe(scrollPosition);
-      await expect(publishButton).toBeEnabled();
-    }
+    await expect(page.locator(".demo-toolbar").getByRole("button", { name: "Xuất bản" })).toHaveCount(0);
+    await expect(page.locator(".publishing-dialog")).toHaveCount(0);
+    await expect(page.locator(".demo-toolbar").getByRole("link", { name: "Chỉnh sửa" })).toBeVisible();
   }
 
   expect(browserErrors).toEqual([]);

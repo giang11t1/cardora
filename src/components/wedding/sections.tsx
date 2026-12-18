@@ -16,6 +16,7 @@ import { WeddingGallery } from "./modules/WeddingGallery";
 import { visibleGiftRecipients } from "@/lib/wedding-gifts";
 import { useGiftPreview } from "./gifts/GiftPreviewContext";
 import { useWeddingGuestbook } from "./effects/WeddingGuestbookProvider";
+import { useInvitationLocale } from "@/components/i18n/LocaleProvider";
 
 export function CoupleSection({ data }: { data: WeddingData }) {
   return <section className="wedding-section couple-section"><div className="wedding-section-heading"><InvitationText as="h2" textId="couple.heading">Hai chúng mình</InvitationText><InvitationText as="p" textId="couple.subtitle">Hai người, hai thế giới. Một hành trình chung.</InvitationText></div><div className="couple-grid">{[data.couple.groom, data.couple.bride].map((person, index) => <article key={index}><Photo imageId={index === 0 ? "groom" : "bride"} src={person.photo} alt={`Ảnh minh họa ${index === 0 ? "chú rể" : "cô dâu"} ${person.name}`} /><div><InvitationText as="span" textId={`couple:${index === 0 ? "groom" : "bride"}:label`}>{index === 0 ? "Chú rể" : "Cô dâu"}</InvitationText><InvitationText as="h3" textId={`couple:${index === 0 ? "groom" : "bride"}:name`} binding={index === 0 ? "groomName" : "brideName"}>{person.fullName}</InvitationText><InvitationText as="p" textId={`couple:${index === 0 ? "groom" : "bride"}:introduction`} binding={`couple:${index === 0 ? "groom" : "bride"}:introduction`}>{person.introduction}</InvitationText></div></article>)}</div></section>;
@@ -31,7 +32,9 @@ export function EventsSection({ data }: { data: WeddingData }) {
 
 export function ClosingSection({ data }: { data: WeddingData }) {
   const { slug } = useWeddingAnimation();
-  return <section className="wedding-section wedding-closing">{slug === "the-eternity" && <div className="eternity-closing-photo" aria-hidden="true"><Photo src={data.couple.heroImage} imageId="hero" alt="" sizes="100vw" /></div>}<Heart size={30} strokeWidth={1} /><InvitationText as="h2" textId="closing.heading">Cảm ơn vì có bạn.</InvitationText><InvitationText as="p" textId="closing.message" binding="closingMessage">{data.couple.closingMessage}</InvitationText><h3><InvitationText textId="closing.groom" binding="groomName">{data.couple.groom.name}</InvitationText> &amp; <InvitationText textId="closing.bride" binding="brideName">{data.couple.bride.name}</InvitationText></h3><InvitationText as="span" textId="closing.date" binding="date" generated>{formatWeddingDate(data)}</InvitationText></section>;
+  const { locale } = useInvitationLocale();
+  const date = formatWeddingDate(data, undefined, locale);
+  return <section className="wedding-section wedding-closing">{slug === "the-eternity" && <div className="eternity-closing-photo" aria-hidden="true"><Photo src={data.couple.heroImage} imageId="hero" alt="" sizes="100vw" /></div>}<Heart size={30} strokeWidth={1} /><InvitationText as="h2" textId="closing.heading">Cảm ơn vì có bạn.</InvitationText><InvitationText as="p" textId="closing.message" binding="closingMessage">{data.couple.closingMessage}</InvitationText><h3><InvitationText textId="closing.groom" binding="groomName">{data.couple.groom.name}</InvitationText> &amp; <InvitationText textId="closing.bride" binding="brideName">{data.couple.bride.name}</InvitationText></h3><InvitationText as="span" textId="closing.date" binding="date" generated>{date}</InvitationText></section>;
 }
 
 const sectionComponents = {

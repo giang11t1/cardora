@@ -1,5 +1,7 @@
 "use client";
 
+
+import { T, useAppLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { CheckCircle2, X } from "lucide-react";
@@ -14,6 +16,7 @@ export function RepublishingDialog({ publication, onPublish, onClose }: {
   onPublish: (slug: string) => Promise<RepublicationResult>;
   onClose: () => void;
 }) {
+  const { t } = useAppLocale();
   const dialog = useRef<HTMLDialogElement>(null);
   const inFlight = useRef(false);
   const [target, setTarget] = useState<HTMLElement | null>(null);
@@ -84,36 +87,36 @@ export function RepublishingDialog({ publication, onPublish, onClose }: {
     onClose={onClose} onCancel={(event) => { if (inFlight.current) event.preventDefault(); }}
     onClick={(event) => { if (event.target === dialog.current && !inFlight.current) dialog.current?.close(); }}>
     <div className="publishing-dialog-surface publishing-dialog-surface-payment">
-      <button type="button" className="publishing-close" aria-label="Đóng" disabled={busy} onClick={() => dialog.current?.close()}><X size={20} /></button>
+      <button type="button" className="publishing-close" aria-label={t("Đóng")} disabled={busy} onClick={() => dialog.current?.close()}><X size={20} /></button>
       {result && url ? <div className="payment-checkout">
         <CheckCircle2 className="payment-success-icon" size={52} aria-hidden="true" />
-        <h2 id="republishing-title">Cập nhật thiệp cưới thành công!</h2>
+        <h2 id="republishing-title"><T text={"Cập nhật thiệp cưới thành công!"} /></h2>
         <p className="payment-public-url">{url}</p>
         <div className="payment-actions">
-          <button type="button" className="button button-outline" onClick={() => void copy()}>Sao chép đường dẫn</button>
-          <a className="button" href={url} target="_blank" rel="noopener noreferrer">Xem thiệp cưới</a>
-          <button type="button" className="button button-outline" onClick={() => void share()}>Chia sẻ thiệp cưới</button>
-          <a className="button button-outline" href={`/thiep-cua-toi/${publication.invitationId}/khach-moi`}>Quản lý khách mời</a>
+          <button type="button" className="button button-outline" onClick={() => void copy()}><T text={"Sao chép đường dẫn"} /></button>
+          <a className="button" href={url} target="_blank" rel="noopener noreferrer"><T text={"Xem thiệp cưới"} /></a>
+          <button type="button" className="button button-outline" onClick={() => void share()}><T text={"Chia sẻ thiệp cưới"} /></button>
+          <a className="button button-outline" href={`/thiep-cua-toi/${publication.invitationId}/khach-moi`}><T text={"Quản lý khách mời"} /></a>
         </div>
-        {message && <p role="status">{message}</p>}
+        {message && <p role="status"><T text={message} /></p>}
       </div> : <>
-        <h2 id="republishing-title">Cập nhật thiệp cưới</h2>
-        <div className="payment-checkout-summary"><p>Gói {publishingPackages.find((plan) => plan.id === publication.plan)?.name}</p><strong>0đ</strong></div>
-        <p>Gói đã mua và ngày hết hạn {publication.expiresAt ? new Date(publication.expiresAt).toLocaleDateString("vi-VN") : ""} giữ nguyên. Bạn không cần thanh toán lại. Các tính năng vẫn phải phù hợp với gói đã mua.</p>
-        <label className="publishing-slug">Đường dẫn thiệp cưới<input value={slug} maxLength={60} disabled={busy}
+        <h2 id="republishing-title"><T text={"Cập nhật thiệp cưới"} /></h2>
+        <div className="payment-checkout-summary"><p><T text={"Gói"} /> {publishingPackages.find((plan) => plan.id === publication.plan)?.name}</p><strong>0đ</strong></div>
+        <p><T text={"Gói đã mua và ngày hết hạn"} /> {publication.expiresAt ? new Date(publication.expiresAt).toLocaleDateString("vi-VN") : ""} <T text={"giữ nguyên. Bạn không cần thanh toán lại. Các tính năng vẫn phải phù hợp với gói đã mua."} /></p>
+        <label className="publishing-slug"><T text={"Đường dẫn thiệp cưới"} /><input value={slug} maxLength={60} disabled={busy}
           aria-invalid={!isValidWeddingSlug(slug)} aria-describedby="republishing-slug-help"
           onChange={(event) => { setSlug(event.target.value); setAvailability("checking"); setConfirmChange(false); setError(""); }} /></label>
         <p id="republishing-slug-help" role="status">{!isValidWeddingSlug(slug)
-          ? "Dùng 3–60 chữ thường không dấu, số và dấu gạch nối; không dùng đường dẫn dành riêng."
-          : availability === "checking" ? "Đang kiểm tra đường dẫn…"
-            : availability === "available" ? `${origin}/w/${slug} · Đường dẫn khả dụng`
-              : availability === "taken" ? "Đường dẫn này đã được sử dụng." : "Không thể kiểm tra đường dẫn. Đóng và mở lại để thử lại."}</p>
-        {slug !== publication.slug && <p className="payment-warning">Đổi đường dẫn sẽ làm liên kết cũ không còn hoạt động. Hãy gửi đường dẫn mới cho khách mời sau khi cập nhật.</p>}
-        {confirmChange && <p role="alert">Bạn xác nhận đổi đường dẫn? Nhấn “Xuất bản lại thiệp cưới” lần nữa để xác nhận.</p>}
-        {error && <p className="form-error" role="alert">{error}</p>}
+          ? t("Dùng 3–60 chữ thường không dấu, số và dấu gạch nối; không dùng đường dẫn dành riêng.")
+          : availability === "checking" ? t("Đang kiểm tra đường dẫn…")
+            : availability === "available" ? `${origin}/w/${slug} · ${t("Đường dẫn khả dụng")}`
+              : t(availability === "taken" ? "Đường dẫn này đã được sử dụng." : "Không thể kiểm tra đường dẫn. Đóng và mở lại để thử lại.")}</p>
+        {slug !== publication.slug && <p className="payment-warning"><T text={"Đổi đường dẫn sẽ làm liên kết cũ không còn hoạt động. Hãy gửi đường dẫn mới cho khách mời sau khi cập nhật."} /></p>}
+        {confirmChange && <p role="alert"><T text={"Bạn xác nhận đổi đường dẫn? Nhấn “Xuất bản lại thiệp cưới” lần nữa để xác nhận."} /></p>}
+        {error && <p className="form-error" role="alert"><T text={error} /></p>}
         <div className="payment-actions"><button type="button" className="button"
           disabled={busy || publication.expired || availability !== "available"} onClick={() => void publish()}>
-          {busy ? "Đang xuất bản..." : "Xuất bản lại thiệp cưới"}
+          {t(busy ? "Đang xuất bản..." : "Xuất bản lại thiệp cưới")}
         </button></div>
       </>}
     </div>

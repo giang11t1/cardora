@@ -113,6 +113,21 @@ test("valid preparation saves the exact snapshot and protected asset mapping wit
   assert.equal(snapshot.createPublicInvitationSnapshot(h.row, input.assetMap).snapshot.content.wedding.heroImage, `storage://${imagePath}`);
 });
 
+test("bilingual publishing requires Luxury without changing Vietnamese-only checkout", async () => {
+  for (const plan of ["basic", "premium"]) {
+    const h = harness();
+    await assert.rejects(h.preparePayment({ ...input, plan, bilingual: true }), (error) =>
+      error.code === "plan_upgrade_required" && error.details.minimumPlan === "luxury"
+      && error.details.upgradeReasons[0].id === "bilingualInvitation");
+    assert.equal(h.batch, undefined);
+    await h.preparePayment({ ...input, plan, bilingual: false });
+    assert.equal(h.captured.p_plan_key, plan);
+  }
+  const h = harness();
+  await h.preparePayment({ ...input, plan: "luxury", bilingual: true });
+  assert.equal(h.captured.p_plan_key, "luxury");
+});
+
 test("incomplete gift details reject preparation before protecting assets", async () => {
   const h = harness({ giftError: () => "Thiếu thông tin quà cưới." });
   await assert.rejects(h.preparePayment(input), { code: "invalid", message: "Thiếu thông tin quà cưới." });

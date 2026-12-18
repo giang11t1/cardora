@@ -86,6 +86,7 @@ before(() => {
       'completed',now(),'legacy-wedding',now(),199000)`);
   sql(readFileSync(new URL("../supabase/migrations/20261217090000_invitation_republication.sql", import.meta.url), "utf8"));
   sql(readFileSync(new URL("../supabase/migrations/20261217103000_invitation_draft_revision_consistency.sql", import.meta.url), "utf8"));
+  sql(readFileSync(new URL("../supabase/migrations/20261218100000_bilingual_invitation_entitlement.sql", import.meta.url), "utf8"));
   sql(`grant execute on function public.get_published_invitation(text) to anon;
     insert into public.invitations(id,owner_id,template_id,title,content,theme_configuration) values
       ('${id}','${owner}','hy-su','Wedding','{"private":"draft"}','{}'),
@@ -97,6 +98,25 @@ before(() => {
     insert into public.invitation_rsvps values ('${id}','Existing guest');
     insert into public.guestbook_entries values ('${id}','Existing message');
     set role service_role; select public.publish_wedding_invitation('${id}','${owner}','old-wedding',${literal(snapshot())},array[]::text[]);`);
+});
+
+test("public bilingual capability requires an active fulfilled Luxury payment", () => {
+  const capability = () => sql("set role anon; select public.get_published_invitation('old-wedding')->>'bilingual'");
+  assert.equal(capability(), "false");
+  try {
+    sql(`update public.invitation_publication_entitlements set package_id='luxury' where invitation_id='${id}'`);
+    assert.equal(capability(), "false");
+    sql(`update public.payment_orders set plan_key='luxury' where invitation_id='${id}'`);
+    assert.equal(capability(), "true");
+    sql(`update public.payment_orders set fulfillment_status='pending' where invitation_id='${id}'`);
+    assert.equal(capability(), "false");
+    sql(`update public.payment_orders set fulfillment_status='completed' where invitation_id='${id}';
+      update public.invitation_publication_entitlements set expires_at=now()-interval '1 second' where invitation_id='${id}'`);
+    assert.equal(sql("set role anon; select public.get_published_invitation('old-wedding')->>'status'"), "expired");
+  } finally {
+    sql(`update public.invitation_publication_entitlements set package_id='premium',expires_at=now()+interval '365 days' where invitation_id='${id}';
+      update public.payment_orders set plan_key='premium',fulfillment_status='completed' where invitation_id='${id}'`);
+  }
 });
 after(() => {
   if (!pg) return;

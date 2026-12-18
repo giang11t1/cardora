@@ -54,8 +54,19 @@ test("rejects cross-origin, missing origin, invalid content and malformed input"
   assert.equal((await post(request("{"))).status, 400);
   assert.equal((await post(request({ ...input, plan: "free" }))).status, 400);
   assert.equal((await post(request({ ...input, amount: 1 }))).status, 400);
+  assert.equal((await post(request({ ...input, bilingual: "true" }))).status, 400);
   assert.equal((await post(request("x".repeat(131073)))).status, 413);
   assert.equal(calls, 0);
+});
+
+test("passes explicit bilingual requests to the authenticated preparation service", async () => {
+  let received;
+  const post = route(async (value) => {
+    received = value;
+    return { id: "prep-id", plan: value.plan, amount: 349000, currency: "VND", slug: value.slug, expiresAt: "tomorrow" };
+  });
+  assert.equal((await post(request({ ...input, plan: "luxury", bilingual: true }))).status, 201);
+  assert.equal(received.bilingual, true);
 });
 
 test("maps service errors without exposing private error details", async () => {

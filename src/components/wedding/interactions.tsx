@@ -15,6 +15,7 @@ import { formatWeddingDate, type WeddingData } from "@/lib/wedding";
 import { Photo } from "../ui";
 import { useWeddingGuestbook } from "./effects/WeddingGuestbookProvider";
 import { AnimatedElement } from "./animation/AnimatedElement";
+import { useInvitationLocale, T } from "@/components/i18n/LocaleProvider";
 
 export function useClock() {
   const [now, setNow] = useState(0);
@@ -42,6 +43,7 @@ const publishedPathSlug = () => typeof window === "undefined" ? "" : window.loca
 const serverPublishedPathSlug = () => "";
 
 export function RsvpForm({ data, storageKey }: { data: WeddingData; storageKey: string }) {
+  const { t, locale } = useInvitationLocale();
   const publishedSlug = useSyncExternalStore(subscribeLocation, publishedPathSlug, serverPublishedPathSlug);
   const storage = useDemoStorage(`${storageKey}:rsvp:v2`, localRsvpRecordsSchema, emptyRsvps);
   const [attending, setAttending] = useState(true);
@@ -64,7 +66,7 @@ export function RsvpForm({ data, storageKey }: { data: WeddingData; storageKey: 
         guestSide: String(values.get("guestSide") ?? "both"),
       }, maxGuests);
       if (!response.success) {
-        setStatus(attending && Number(values.get("attendeeCount") ?? 0) > maxGuests ? `Thiệp giới hạn tối đa ${maxGuests} người tham dự.` : "Vui lòng kiểm tra lại thông tin.");
+        setStatus(attending && Number(values.get("attendeeCount") ?? 0) > maxGuests ? "__limit__" : "Vui lòng kiểm tra lại thông tin.");
         return;
       }
       setBusy(true);
@@ -88,22 +90,23 @@ export function RsvpForm({ data, storageKey }: { data: WeddingData; storageKey: 
         setStatus(failure instanceof Error ? failure.message : "Không thể gửi phản hồi.");
       } finally { setBusy(false); }
     }}>
-      <label><InvitationText textId="rsvp.label.name">Họ và tên</InvitationText><input name="fullName" required maxLength={150} autoComplete="name" placeholder="Bạn tên là…" /></label>
-      <label>Phản hồi<select value={attending ? "yes" : "no"} onChange={(event) => setAttending(event.target.value === "yes")}><option value="yes">Tôi sẽ tham dự</option><option value="no">Tôi không thể tham dự</option></select></label>
-      {attending && <label>Số người tham dự (bao gồm bạn)<input name="attendeeCount" type="number" min={1} max={maxGuests} step={1} defaultValue={1} required /></label>}
-      <label>Khách mời của<select name="guestSide" defaultValue="both"><option value="both">Cả hai</option><option value="bride">Cô dâu</option><option value="groom">Chú rể</option></select></label>
-      <button className="button wedding-button" disabled={busy} type="submit">{busy ? <LoaderCircle className="spin" size={17} /> : <Send size={17} />}{busy ? "Đang gửi…" : <InvitationText textId="rsvp.submit">Gửi lời hồi đáp</InvitationText>}</button>
-      <p className="form-hint"><InvitationText textId="rsvp.deadline-label">Vui lòng xác nhận trước</InvitationText> <InvitationText textId="rsvp.deadline" binding="rsvp:deadline" generated>{formatWeddingDate(data.rsvp.deadline)}</InvitationText>.</p>
+      <label><InvitationText textId="rsvp.label.name">Họ và tên</InvitationText><input name="fullName" required maxLength={150} autoComplete="name" placeholder={t("Bạn tên là…")} /></label>
+      <label><T text="Phản hồi" /><select value={attending ? "yes" : "no"} onChange={(event) => setAttending(event.target.value === "yes")}><option value="yes">{t("Tôi sẽ tham dự")}</option><option value="no">{t("Tôi không thể tham dự")}</option></select></label>
+      {attending && <label><T text="Số người tham dự (bao gồm bạn)" /><input name="attendeeCount" type="number" min={1} max={maxGuests} step={1} defaultValue={1} required /></label>}
+      <label><T text="Khách mời của" /><select name="guestSide" defaultValue="both"><option value="both">{t("Cả hai")}</option><option value="bride">{t("Cô dâu")}</option><option value="groom">{t("Chú rể")}</option></select></label>
+      <button className="button wedding-button" disabled={busy} type="submit">{busy ? <LoaderCircle className="spin" size={17} /> : <Send size={17} />}{busy ? t("Đang gửi…") : <InvitationText textId="rsvp.submit">Gửi lời hồi đáp</InvitationText>}</button>
+      <p className="form-hint"><InvitationText textId="rsvp.deadline-label">Vui lòng xác nhận trước</InvitationText> <InvitationText textId="rsvp.deadline" binding="rsvp:deadline" generated>{formatWeddingDate(data.rsvp.deadline, { timeZone: data.presentation?.calendarSettings.timezone ?? "Asia/Ho_Chi_Minh" }, locale)}</InvitationText>.</p>
     </form>
-    {status && <p className={status.startsWith("Đã") || status.startsWith("Cảm ơn") ? "form-success" : "form-error"} role="status">{status}</p>}
-    {storage.error && !publishedSlug && <p className="form-error" role="alert">{storage.error}<button type="button" onClick={storage.reset}>Xóa bản lưu thử nghiệm</button></p>}
-    {storage.value.length > 0 && !publishedSlug && <div className="local-record"><Check size={15} /><span>{storage.value.length} phản hồi thử nghiệm trên thiết bị này</span><button type="button" onClick={storage.reset}>Xóa phản hồi thử nghiệm</button></div>}
+    {status && <p className={status.startsWith("Đã") || status.startsWith("Cảm ơn") ? "form-success" : "form-error"} role="status">{status === "__limit__" ? locale === "en" ? `This invitation allows up to ${maxGuests} guests.` : `Thiệp giới hạn tối đa ${maxGuests} người tham dự.` : t(status)}</p>}
+    {storage.error && !publishedSlug && <p className="form-error" role="alert">{t(storage.error)}<button type="button" onClick={storage.reset}><T text="Xóa bản lưu thử nghiệm" /></button></p>}
+    {storage.value.length > 0 && !publishedSlug && <div className="local-record"><Check size={15} /><span>{locale === "en" ? `${storage.value.length} demo responses on this device` : `${storage.value.length} phản hồi thử nghiệm trên thiết bị này`}</span><button type="button" onClick={storage.reset}><T text="Xóa phản hồi thử nghiệm" /></button></div>}
   </section>;
 }
 
 function MailHeart() { return <Heart size={28} strokeWidth={1} className="heading-heart" />; }
 
 export function Guestbook({ storageKey }: { data: WeddingData; storageKey: string }) {
+  const { t } = useInvitationLocale();
   const { entries, submit, busy, error, reset, latest, allowSubmissions, editor } = useWeddingGuestbook();
   const [status, setStatus] = useState("");
   return <section className="wedding-section guestbook-section" id="guestbook" data-guestbook-key={storageKey}><div className="wedding-section-heading"><InvitationText as="h2" textId="guestbook.heading">Những lời thương</InvitationText><InvitationText as="p" textId="guestbook.subtitle">Một lời chúc nhỏ, một kỷ niệm ở lại thật lâu.</InvitationText></div><InvitationText as="p" textId="guestbook.disclaimer" className="demo-disclaimer">Sổ lưu bút demo · Lời chúc chỉ có trong phiên xem trước này.</InvitationText><div className="guestbook-entries">{!editor && entries.map((entry) => <blockquote key={entry.id}><Heart size={18} strokeWidth={1} /><p>{entry.message}</p><cite>{entry.name}</cite></blockquote>)}</div>
@@ -114,10 +117,10 @@ export function Guestbook({ storageKey }: { data: WeddingData; storageKey: strin
       if (await submit(String(fields.get("name") ?? ""), String(fields.get("message") ?? ""), String(fields.get("website") ?? ""))) {
         setStatus("Đã gửi lời chúc demo. Lời chúc sẽ mất khi tải lại trang."); form.reset();
       } else setStatus("");
-    }}><label><InvitationText textId="guestbook.label.name">Tên của bạn</InvitationText><input name="name" autoComplete="name" required maxLength={60} placeholder="Để chúng mình biết bạn là ai" /></label><label><InvitationText textId="guestbook.label.message">Lời chúc của bạn</InvitationText><textarea name="message" required maxLength={500} rows={3} placeholder="Gửi hai bạn thật nhiều hạnh phúc…" /></label><label className="wish-honeypot" aria-hidden="true">Website<input name="website" tabIndex={-1} autoComplete="off" /></label><button type="submit" className="button wedding-button" disabled={busy || editor}><Heart size={16} /> <InvitationText textId="guestbook.submit">Gửi lời chúc</InvitationText></button></form>}
-    {status && <p className={status.startsWith("Đã") ? "form-success" : "form-error"} role="status">{status}</p>}
-    {error && <p className="form-error" role="alert">{error}</p>}
-    {latest && <button className="text-link reset-demo" onClick={reset}>Xóa lời chúc demo của tôi</button>}
+    }}><label><InvitationText textId="guestbook.label.name">Tên của bạn</InvitationText><input name="name" autoComplete="name" required maxLength={60} placeholder={t("Để chúng mình biết bạn là ai")} /></label><label><InvitationText textId="guestbook.label.message">Lời chúc của bạn</InvitationText><textarea name="message" required maxLength={500} rows={3} placeholder={t("Gửi hai bạn thật nhiều hạnh phúc…")} /></label><label className="wish-honeypot" aria-hidden="true">Website<input name="website" tabIndex={-1} autoComplete="off" /></label><button type="submit" className="button wedding-button" disabled={busy || editor}><Heart size={16} /> <InvitationText textId="guestbook.submit">Gửi lời chúc</InvitationText></button></form>}
+    {status && <p className={status.startsWith("Đã") ? "form-success" : "form-error"} role="status">{t(status)}</p>}
+    {error && <p className="form-error" role="alert">{t(error)}</p>}
+    {latest && <button className="text-link reset-demo" onClick={reset}><T text="Xóa lời chúc demo của tôi" /></button>}
   </section>;
 }
 

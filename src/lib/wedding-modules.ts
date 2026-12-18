@@ -75,6 +75,7 @@ export const imageSourceSchema = z.string().refine((value) => {
 }, "Ảnh phải là ảnh mẫu hoặc tệp đã xác thực trên thiết bị.");
 export const eventSchema = z.object({
   id: z.string().min(1).max(80), family: z.enum(["bride", "groom", "both"]),
+  customText: z.object({ title: z.boolean().optional(), venue: z.boolean().optional() }).optional(),
   kind: z.enum(["engagement", "bride", "groom", "reception", "custom"]).default("custom"),
   title: plainText(150).refine(Boolean), date: z.string().datetime({ offset: true }),
   timezone: timezoneSchema.default(DEFAULT_TIMEZONE), durationMinutes: z.number().int().min(15).max(1440).default(120),
@@ -91,6 +92,7 @@ export const galleryLayouts = ["grid", "masonry", "carousel", "polaroid", "films
 export const galleryLayoutLabels: Record<typeof galleryLayouts[number], string> = { grid: "Lưới ảnh", masonry: "Xếp gạch", carousel: "Băng chuyền", polaroid: "Ảnh Polaroid", filmstrip: "Dải phim", scrapbook: "Sổ kỷ niệm", editorial: "Tạp chí", slideshow: "Trình chiếu toàn màn hình" };
 export const galleryImageSchema = z.object({
   id: z.string().min(1).max(80), src: imageSourceSchema, alt: plainText(250).refine(Boolean),
+  customText: z.object({ alt: z.boolean().optional() }).optional(),
   caption: plainText(300).default(""), focalX: z.number().min(0).max(100).default(50), focalY: z.number().min(0).max(100).default(50),
   crop: z.enum(["cover", "contain"]).default("cover"), aspectRatio: z.number().min(0.4).max(2.5).default(0.75),
 });

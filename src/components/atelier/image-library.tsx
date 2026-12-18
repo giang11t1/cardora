@@ -1,5 +1,7 @@
 "use client";
 
+
+import { T } from "@/components/i18n/LocaleProvider";
 import { useEffect, useState } from "react";
 import type { InvitationImage } from "@/lib/invitation-images";
 import { localImageRepository, MAX_IMAGE_BYTES, IMAGE_ACCEPT } from "@/lib/wedding-images";
@@ -30,15 +32,15 @@ export function ImageLibrary({ images, selectedId, onSelect, onReplace, onUpload
   };
   return <div className="image-library">
     <div className="image-upload-zone" onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); void upload(event.dataTransfer.files); }}>
-      <label className="button button-outline">Tải ảnh lên<input type="file" multiple accept={IMAGE_ACCEPT} disabled={uploads.busy} onChange={(event) => { if (event.target.files) void upload(event.target.files); event.target.value = ""; }} /></label>
-      <p>Kéo ảnh vào đây · JPEG, PNG, WebP, HEIC/HEIF · tối đa {MAX_IMAGE_BYTES / 1024 / 1024} MB mỗi ảnh</p>
+      <label className="button button-outline"><T text={"Tải ảnh lên"} /><input type="file" multiple accept={IMAGE_ACCEPT} disabled={uploads.busy} onChange={(event) => { if (event.target.files) void upload(event.target.files); event.target.value = ""; }} /></label>
+      <p><T text={"Kéo ảnh vào đây · JPEG, PNG, WebP, HEIC/HEIF · tối đa"} /> {MAX_IMAGE_BYTES / 1024 / 1024} <T text={"MB mỗi ảnh"} /></p>
     </div>
-    {message && <p role={hasError ? "alert" : "status"}>{message}</p>}
+    {message && <p role={hasError ? "alert" : "status"}><T text={message} /></p>}
     <ImageUploadQueue queue={uploads} />
-    <h3>Ảnh trong thiệp</h3><p>{images.length} ảnh</p>
+    <h3><T text={"Ảnh trong thiệp"} /></h3><p>{images.length} <T text={"ảnh"} /></p>
     <div className="image-library-grid">{images.map((image) => <button key={image.id} type="button" aria-pressed={selectedId === image.id} onClick={() => onSelect(image.id)} aria-label={image.section === "Album ảnh" ? `Chọn ảnh album ${images.filter((item) => item.section === "Album ảnh").indexOf(image) + 1}: ${image.alt}` : `Chọn ${image.alt}`}><ModulePhoto image={image} /><span>{image.section} · {image.src.startsWith("local-image:") ? "Đã thay" : "Ảnh mẫu"}</span></button>)}</div>
-    {selected && <div className="image-selected-properties"><h3>Ảnh đang chọn</h3><p>{selected.alt}</p><ModulePhoto image={selected} /><button type="button" onClick={onUpload}>Đổi ảnh</button><button type="button" disabled={!canRestore} onClick={onRestore}>Khôi phục ảnh mặc định</button><div><button type="button" disabled={!canUndo} onClick={onUndo}>Hoàn tác</button><button type="button" disabled={!canRedo} onClick={onRedo}>Làm lại</button></div><p>Chọn một ảnh trong thư viện bên dưới để thay ảnh này.</p></div>}
-    <h3>Thư viện ảnh của bạn</h3>
-    {!assets.length ? <p>Ảnh tải lên sẽ xuất hiện tại đây.</p> : <div className="image-library-grid">{assets.map((src, index) => <button type="button" key={src} disabled={!selected} onClick={() => { if (selected && !onReplace(selected.id, src)) { setHasError(true); setMessage("Không lưu được ảnh thay thế. Hãy kiểm tra bộ nhớ."); } }} aria-label={`Dùng ảnh đã tải lên ${index + 1}`}><ModulePhoto image={{ src, alt: `Ảnh đã tải lên ${index + 1}`, crop: "cover", aspectRatio: 1, focalX: 50, focalY: 50 }} /></button>)}</div>}
+    {selected && <div className="image-selected-properties"><h3><T text={"Ảnh đang chọn"} /></h3><p>{selected.alt}</p><ModulePhoto image={selected} /><button type="button" onClick={onUpload}><T text={"Đổi ảnh"} /></button><button type="button" disabled={!canRestore} onClick={onRestore}><T text={"Khôi phục ảnh mặc định"} /></button><div><button type="button" disabled={!canUndo} onClick={onUndo}><T text={"Hoàn tác"} /></button><button type="button" disabled={!canRedo} onClick={onRedo}><T text={"Làm lại"} /></button></div><p><T text={"Chọn một ảnh trong thư viện bên dưới để thay ảnh này."} /></p></div>}
+    <h3><T text={"Thư viện ảnh của bạn"} /></h3>
+    {!assets.length ? <p><T text={"Ảnh tải lên sẽ xuất hiện tại đây."} /></p> : <div className="image-library-grid">{assets.map((src, index) => <button type="button" key={src} disabled={!selected} onClick={() => { if (selected && !onReplace(selected.id, src)) { setHasError(true); setMessage("Không lưu được ảnh thay thế. Hãy kiểm tra bộ nhớ."); } }} aria-label={`Dùng ảnh đã tải lên ${index + 1}`}><ModulePhoto image={{ src, alt: `Ảnh đã tải lên ${index + 1}`, crop: "cover", aspectRatio: 1, focalX: 50, focalY: 50 }} /></button>)}</div>}
   </div>;
 }

@@ -237,6 +237,7 @@ html:has(.wish-compose[open]) :is(.wedding-ambient *, .reaction-particle) { anim
 }
 figcaption[data-text-id]:empty:not([data-text-editor]) { display: none; }
 figcaption[data-text-id][data-text-editor]:empty::before { content: "Thêm chú thích ảnh"; color: #857577; font-size: 11px; }
+.invitation-theme[lang="en"] figcaption[data-text-id][data-text-editor]:empty::before { content: "Add photo caption"; }
 html [data-text-id][data-text-font-size] { font-size: var(--text-font-size) !important; }
 html [data-text-id][data-text-font-family] { font-family: var(--text-font-family) !important; }
 html [data-text-id][data-text-font-weight] { font-weight: var(--text-font-weight) !important; }

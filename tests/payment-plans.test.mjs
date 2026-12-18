@@ -32,7 +32,7 @@ test("feature access and minimum plans match the publishing catalog", () => {
     const groups = {
       basic: ["basicTemplates", "basicEffects", "backgroundMusic", "photoAlbum", "weddingSchedule", "map"],
       premium: ["premiumTemplates", "advancedEffects", "rsvp", "guestManagement", "weddingGiftQr", "brandingRemoval"],
-      luxury: ["exclusiveEffects"],
+      luxury: ["exclusiveEffects", "bilingualInvitation"],
     };
     const plans = ["basic", "premium", "luxury"];
     for (const [minimum, features] of Object.entries(groups)) {

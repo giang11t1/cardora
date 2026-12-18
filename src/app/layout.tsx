@@ -6,6 +6,7 @@ import "./preview.css";
 import "./wedding-animation.css";
 import "./editor-workspace.css";
 import { TemplatePreviewProvider } from "@/components/templates/TemplatePreviewProvider";
+import { ApplicationLocaleProvider, T } from "@/components/i18n/LocaleProvider";
 
 const sans = Be_Vietnam_Pro({ variable: "--font-body", subsets: ["latin", "vietnamese"], weight: ["400", "500", "600", "700"], display: "swap" });
 const serif = Playfair_Display({ variable: "--font-editorial", subsets: ["latin", "vietnamese"], weight: ["400", "500", "600"], display: "swap" });
@@ -29,7 +30,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="vi"
       className={`${sans.variable} ${serif.variable} ${marketingSerif.variable} ${handwritten.variable} antialiased`}
     >
-      <body><a className="skip-link" href="#main-content">Đến nội dung chính</a><TemplatePreviewProvider>{children}</TemplatePreviewProvider></body>
+      <body><ApplicationLocaleProvider><a className="skip-link" href="#main-content"><T text="Đến nội dung chính" /></a><TemplatePreviewProvider>{children}</TemplatePreviewProvider></ApplicationLocaleProvider></body>
     </html>
   );
 }

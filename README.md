@@ -1,6 +1,6 @@
 # Cardora
 
-Cardora is a digital invitation platform for meaningful occasions and personalized memories. This Vietnamese-language demo currently focuses on wedding invitations and is built with Next.js App Router, React, strict TypeScript, Tailwind CSS, Motion and Lucide React. The visual editor uses Zustand with Immer, dnd-kit for layer ordering, and react-moveable for canvas gestures.
+Cardora is a digital invitation platform for meaningful occasions and personalized memories. It currently focuses on wedding invitations and is built with Next.js App Router, React, strict TypeScript, Tailwind CSS, Motion and Lucide React. The visual editor uses Zustand with Immer, dnd-kit for layer ordering, and react-moveable for canvas gestures.
 
 The Cardora identity pairs an envelope-and-heart mark with a lowercase serif wordmark. Its brand palette is champagne gold `#A58A60`, ivory cream `#F7F3EB`, forest green `#263E35`, dusty pink `#E8C5C5` and dark text `#40372C`. The storefront retains its existing wedding-demo styling, Playfair Display editorial headings, Be Vietnam Pro interface text and Vietnamese-compatible Dancing Script. CineLove's public product journeys informed discovery, personalization and proposed upgrades; no source code, branding, proprietary assets or template designs were copied.
 
@@ -16,6 +16,14 @@ npm run dev
 ```
 
 Open http://localhost:3000.
+
+### Application and invitation languages
+
+The header's **VI / EN** control selects the application language. Vietnamese is the default; the application preference is saved in `cardora:application-locale` and the `cardora_locale` cookie, without changing routes, slugs, authentication callbacks, or payment return URLs. The shared `ApplicationLocaleProvider` also synchronizes same-origin editor iframes without navigation or recreating the editor.
+
+Demo, standalone preview, and public invitations have a separate fixed **VI / EN** control. Their viewing language defaults to Vietnamese and remains independent of the application preference for the current mounted visit. Switching is presentation-only: it never writes locale into invitation content, image transforms, drafts, or publication snapshots. Names, addresses, custom text, and text overrides are preserved rather than automatically translated. Date formatting uses the selected viewing language while retaining the existing wedding timezone rules.
+
+Central source-to-English dictionaries live in `src/lib/i18n/`; client controls use the locale hooks and server-rendered application pages use the small `<T>` client leaf. Missing entries fall back to the original text, not an automatic translation service. Add explicit entries and render them at the interface boundary when adding new static interface text; do not translate arbitrary user content or change stored validation values.
 
 ### Adjusting invitation images
 
@@ -69,6 +77,8 @@ To exercise the editor checkout UI locally, apply the payment migrations in orde
 The authenticated status endpoint and signed payOS webhook await fulfillment only after payOS confirms full payment and the verified payment is durable. The status response includes `weddingSlug` and `publicPath` only after publication is committed. A failed fulfillment leaves the order paid; the webhook returns 503 for retry.
 
 `src/lib/payment-plans.ts` provides typed plan feature entitlements and requirement comparisons. `src/config/payment-entitlement-metadata.ts` records the minimum plan for each template and animation, opening, and falling-effect preset. `src/lib/invitation-entitlements.ts` reports unknown or unclassified items explicitly rather than assuming Basic. Preparation, checkout and fulfillment validate the applicable invitation requirements; editor previews are not restricted.
+
+The editor follows the website language, while demos and unpublished previews offer independent Vietnamese/English switching. Published Basic and Premium invitations are Vietnamese-only; a paid, active Luxury entitlement enables the invitation switcher. Apply `20261218100000_bilingual_invitation_entitlement.sql` before deploying this behavior. Selecting bilingual publishing requires Luxury; selecting the website language does not affect checkout.
 
 Apply `20261211160000_payment_webhook_cancellation_guard.sql`, `20261211170000_payment_fulfillment_foundation.sql`, `20261211180000_payment_fulfillment_assets.sql`, and `20261211190000_payment_fulfillment_recovery.sql` in order, as well as all subsequent migrations. `GET /api/cron/payment-recovery` requires `Authorization: Bearer <CRON_SECRET>` and returns only `dispatched`, `completed`, and `pending` counts. Configure a long, random `CRON_SECRET` alongside the server-only Supabase service-role settings; never use a `NEXT_PUBLIC_` prefix or log the authorization header. A missing secret or recovery failure returns 503; invalid authorization returns 401.
 

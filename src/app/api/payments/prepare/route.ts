@@ -8,6 +8,7 @@ const requestSchema = z.object({
   slug: z.string(),
   assetMap: z.record(z.string(), z.string()),
   expectedUpdatedAt: z.string().datetime({ offset: true }),
+  bilingual: z.boolean().optional(),
 }).strict();
 
 const errors = {

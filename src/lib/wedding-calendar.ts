@@ -40,19 +40,21 @@ export function monthCells(year: number, month: number): (number | null)[] {
   while (cells.length % 7) cells.push(null);
   return cells;
 }
-export function lunarDateLabel(year: number, month: number, day: number): string {
-  if (year < 1900 || year > 2199) return "Âm lịch hỗ trợ năm 1900–2199.";
+export function lunarDateLabel(year: number, month: number, day: number, locale: "vi" | "en" = "vi"): string {
+  if (year < 1900 || year > 2199) return locale === "en" ? "Lunar dates support years 1900–2199." : "Âm lịch hỗ trợ năm 1900–2199.";
   const date = getLunarDate(day, month, year);
-  if (!date.isValid()) return "Không tính được ngày âm lịch.";
+  if (!date.isValid()) return locale === "en" ? "Could not calculate the lunar date." : "Không tính được ngày âm lịch.";
+  if (locale === "en") return `${date.month}/${date.day}/${date.year}${date.leap ? " (leap month)" : ""} lunar`;
   return `${date.day}/${date.month}${date.leap ? " nhuận" : ""}/${date.year} âm lịch`;
 }
-export function lunarWeddingDateLabel(instant: string, timeZone = DEFAULT_TIMEZONE, compact = false): string {
+export function lunarWeddingDateLabel(instant: string, timeZone = DEFAULT_TIMEZONE, compact = false, locale: "vi" | "en" = "vi"): string {
   const { year, month, day } = dateParts(instant, timeZone);
-  if (year < 1900 || year > 2199) return "Âm lịch hỗ trợ năm 1900–2199.";
+  if (year < 1900 || year > 2199) return locale === "en" ? "Lunar dates support years 1900–2199." : "Âm lịch hỗ trợ năm 1900–2199.";
   const date = getLunarDate(day, month, year);
-  if (!date.isValid()) return "Không tính được ngày âm lịch.";
+  if (!date.isValid()) return locale === "en" ? "Could not calculate the lunar date." : "Không tính được ngày âm lịch.";
   // The calendar library misspells the Bính heavenly stem as "Bình".
   const canChi = getYearCanChi(date.year).replace(/^Bình\b/u, "Bính");
+  if (locale === "en") return `${compact ? `${date.month}/${date.day}` : `Month ${date.month}, day ${date.day}`}${date.leap ? " (leap month)" : ""}, year ${canChi} (lunar)`;
   const lunarDay = compact ? `${date.day}/${date.month}` : `Ngày ${date.day} tháng ${date.month}`;
   return `${lunarDay}${date.leap ? " nhuận" : ""} năm ${canChi} (Âm lịch)`;
 }

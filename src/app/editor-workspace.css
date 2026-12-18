@@ -427,6 +427,10 @@
 .publishing-requirements { margin-top: 16px; padding: 12px 14px; border-left: 3px solid #792e3d; background: #f8ece8; font-size: 13px; }
 .publishing-requirements ul { margin: 6px 0; padding-left: 18px; }
 .publishing-requirements .text-link { margin-top: 6px; }
+.publishing-bilingual { display: flex; flex-direction: row; align-items: center; gap: 8px; margin-top: 14px; cursor: pointer; }
+.publishing-bilingual input { flex: none; width: 16px; height: 16px; margin: 0; accent-color: #792e3d; }
+.publishing-bilingual > span:not(.publishing-bilingual-badge) { min-width: 0; }
+.publishing-bilingual-badge { flex: none; padding: 2px 7px; border-radius: 999px; background: #f4e3e3; color: #792e3d; font-size: 11px; font-weight: 600; }
 .publishing-plans { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin: 24px 0; }
 .publishing-plan { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 9px; padding: 22px 18px; border: 1px solid #e2d4d0; border-radius: 8px; background: white; text-align: left; }
 .publishing-plan.selected { border: 2px solid #792e3d; padding: 21px 17px; background: #fff7f5; }
@@ -472,6 +476,7 @@
   .editor-preview-button span { display: none; }
   .editor-top-actions .editor-plain-button { font-size: 0; }
   .editor-top-actions .editor-plain-button::after { content: "Lưu"; font-size: 12px; }
+  html[lang="en"] .editor-top-actions .editor-plain-button::after { content: "Save"; }
   .editor-top-actions .editor-republication-button::after { content: "URL"; }
   .editor-save-hint { flex: none; gap: 0; font-size: 0; }
   .editor-top-actions .editor-account-trigger { padding: 2px 4px 2px 2px; }
@@ -516,7 +521,7 @@
 
 @media (max-width: 767px) {
   .editor-app { --editor-navigation-height: calc(64px + env(safe-area-inset-bottom, 0px)); height: var(--editor-viewport-height, 100vh); height: var(--editor-viewport-height, 100dvh); padding-top: env(safe-area-inset-top); }
-  .editor-topbar { flex: 0 0 56px; min-height: 56px; gap: 2px; padding: 0 4px; }
+  .editor-topbar { flex: 0 0 56px; min-height: 56px; gap: 2px; padding: 0 4px;   }
   .editor-brand, .editor-secondary-actions { display: none; }
   .editor-back { flex: 0 0 44px; width: 44px; height: 44px; }
   .editor-project-name { flex: 1 1 0; min-width: 0; margin: 0; }
@@ -627,3 +632,7 @@ html:has(.invitation-theme[data-continuous-editor="true"]) .gallery-dialog-stage
   html:has(.invitation-theme[data-continuous-editor="true"]) .amour-photo .photo { height: 346px; }
 }
 .cloud-media-warning { padding: 10px 16px; background: #fff3e8; color: #693b30; font-size: 13px; text-align: center; }
+@media (max-width: 350px) {
+  .editor-top-actions { gap: 0; }
+  .editor-top-actions .editor-publish-button { flex: 0 1 66px; min-width: 0; max-width: 66px; padding-inline: 3px; }
+}

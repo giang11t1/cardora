@@ -32,7 +32,7 @@ export function minimumPlanForInvitation(requirements: {
   modules: readonly ModuleFeature[];
   imageCount: number;
 }): { minimumPlan: PaymentPlanKey | null; issues: MetadataIssue[]; imageLimitExceeded: boolean } {
-  const moduleFeatures: readonly PaymentFeature[] = ["backgroundMusic", "photoAlbum", "weddingSchedule", "map", "rsvp", "guestManagement", "weddingGiftQr", "brandingRemoval"];
+  const moduleFeatures: readonly PaymentFeature[] = ["backgroundMusic", "photoAlbum", "weddingSchedule", "map", "rsvp", "guestManagement", "weddingGiftQr", "brandingRemoval", "bilingualInvitation"];
   if (requirements.modules.some((feature) => !moduleFeatures.includes(feature))) throw new Error("Invalid invitation module.");
   const comparison = compareInvitationRequirements("luxury", { features: requirements.modules, imageCount: requirements.imageCount });
   const issues: MetadataIssue[] = [];

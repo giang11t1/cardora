@@ -1,5 +1,7 @@
 "use client";
 
+
+import { T, useAppLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from "react";
 import type { InvitationImage } from "@/lib/invitation-images";
 import { clampImageTransform, defaultImageTransform, imageGeometry, zoomImageAt, type ImageSize, type ImageTransform } from "@/lib/image-transform";
@@ -53,6 +55,7 @@ function gesture(points: Map<number, Point>) {
 export function ImageAdjustment({ target, onApply, onCancel, onReplace }: {
   target: ImageAdjustmentTarget; onApply: (value: ImageTransform) => boolean; onCancel: () => void; onReplace: () => void;
 }) {
+  const { t } = useAppLocale();
   const dialog = useRef<HTMLDialogElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const directFrame = useRef(target.frame);
@@ -186,8 +189,8 @@ export function ImageAdjustment({ target, onApply, onCancel, onReplace }: {
   };
   const geometry = natural ? imageGeometry(size, natural, value) : null;
   return <dialog ref={dialog} className={`image-adjustment${direct ? " image-adjustment-direct" : ""}`} aria-modal={!direct} aria-labelledby="image-adjustment-title" onCancel={(event) => { event.preventDefault(); onCancel(); }}>
-    <header><h2 id="image-adjustment-title">Căn chỉnh ảnh</h2><button type="button" aria-label="Đóng căn chỉnh ảnh" onClick={onCancel}>×</button></header>
-    <p className="image-adjustment-hint">Kéo để di chuyển ảnh. Chụm hai ngón tay hoặc dùng thanh thu phóng.</p>
+    <header><h2 id="image-adjustment-title"><T text={"Căn chỉnh ảnh"} /></h2><button type="button" aria-label={t("Đóng căn chỉnh ảnh")} onClick={onCancel}>×</button></header>
+    <p className="image-adjustment-hint"><T text={"Kéo để di chuyển ảnh. Chụm hai ngón tay hoặc dùng thanh thu phóng."} /></p>
     <div className="image-adjustment-workbench" hidden={direct}>
       <div ref={stage} className="image-adjustment-frame" style={{ aspectRatio: target.aspectRatio, borderRadius: target.borderRadius, width: `min(100%, calc((min(42dvh, 340px) - 48px) * ${target.aspectRatio}))` }}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onLostPointerCapture={up}>
@@ -203,16 +206,16 @@ export function ImageAdjustment({ target, onApply, onCancel, onReplace }: {
         </div>
       </div>
     </div>
-    <label className="image-adjustment-zoom"><span>Thu phóng</span><input aria-label="Thu phóng ảnh" type="range" min={100} max={300} step={1} value={Math.round(value.scale * 100)} disabled={!natural || !!error} onChange={(event) => update({ ...current.current, scale: Number(event.target.value) / 100 })} /><output>{Math.round(value.scale * 100)}%</output></label>
+    <label className="image-adjustment-zoom"><span><T text={"Thu phóng"} /></span><input aria-label={t("Thu phóng ảnh")} type="range" min={100} max={300} step={1} value={Math.round(value.scale * 100)} disabled={!natural || !!error} onChange={(event) => update({ ...current.current, scale: Number(event.target.value) / 100 })} /><output>{Math.round(value.scale * 100)}%</output></label>
     <div className="image-adjustment-tools">
-      <button type="button" onClick={onReplace}>Đổi ảnh</button>
-      <button type="button" disabled={!natural} aria-pressed={value.fit === "contain"} onClick={() => update({ ...defaultImageTransform, fit: "contain" })}>Vừa khung</button>
-      <button type="button" disabled={!natural} onClick={() => update({ ...defaultImageTransform })}>Đặt lại</button>
+      <button type="button" onClick={onReplace}><T text={"Đổi ảnh"} /></button>
+      <button type="button" disabled={!natural} aria-pressed={value.fit === "contain"} onClick={() => update({ ...defaultImageTransform, fit: "contain" })}><T text={"Vừa khung"} /></button>
+      <button type="button" disabled={!natural} onClick={() => update({ ...defaultImageTransform })}><T text={"Đặt lại"} /></button>
     </div>
-    {error && <p className="form-error" role="alert">{error}</p>}
-    <footer><button type="button" onClick={onCancel}>Hủy</button><button type="button" className="image-adjustment-apply" disabled={!natural} onClick={() => {
+    {error && <p className="form-error" role="alert">{t(error)}</p>}
+    <footer><button type="button" onClick={onCancel}><T text={"Hủy"} /></button><button type="button" className="image-adjustment-apply" disabled={!natural} onClick={() => {
       if (onApply({ ...clampImageTransform(current.current, size, natural!), source: target.image.src })) onCancel();
       else setError("Không lưu được căn chỉnh ảnh. Hãy kiểm tra bộ nhớ trình duyệt rồi thử lại.");
-    }}>Hoàn tất</button></footer>
+    }}><T text={"Hoàn tất"} /></button></footer>
   </dialog>;
 }

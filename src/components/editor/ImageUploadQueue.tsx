@@ -1,5 +1,7 @@
 "use client";
 
+
+import { T, useAppLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useRef, useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { imageUploadLabels, type ImageUploadStage } from "@/lib/image-upload-policy";
@@ -90,15 +92,16 @@ export function useImageUploads() {
 }
 
 export function ImageUploadQueue({ queue }: { queue: ReturnType<typeof useImageUploads> }) {
+  const { t } = useAppLocale();
   if (!queue.jobs.length) return null;
-  return <section className="image-upload-queue" aria-label="Tiến trình tải ảnh" aria-live="polite">
-    <header><strong>Tải ảnh</strong>{!queue.busy && <button type="button" onClick={queue.dismiss}>Đóng</button>}</header>
+  return <section className="image-upload-queue" aria-label={t("Tiến trình tải ảnh")} aria-live="polite">
+    <header><strong><T text={"Tải ảnh"} /></strong>{!queue.busy && <button type="button" onClick={queue.dismiss}><T text={"Đóng"} /></button>}</header>
     <ul>{queue.jobs.map((job) => <li key={job.id} data-upload-stage={job.stage}>
       <span className="image-upload-name">{job.name}</span>
-      <span role={job.stage === "error" ? "alert" : "status"}>{activeStages.includes(job.stage) && <LoaderCircle size={14} className="image-upload-spinner" aria-hidden="true" />}{imageUploadLabels[job.stage]}</span>
-      {job.error && <small>{job.error}</small>}
-      {activeStages.includes(job.stage) && <button type="button" onClick={() => queue.cancel(job.id)} aria-label={`Hủy tải ${job.name}`}>Hủy</button>}
-      {(job.stage === "error" || job.stage === "cancelled") && <button type="button" onClick={() => queue.retry(job.id)} aria-label={`Thử lại ${job.name}`}>Thử lại</button>}
+      <span role={job.stage === "error" ? "alert" : "status"}>{activeStages.includes(job.stage) && <LoaderCircle size={14} className="image-upload-spinner" aria-hidden="true" />}{t(imageUploadLabels[job.stage])}</span>
+      {job.error && <small>{t(job.error)}</small>}
+      {activeStages.includes(job.stage) && <button type="button" onClick={() => queue.cancel(job.id)} aria-label={`${t("Hủy tải")} ${job.name}`}><T text={"Hủy"} /></button>}
+      {(job.stage === "error" || job.stage === "cancelled") && <button type="button" onClick={() => queue.retry(job.id)} aria-label={`${t("Thử lại")} ${job.name}`}><T text={"Thử lại"} /></button>}
     </li>)}</ul>
   </section>;
 }

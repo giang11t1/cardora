@@ -1,5 +1,7 @@
 "use client";
 
+
+import { useAppLocale } from "@/components/i18n/LocaleProvider";
 import type { CSSProperties, ReactNode } from "react";
 import type { Artwork, ArtworkLayer } from "@/lib/atelier";
 import { artworkText } from "@/lib/atelier";
@@ -27,8 +29,9 @@ export function layerStyle(layer: ArtworkLayer): CSSProperties {
 }
 
 export function ArtworkSurface({ document, children, invitationImage = false }: { document: Artwork; children: ReactNode; invitationImage?: boolean }) {
+  const { t } = useAppLocale();
   return <div className="artwork-surface" style={{ background: document.background }}>
-    <div className="artwork-photo">{invitationImage ? <InvitationPhoto imageId="cover" src={document.photo} alt="Ảnh cưới minh họa trên thiệp" sizes="360px" /> : <Photo src={document.photo} alt="Ảnh cưới minh họa trên thiệp" sizes="360px" />}</div>
+    <div className="artwork-photo">{invitationImage ? <InvitationPhoto imageId="cover" src={document.photo} alt={t("Ảnh cưới minh họa trên thiệp")} sizes="360px" /> : <Photo src={document.photo} alt={t("Ảnh cưới minh họa trên thiệp")} sizes="360px" />}</div>
     {children}
   </div>;
 }

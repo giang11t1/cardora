@@ -55,7 +55,7 @@ export function useDemoStorage<T>(key: string, schema: z.ZodType<T>, initialValu
       setWriteError("");
     } catch { setWriteError("Không xóa được bản lưu. Hãy kiểm tra quyền lưu trữ của trình duyệt."); }
   }, [key]);
-  return { value: result.value, error: writeError || result.error, readError: result.error, save, reset };
+  return { value: result.value, hasStoredValue: !!raw && raw !== storageUnavailable, error: writeError || result.error, readError: result.error, save, reset };
 }
 
 export const guestbookSchema = wishesSchema;

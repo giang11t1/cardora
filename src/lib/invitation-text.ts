@@ -121,14 +121,17 @@ export function bindingValue(binding: string | undefined, draft: WeddingDraft, d
 }
 
 export function editTextBinding(binding: string, value: string, draft: WeddingDraft, document: WeddingPresentation, resolved: ResolvedWeddingDocument): { draft?: WeddingDraft; document?: WeddingPresentation } {
-  if (binding === "brideName" || binding === "groomName" || binding === "headline") return { draft: { ...draft, [binding]: value } };
+  if (binding === "brideName" || binding === "groomName" || binding === "headline") return { draft: { ...draft, [binding]: value, ...(binding === "headline" ? { customHeadline: true } : {}) } };
   if (binding === "date") return { document: { ...document, weddingDate: value } };
   if (binding.startsWith("event:")) {
     const id = binding.slice(6, binding.lastIndexOf(":")), field = binding.slice(binding.lastIndexOf(":") + 1);
-    return { document: { ...document, weddingEvents: resolved.weddingEvents.map((event) => event.id === id ? { ...event, [field]: value } : event) } };
+    return { document: { ...document, weddingEvents: resolved.weddingEvents.map((event) => event.id === id ? { ...event, [field]: value, ...((field === "title" || field === "venue") ? { customText: { ...event.customText, [field]: true } } : {}) } : event) } };
   }
   if (binding.startsWith("gallery:")) return { document: { ...document, galleryImages: resolved.galleryImages.map((image) => `gallery:${image.id}:caption` === binding ? { ...image, caption: value } : image) } };
-  if (binding === "gift:heading" || binding === "gift:description") return { document: { ...document, giftSettings: { ...resolved.giftSettings, [binding.slice(5)]: value } } };
+  if (binding === "gift:heading" || binding === "gift:description") {
+    const field = binding.slice(5) as "heading" | "description";
+    return { document: { ...document, giftSettings: { ...resolved.giftSettings, [field]: value, customText: { ...resolved.giftSettings.customText, [field]: true } } } };
+  }
   if (binding.startsWith("gift:")) {
     const [, side, field] = binding.split(":");
     if (side === "bride" || side === "groom") return { document: { ...document, giftSettings: { ...resolved.giftSettings, recipients: { ...resolved.giftSettings.recipients, [side]: { ...resolved.giftSettings.recipients[side], [field]: value } } } } };

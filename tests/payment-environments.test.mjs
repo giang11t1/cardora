@@ -32,6 +32,7 @@ function renderDialog(environment, flag) {
     "@/lib/payment-status-polling": {},
     "@/lib/payment-publication": {},
     "@/lib/wedding-drafts": {},
+    "@/components/i18n/LocaleProvider": { useAppLocale: () => ({ t: (text) => text, locale: "vi" }), T: ({ text }) => text },
   };
   const source = readFileSync(new URL("../src/components/atelier/publishing-dialog.tsx", import.meta.url), "utf8");
   const code = ts.transpileModule(source, { compilerOptions: {

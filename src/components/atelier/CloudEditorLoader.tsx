@@ -1,5 +1,7 @@
 "use client";
 
+
+import { T } from "@/components/i18n/LocaleProvider";
 import { useEffect, useState } from "react";
 import { getTemplate } from "@/lib/catalog";
 import { draftRecordKey, isDraftId, nullableWeddingDraftSchema } from "@/lib/wedding-drafts";
@@ -11,7 +13,7 @@ import { EditorWorkspace } from "./workspace";
 
 export function CloudEditorLoader({ raw }: { raw: unknown }) {
   const parsed = cloudRowSchema.safeParse(raw);
-  if (!parsed.success) return <main className="route-state"><p role="alert">Dữ liệu thiệp không hợp lệ hoặc chưa được hỗ trợ.</p></main>;
+  if (!parsed.success) return <main className="route-state"><p role="alert"><T text={"Dữ liệu thiệp không hợp lệ hoặc chưa được hỗ trợ."} /></p></main>;
   return <CloudEditorWorkspace row={parsed.data} />;
 }
 
@@ -52,8 +54,8 @@ function CloudEditorWorkspace({ row }: { row: z.infer<typeof cloudRowSchema> }) 
     return () => window.clearTimeout(timer);
   }, [row]);
   const template = getTemplate(row.template_id);
-  if (!workspace) return <main className="route-state" role="status">Đang mở thiệp…</main>;
+  if (!workspace) return <main className="route-state" role="status"><T text={"Đang mở thiệp…"} /></main>;
   if (workspace.error || !template) return <main className="route-state"><p role="alert">{workspace.error || "Mẫu thiệp không còn khả dụng."}</p></main>;
-  return <><div className="cloud-media-warning" role="status">Ảnh và nhạc tự tải lên chỉ lưu trên thiết bị gốc, chưa được đồng bộ với tài khoản.</div><EditorWorkspace key={workspace.id} template={template} initialWedding={workspace.wedding ?? { ...row.content.wedding, id: workspace.id }} storageId={workspace.id} cloud={{ id: row.id, ownerId: row.owner_id, updatedAt: row.updated_at, draftRevision: row.draft_revision,
+  return <><div className="cloud-media-warning" role="status"><T text={"Ảnh và nhạc tự tải lên chỉ lưu trên thiết bị gốc, chưa được đồng bộ với tài khoản."} /></div><EditorWorkspace key={workspace.id} template={template} initialWedding={workspace.wedding ?? { ...row.content.wedding, id: workspace.id }} storageId={workspace.id} cloud={{ id: row.id, ownerId: row.owner_id, updatedAt: row.updated_at, draftRevision: row.draft_revision,
     editorRevision: workspace.wedding ? undefined : canonicalJson([row.template_id, row.title, row.content.draft, row.content.artwork, row.theme_configuration, row.content.images]) }} /></>;
 }

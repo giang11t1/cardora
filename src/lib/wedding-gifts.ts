@@ -22,6 +22,7 @@ export const giftRecipientsSchema = z.object({ bride: giftRecipientSchema, groom
 export const giftSettingsSchema = z.object({
   enabled: z.boolean().default(true), heading: plainText(150).default("Gửi chút yêu thương"),
   description: plainText(1000).default("Sự hiện diện của bạn là món quà quý giá nhất."),
+  customText: z.object({ heading: z.boolean().optional(), description: z.boolean().optional() }).optional(),
   style: z.enum(giftStyles), animation: z.boolean().default(true), recipients: giftRecipientsSchema,
 });
 export type GiftSettings = z.infer<typeof giftSettingsSchema>;

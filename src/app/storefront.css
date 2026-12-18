@@ -946,6 +946,51 @@
 .marketing:has(.studio-hero) .site-header:not(.is-scrolled) .account-nav-desktop :focus-visible { outline-color: #fffaf4; }
 .marketing:has(.studio-hero) .site-header:not(.is-scrolled) .account-menu-panel :focus-visible { outline-color: #792e3d; }
 
+/* Header language control follows the same light and dark states as the navigation. */
+.marketing .header-inner { justify-content: flex-start; gap: 14px; }
+.marketing .desktop-nav { margin-left: auto; gap: clamp(14px, 1.7vw, 24px); }
+.header-language { position: relative; flex: none; color: #40372c; font: 600 12px/1 var(--font-body), sans-serif; }
+.header-language-trigger { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 1px solid #bca9a5; border-radius: 6px; background: transparent; color: inherit; font: inherit; cursor: pointer; transition: background .2s, border-color .2s, color .2s; }
+.header-language-trigger:hover, .header-language-trigger[aria-expanded="true"] { background: #792e3d0d; border-color: #792e3d; }
+.header-language-chevron { transition: transform .2s; }
+.header-language-trigger[aria-expanded="true"] .header-language-chevron { transform: rotate(180deg); }
+.header-language-panel { position: absolute; top: calc(100% + 8px); right: 0; z-index: 25; width: 172px; padding: 5px; border: 1px solid #e6d5d0; border-radius: 9px; background: #fffaf4; color: #40372c; box-shadow: 0 12px 30px #40232824; animation: account-menu-in .18s ease-out; }
+.header-language-panel button { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; padding: 8px 10px; border: 0; border-radius: 5px; background: transparent; color: inherit; font: 500 13px var(--font-body), sans-serif; text-align: left; cursor: pointer; transition: background .2s, color .2s; }
+.header-language-panel button:hover, .header-language-panel button[aria-pressed="true"] { background: #f3e7e3; color: #612333; }
+.header-language-panel button svg { margin-left: auto; }
+.header-language-flag { font-size: 17px; line-height: 1; }
+.header-language :focus-visible { outline: 2px solid #792e3d; outline-offset: 3px; }
+.marketing:has(.studio-hero) .site-header:not(.is-scrolled) .header-language { color: #fffaf4; }
+.marketing:has(.studio-hero) .site-header:not(.is-scrolled) .header-language-trigger { border-color: #ffffff99; }
+.marketing:has(.studio-hero) .site-header:not(.is-scrolled) .header-language-trigger:is(:hover, [aria-expanded="true"]) { background: #ffffff24; border-color: #fffaf4; }
+.marketing:has(.studio-hero) .site-header:not(.is-scrolled) .header-language-trigger:focus-visible { outline-color: #fffaf4; }
+.marketing .header-inner .header-cta { min-height: 39px; padding: 0 16px; gap: 8px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+@media (max-width: 1200px) and (min-width: 1001px) {
+  .marketing .header-inner { gap: 9px; }
+  .marketing .desktop-nav { gap: 10px; }
+}
+@media (max-width: 1000px) {
+  .marketing .header-language { margin-left: auto; }
+  .marketing .header-inner .header-cta { margin-left: 0; }
+  .header-language-trigger { min-height: 44px; }
+}
+@media (max-width: 600px) {
+  .marketing .header-inner { gap: 4px; }
+  .marketing .header-inner .header-cta { min-height: 44px; padding: 0 9px; gap: 4px; font-size: 13px; }
+  .marketing .header-cta-full { display: none; }
+  .marketing .header-cta-short { display: inline; }
+  .marketing .header-cta svg { display: block; width: 14px; }
+}
+@media (max-width: 360px) {
+  .marketing .brand .cardora-logo, .marketing .site-header.is-scrolled .brand .cardora-logo { width: 72px; transition: none; }
+  .header-language-trigger { gap: 4px; padding-inline: 7px; }
+  .header-language-panel { left: 0; right: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .header-language-trigger, .header-language-chevron, .header-language-panel button { transition: none; }
+  .header-language-panel { animation: none; }
+}
+
 /* Homepage sharing and RSVP showcases */
 .home-sharing { background: #f3dfdc; padding: 64px 0; }
 .home-sharing-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 360px); gap: clamp(32px, 7vw, 100px); align-items: center; }

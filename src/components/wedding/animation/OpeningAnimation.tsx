@@ -6,8 +6,10 @@ import type { OpeningStyle } from "@/config/animation-presets";
 import { formatWeddingDate, type WeddingData } from "@/lib/wedding";
 import { defaultHeroImage } from "@/lib/hero-background";
 import { InvitationPhoto } from "../InvitationPhoto";
+import { useInvitationLocale } from "@/components/i18n/LocaleProvider";
 
 export function OpeningAnimation({ style, data, onOpen }: { style: OpeningStyle; data: WeddingData; onOpen: () => void }) {
+  const { locale, t } = useInvitationLocale();
   const [leaving, setLeaving] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const complete = useRef(onOpen);
@@ -31,12 +33,12 @@ export function OpeningAnimation({ style, data, onOpen }: { style: OpeningStyle;
     // Completion does not depend on CSS animationend, so failed/disabled animation cannot trap guests.
     timer.current = setTimeout(() => complete.current(), 750);
   }
-  return <section id="main-content" className={`wedding-opening opening-${style === "none" ? "envelope" : style} ${leaving ? "opening-leaving" : ""}`} aria-label="Mở lời mời cưới">
+  return <section id="main-content" className={`wedding-opening opening-${style === "none" ? "envelope" : style} ${leaving ? "opening-leaving" : ""}`} aria-label={t("Mở lời mời cưới")}>
     <div className="opening-panel opening-panel-left" aria-hidden="true" /><div className="opening-panel opening-panel-right" aria-hidden="true" />
     <div className="opening-letter"><span className="opening-seal" aria-hidden="true">{style === "traditional-doors" ? "囍" : <Heart size={30} strokeWidth={1} />}</span>
       <InvitationPhoto className="opening-photo" src={defaultHeroImage} alt="" imageId="hero-background" sizes="160px" />
-      <p>Trân trọng kính mời</p><h1>{data.couple.groom.name} &amp; {data.couple.bride.name}</h1><p>{formatWeddingDate(data)}</p>
-      <button className="button wedding-button" disabled={leaving} onClick={() => open(false)}>{leaving ? "Đang mở…" : "Mở thiệp cưới"}</button>
+      <p>{t("Trân trọng kính mời")}</p><h1>{data.couple.groom.name} &amp; {data.couple.bride.name}</h1><p>{formatWeddingDate(data, undefined, locale)}</p>
+      <button className="button wedding-button" disabled={leaving} onClick={() => open(false)}>{t(leaving ? "Đang mở…" : "Mở thiệp cưới")}</button>
     </div>
   </section>;
 }

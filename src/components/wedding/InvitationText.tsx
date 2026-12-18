@@ -5,6 +5,7 @@ import { animate } from "motion/react";
 import { animationFrames, defaultAnimation } from "@/config/animation-presets";
 import { textCss, type TextElement } from "@/lib/invitation-text";
 import { useWeddingAnimation } from "./animation/AnimationProvider";
+import { useInvitationLocale } from "@/components/i18n/LocaleProvider";
 
 const TextContext = createContext<{ elements: Record<string, TextElement>; editor: boolean }>({ elements: {}, editor: false });
 export function InvitationTextProvider({ elements = {}, editor = false, children }: { elements?: Record<string, TextElement>; editor?: boolean; children: ReactNode }) {
@@ -14,6 +15,7 @@ type TextTag = "div" | "b" | "strong" | "span" | "p" | "h1" | "h2" | "h3" | "h4"
 
 export function InvitationText({ as = "span", textId, binding, generated = false, children, style, ...props }: Pick<HTMLAttributes<HTMLElement>, "className" | "style" | "title" | "aria-label" | "aria-hidden" | "role"> & { as?: TextTag; textId: string; binding?: string; generated?: boolean; dateTime?: string; children?: ReactNode }) {
   const { elements, editor } = useContext(TextContext);
+  const { t } = useInvitationLocale();
   const override = elements[textId];
   const ref = useRef<HTMLElement>(null);
   const animation = useWeddingAnimation();
@@ -50,7 +52,8 @@ export function InvitationText({ as = "span", textId, binding, generated = false
     "--text-font-style": projected.fontStyle,
     "--text-line-height": projected.lineHeight,
   };
-  const content = !binding && override?.content !== undefined ? override.content : children;
+  const content = !binding && override?.content !== undefined ? override.content
+    : !binding && !generated && typeof children === "string" ? t(children) : children;
   const css: CSSProperties = { ...style, ...projected, ...typography, ...(typeof content === "string" && content.includes("\n") ? { whiteSpace: "pre-wrap" } : {}) };
   useEffect(() => {
     const node = ref.current;

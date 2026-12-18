@@ -1,5 +1,7 @@
 "use client";
 
+
+import { T, useAppLocale } from "@/components/i18n/LocaleProvider";
 import type { AnimationSettings as Settings } from "@/config/animation-presets";
 import { EffectEntitlementLabel } from "@/components/PlanEntitlementLabel";
 import { AnimationSettings } from "./AnimationSettings";
@@ -31,25 +33,26 @@ export function SectionEffectsSettings({ category, value, section, sections, sel
   onChange: (value: Settings) => void; onApply: (value: Settings, all: boolean) => void;
   onPreview: (value: Settings) => void; onBack: () => void;
 }) {
+  const { t } = useAppLocale();
   const entrance = category === "entrance";
   const current = selected ?? Math.max(0, entranceChoices.findIndex((choice) => value.enabled ? choice.preset === value.preset : choice.preset === null));
   const choice = entranceChoices[current];
   const patch = (change: Partial<Settings>) => onChange({ ...value, ...change });
   return <EffectsSubpanel title={entrance ? "Hiệu ứng xuất hiện" : "Hiệu ứng liên tục"} onBack={onBack} enabled={value.enabled} onEnabledChange={(enabled) => patch({ enabled })}>
-    <EffectsPresetGrid>{entrance ? entranceChoices.map((item, index) => <button key={item.name} type="button" title={item.description} aria-pressed={current === index} onClick={() => { onSelect(index); onPreview({ ...value, enabled: item.preset !== null, preset: item.preset ?? value.preset }); }}><span aria-hidden="true">{item.icon}</span>{item.name}{item.preset && <EffectEntitlementLabel kind="animation" id={item.preset} decorative />}</button>) : continuousChoices.map((item) => <button key={item.preset} type="button" aria-pressed={value.enabled && value.preset === item.preset} onClick={() => { const next = { ...value, preset: item.preset, enabled: true }; onChange(next); onPreview(next); }}><span aria-hidden="true">{item.icon}</span>{item.name}<EffectEntitlementLabel kind="animation" id={item.preset} decorative /></button>)}</EffectsPresetGrid>
-    {entrance && <p className="effect-description">{choice.description}</p>}
-    <label>Phần thiệp<select value={section} onChange={(event) => onSection(event.target.value)}>{Object.entries(sections).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+    <EffectsPresetGrid>{entrance ? entranceChoices.map((item, index) => <button key={item.name} type="button" title={t(item.description)} aria-pressed={current === index} onClick={() => { onSelect(index); onPreview({ ...value, enabled: item.preset !== null, preset: item.preset ?? value.preset }); }}><span aria-hidden="true">{item.icon}</span>{t(item.name)}{item.preset && <EffectEntitlementLabel kind="animation" id={item.preset} decorative />}</button>) : continuousChoices.map((item) => <button key={item.preset} type="button" aria-pressed={value.enabled && value.preset === item.preset} onClick={() => { const next = { ...value, preset: item.preset, enabled: true }; onChange(next); onPreview(next); }}><span aria-hidden="true">{item.icon}</span>{t(item.name)}<EffectEntitlementLabel kind="animation" id={item.preset} decorative /></button>)}</EffectsPresetGrid>
+    {entrance && <p className="effect-description">{t(choice.description)}</p>}
+    <label><T text={"Phần thiệp"} /><select value={section} onChange={(event) => onSection(event.target.value)}>{Object.entries(sections).map(([id, name]) => <option key={id} value={id}>{t(name)}</option>)}</select></label>
     {entrance ? <>
-      <label>Áp dụng cho<select value={scope} onChange={(event) => onScope(event.target.value === "all" ? "all" : "section")}><option value="section">Phần thiệp đang chọn</option><option value="all">Toàn bộ thiệp</option></select></label>
-      <button className="effect-apply" type="button" onClick={() => onApply({ ...value, enabled: choice.preset !== null, preset: choice.preset ?? value.preset }, scope === "all")}>Áp dụng</button>
+      <label><T text={"Áp dụng cho"} /><select value={scope} onChange={(event) => onScope(event.target.value === "all" ? "all" : "section")}><option value="section"><T text={"Phần thiệp đang chọn"} /></option><option value="all"><T text={"Toàn bộ thiệp"} /></option></select></label>
+      <button className="effect-apply" type="button" onClick={() => onApply({ ...value, enabled: choice.preset !== null, preset: choice.preset ?? value.preset }, scope === "all")}><T text={"Áp dụng"} /></button>
       <AnimationSettings value={value} onChange={onChange} onReplay={() => onPreview(value)} hideToggle />
     </> : <div className="animation-settings">
-      <label>Thời lượng: {value.duration} giây<input type="range" min="0.1" max="12" step="0.1" value={value.duration} onChange={(event) => patch({ duration: Number(event.target.value) })} /></label>
-      <label>Tốc độ<select value={value.duration >= 7 ? "slow" : value.duration >= 3 ? "normal" : "fast"} onChange={(event) => patch({ duration: event.target.value === "slow" ? 9 : event.target.value === "fast" ? 2 : 5 })}><option value="slow">Chậm</option><option value="normal">Bình thường</option><option value="fast">Nhanh</option></select></label>
-      <label>Độ trễ: {value.delay} giây<input type="range" min="0" max="5" step="0.1" value={value.delay} onChange={(event) => patch({ delay: Number(event.target.value) })} /></label>
-      <label>Hướng chuyển động<select value={value.direction} onChange={(event) => { const direction = event.target.value; if (direction === "normal" || direction === "reverse" || direction === "alternate") patch({ direction }); }}><option value="normal">Thuận</option><option value="reverse">Ngược</option><option value="alternate">Qua lại</option></select></label>
-      <label>Cường độ: {Math.round(value.intensity * 100)}%<input type="range" min="0" max="1" step="0.05" value={value.intensity} onChange={(event) => patch({ intensity: Number(event.target.value) })} /></label>
-      <label className="settings-check"><input type="checkbox" checked={value.trigger === "continuous"} onChange={(event) => patch({ trigger: event.target.checked ? "continuous" : "on-scroll" })} /> Lặp lại liên tục</label>
+      <label><T text={"Thời lượng:"} /> {value.duration} <T text={"giây"} /><input type="range" min="0.1" max="12" step="0.1" value={value.duration} onChange={(event) => patch({ duration: Number(event.target.value) })} /></label>
+      <label><T text={"Tốc độ"} /><select value={value.duration >= 7 ? "slow" : value.duration >= 3 ? "normal" : "fast"} onChange={(event) => patch({ duration: event.target.value === "slow" ? 9 : event.target.value === "fast" ? 2 : 5 })}><option value="slow"><T text={"Chậm"} /></option><option value="normal"><T text={"Bình thường"} /></option><option value="fast"><T text="Nhanh" /></option></select></label>
+      <label><T text={"Độ trễ:"} /> {value.delay} <T text={"giây"} /><input type="range" min="0" max="5" step="0.1" value={value.delay} onChange={(event) => patch({ delay: Number(event.target.value) })} /></label>
+      <label><T text={"Hướng chuyển động"} /><select value={value.direction} onChange={(event) => { const direction = event.target.value; if (direction === "normal" || direction === "reverse" || direction === "alternate") patch({ direction }); }}><option value="normal"><T text={"Thuận"} /></option><option value="reverse"><T text={"Ngược"} /></option><option value="alternate"><T text={"Qua lại"} /></option></select></label>
+      <label><T text={"Cường độ:"} /> {Math.round(value.intensity * 100)}%<input type="range" min="0" max="1" step="0.05" value={value.intensity} onChange={(event) => patch({ intensity: Number(event.target.value) })} /></label>
+      <label className="settings-check"><input type="checkbox" checked={value.trigger === "continuous"} onChange={(event) => patch({ trigger: event.target.checked ? "continuous" : "on-scroll" })} /> <T text={"Lặp lại liên tục"} /></label>
     </div>}
   </EffectsSubpanel>;
 }

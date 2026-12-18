@@ -1,5 +1,7 @@
 "use client";
 
+
+import { T } from "@/components/i18n/LocaleProvider";
 import { useState } from "react";
 import { FeatureEntitlementLabel } from "@/components/PlanEntitlementLabel";
 import { draftSchema, type WeddingDraft } from "@/lib/wedding-draft-schema";
@@ -32,8 +34,8 @@ export function ContentVisibilitySettings({ draft, lastSaved, save, presentation
     setError("");
     onNavigate(section === "countdown" && !enabled ? "events" : section, { after: { draft: JSON.stringify(draftSchema.parse(nextSaved)), ...(nextPresentation ? { presentation: JSON.stringify(weddingPresentationSchema.parse(nextPresentation)) } : {}) }, ...(enabled ? { fallback: [] } : {}), ...(section === "hero" && enabled ? { selector: '.wedding-hero [data-text-id="hero.headline"], .saved-artwork-hero [data-text-binding="headline"]' } : {}) });
   }
-  return <fieldset className="utilities-group content-visibility-settings"><legend>Nội dung hiển thị</legend>
-    <div className="section-checkboxes">{(Object.keys(sectionLabels) as WeddingSection[]).map((section) => <label className="checkbox-label" key={section}><input type="checkbox" checked={draft.visibleSections.includes(section) && (section !== "countdown" || resolved.calendarSettings.countdown) && (section !== "gift" || resolved.giftSettings.enabled) && (section !== "guestbook" || resolved.liveWishes.guestbookEnabled) && (section !== "rsvp" || (draft.rsvpEnabled ?? defaultRsvpEnabled))} onChange={(event) => updateSection(section, event.target.checked)} /><span className="information-section-name">{sectionLabels[section]}</span>{section === "rsvp" && <FeatureEntitlementLabel feature="rsvp" decorative />}{section === "gift" && <FeatureEntitlementLabel feature="weddingGiftQr" decorative />}</label>)}</div>
-    {error && <p className="form-error" role="alert">{error}</p>}
+  return <fieldset className="utilities-group content-visibility-settings"><legend><T text={"Nội dung hiển thị"} /></legend>
+    <div className="section-checkboxes">{(Object.keys(sectionLabels) as WeddingSection[]).map((section) => <label className="checkbox-label" key={section}><input type="checkbox" checked={draft.visibleSections.includes(section) && (section !== "countdown" || resolved.calendarSettings.countdown) && (section !== "gift" || resolved.giftSettings.enabled) && (section !== "guestbook" || resolved.liveWishes.guestbookEnabled) && (section !== "rsvp" || (draft.rsvpEnabled ?? defaultRsvpEnabled))} onChange={(event) => updateSection(section, event.target.checked)} /><span className="information-section-name"><T text={sectionLabels[section]} /></span>{section === "rsvp" && <FeatureEntitlementLabel feature="rsvp" decorative />}{section === "gift" && <FeatureEntitlementLabel feature="weddingGiftQr" decorative />}</label>)}</div>
+    {error && <p className="form-error" role="alert"><T text={error} /></p>}
   </fieldset>;
 }

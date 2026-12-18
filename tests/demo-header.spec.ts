@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 import { templates } from "../src/lib/catalog";
-import { publishingPackages } from "../src/config/publishing-packages";
 import { demoReturnUrl, demoUrl } from "../src/lib/demo-navigation";
 import { createWeddingDraft, draftRecordKey } from "../src/lib/wedding-drafts";
 import { createInitialDraft } from "../src/lib/draft";
-import { activeCount, advancing, observeAudio } from "./wedding-music-fixture";
+import { musicLibrary } from "../src/config/music-library";
+import { activeCount, advancing, mockManagedMusic, observeAudio } from "./wedding-music-fixture";
 
 test("return routes accept only the current internal Detail or Editor", () => {
   const id = "53ef97d2-5a17-46d1-8ac5-aa766ebac42e";
@@ -17,7 +17,13 @@ test("return routes accept only the current internal Detail or Editor", () => {
   expect(demoReturnUrl("/editor/dear-love", "dear-love", id)).toBe("/templates/dear-love");
 });
 
-test("every standalone template shares the sticky header and existing publishing dialog", async ({ page }) => {
+for (const width of [320, 1440]) test(`every public demo retains controls without publishing at ${width}px`, async ({ page }) => {
+  test.setTimeout(90000);
+  await page.setViewportSize({ width, height: 900 });
+  const paymentRequests: string[] = [];
+  page.on("request", (request) => {
+    if (/\/api\/payments\/(prepare|create)(?:\?|$)/.test(request.url())) paymentRequests.push(request.url());
+  });
   for (const template of templates) {
     await page.goto(`/demo/${template.slug}?readOnly=true`);
     await page.getByRole("button", { name: "Mở thiệp cưới" }).click();
@@ -25,22 +31,20 @@ test("every standalone template shares the sticky header and existing publishing
     await expect(header.getByRole("link", { name: "Quay lại" })).toHaveAttribute("href", `/templates/${template.slug}`);
     await expect(header.locator(".demo-title")).toContainText(`${template.name}Bản xem trước`);
     await expect(header.getByRole("link", { name: "Chỉnh sửa" })).toHaveAttribute("href", `/editor/${template.slug}`);
+    await expect(page.getByRole("button", { name: /^(Xuất bản|Publish|Publishing)$/i })).toHaveCount(0);
+    await expect(page.locator(".publishing-dialog")).toHaveCount(0);
     await expect(page.locator(".wedding-opening, .demo-envelope")).toHaveCount(0);
+    const language = page.getByRole("group", { name: "Invitation language" });
+    await language.getByRole("button", { name: "English" }).click();
+    await expect(page.locator(".invitation-theme")).toHaveAttribute("lang", "en");
+    await language.getByRole("button", { name: "Vietnamese" }).click();
+    await expect(page.locator(".invitation-theme")).toHaveAttribute("lang", "vi");
     await page.locator("#events").scrollIntoViewIfNeeded();
-    const position = await page.evaluate(() => window.scrollY);
     await expect(header).toBeInViewport();
-    const publish = await header.getByRole("button", { name: "Xuất bản" }).boundingBox();
-    await page.mouse.click(publish!.x + publish!.width / 2, publish!.y + publish!.height / 2);
-    const dialog = page.getByRole("dialog");
-    await expect(dialog).toHaveClass("publishing-dialog");
-    await expect(dialog.locator(".publishing-plan")).toHaveCount(publishingPackages.length);
-    await expect(dialog).toContainText("Thanh toán chưa khả dụng");
-    await expect(dialog.getByRole("button", { name: "Thanh toán chưa khả dụng" })).toBeDisabled();
-    await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
-    await expect(dialog).toHaveCount(0);
-    expect(await page.evaluate(() => window.scrollY)).toBe(position);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await expect(page).toHaveURL(`/demo/${template.slug}?readOnly=true`);
   }
+  expect(paymentRequests).toEqual([]);
 });
 
 test("Detail, direct and invalid contexts return to the matching Detail", async ({ page }) => {
@@ -83,9 +87,8 @@ test("draft Demo back and edit retain the same Editor, uploaded background and p
   const header = demo.locator(".demo-toolbar");
   await expect(header.getByRole("link", { name: "Quay lại" })).toHaveAttribute("href", `/editor/${draft.id}`);
   await expect(header.getByRole("link", { name: "Chỉnh sửa" })).toHaveAttribute("href", `/editor/${draft.id}`);
-  await header.getByRole("button", { name: "Xuất bản", exact: true }).click();
-  await expect(demo.getByRole("dialog")).toHaveClass("publishing-dialog");
-  await demo.getByRole("dialog").getByRole("button", { name: "Đóng", exact: true }).click();
+  await expect(header.getByRole("button", { name: "Xuất bản", exact: true })).toHaveCount(0);
+  await expect(demo.locator(".publishing-dialog")).toHaveCount(0);
   await header.getByRole("link", { name: "Chỉnh sửa" }).click();
   await expect(demo).toHaveURL(`/editor/${draft.id}`);
   await expect(demo.frameLocator('iframe[title="Xem trước hiệu ứng thiệp đang chỉnh sửa"]:visible').locator("h1")).toContainText(fields.brideName);
@@ -97,7 +100,8 @@ test("draft Demo back and edit retain the same Editor, uploaded background and p
   await demo.close();
 });
 
-test("publishing retains native music, scroll position and automatic playback state", async ({ page }) => {
+test("demo retains native music and automatic playback controls", async ({ page }) => {
+  await mockManagedMusic(page, musicLibrary.map((track) => track.id));
   await page.addInitScript(observeAudio);
   await page.setViewportSize({ width: 375, height: 667 });
   await page.goto("/demo/dear-love?autoPreview=true");
@@ -109,15 +113,9 @@ test("publishing retains native music, scroll position and automatic playback st
   await advancing(page);
   const controls = page.getByRole("group", { name: "Điều khiển bản xem trước" });
   await expect(controls.getByRole("button", { name: "Tạm dừng tự cuộn" })).toBeVisible();
-  await page.locator(".demo-toolbar").getByRole("button", { name: "Xuất bản" }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toBeVisible();
+  await expect(page.locator(".demo-toolbar").getByRole("button", { name: "Xuất bản" })).toHaveCount(0);
   const y = await page.evaluate(() => window.scrollY);
-  await page.waitForTimeout(250);
-  expect(await page.evaluate(() => window.scrollY)).toBe(y);
   expect(await activeCount(page)).toBe(1);
-  await dialog.getByRole("button", { name: /^Basic/ }).click();
-  await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
   await expect(controls.getByRole("button", { name: "Tạm dừng tự cuộn" })).toBeVisible();
   await controls.getByRole("button", { name: "Tạm dừng tự cuộn" }).click();
   await controls.getByRole("button", { name: "Tiếp tục tự cuộn" }).click();
@@ -125,19 +123,16 @@ test("publishing retains native music, scroll position and automatic playback st
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(y);
   await advancing(page);
   await controls.getByRole("button", { name: "Tạm dừng tự cuộn" }).click();
-  await page.locator(".demo-toolbar").getByRole("button", { name: "Xuất bản" }).click();
-  await page.getByRole("dialog").press("Escape");
   await expect(controls.getByRole("button", { name: "Tiếp tục tự cuộn" })).toBeVisible();
 });
 
-test("storage validation blocks Demo publishing without resetting invalid data", async ({ page }) => {
+test("opening a public demo preserves existing invalid draft data", async ({ page }) => {
   await page.goto("/templates");
   await page.evaluate(() => localStorage.setItem("hy:draft:dear-love", '{"brideName":""}'));
   await page.goto("/demo/dear-love?readOnly=true");
   await page.getByRole("button", { name: "Mở thiệp cưới" }).click();
-  await page.locator(".demo-toolbar").getByRole("button", { name: "Xuất bản" }).click();
-  await expect(page.locator(".demo-publishing-error")).toContainText("Chưa thể tiếp tục");
-  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.locator(".demo-toolbar").getByRole("button", { name: "Xuất bản" })).toHaveCount(0);
+  await expect(page.locator(".publishing-dialog")).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem("hy:draft:dear-love"))).toBe('{"brideName":""}');
 });
 
@@ -148,7 +143,7 @@ test("mobile Demo header fits 320px and embedded previews remain header-free", a
   const header = page.locator(".demo-toolbar");
   await expect(header.getByRole("link", { name: "Quay lại" })).toBeVisible();
   await expect(header.getByRole("link", { name: "Chỉnh sửa" })).toBeVisible();
-  await expect(header.getByRole("button", { name: "Xuất bản" })).toBeVisible();
+  await expect(header.getByRole("button", { name: "Xuất bản" })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.screenshot({ path: testInfo.outputPath("demo-header-mobile.png") });
   await page.goto("/templates/secret-garden");

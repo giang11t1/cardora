@@ -9,6 +9,7 @@ export const draftSchema = z.object({
     return Number.isFinite(parsed.getTime()) && new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit" }).format(parsed) === value;
   }),
   headline: z.string().trim().min(1).max(160),
+  customHeadline: z.boolean().optional(),
   events: z.array(z.object({ id: z.string(), venue: z.string().trim().min(1).max(150), address: z.string().trim().min(1).max(500) })).min(1).max(20),
   accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
   music: z.boolean(),

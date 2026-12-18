@@ -1,5 +1,7 @@
 "use client";
 
+import { useInvitationLocale } from "@/components/i18n/LocaleProvider";
+
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { TemplateSlug } from "@/lib/catalog";
 import { previewCommandSchema, trustedPreviewMessage, type PreviewState } from "@/lib/preview-message-types";
@@ -12,6 +14,7 @@ const subscribeMotion = (notify: () => void) => {
 };
 
 export function DemoPlaybackController({ slug, session, embed, autoPreview = false, musicAvailable = false, suspendMusicOnCleanup = true }: { slug: TemplateSlug; session: string | null; embed: boolean; autoPreview?: boolean; musicAvailable?: boolean; suspendMusicOnCleanup?: boolean }) {
+  const { t } = useInvitationLocale();
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const reducedMotion = useSyncExternalStore(subscribeMotion, () => window.matchMedia("(prefers-reduced-motion: reduce)").matches, () => false);
   const controls = useRef<{ play: () => void; pause: () => void; restart: () => void } | null>(null);
@@ -142,9 +145,9 @@ export function DemoPlaybackController({ slug, session, embed, autoPreview = fal
     };
   }, [embed, session, slug, autoPreview, musicAvailable, suspendMusicOnCleanup]);
   return <>
-    {autoPreview && <div className="demo-auto-controls" role="group" aria-label="Điều khiển bản xem trước">
-      <button type="button" disabled={reducedMotion} onClick={() => previewPlaying ? controls.current?.pause() : controls.current?.play()}>{previewPlaying ? "Tạm dừng tự cuộn" : "Tiếp tục tự cuộn"}</button>
-      <button type="button" onClick={() => controls.current?.restart()}>Phát lại từ đầu</button>
+    {autoPreview && <div className="demo-auto-controls" role="group" aria-label={t("Điều khiển bản xem trước")}>
+      <button type="button" disabled={reducedMotion} onClick={() => previewPlaying ? controls.current?.pause() : controls.current?.play()}>{t(previewPlaying ? "Tạm dừng tự cuộn" : "Tiếp tục tự cuộn")}</button>
+      <button type="button" onClick={() => controls.current?.restart()}>{t("Phát lại từ đầu")}</button>
     </div>}
   </>;
 }

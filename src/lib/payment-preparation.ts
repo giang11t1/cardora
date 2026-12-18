@@ -16,6 +16,7 @@ const requestSchema = z.object({
   slug: z.string().refine(isValidWeddingSlug),
   assetMap: z.record(z.string(), z.string()),
   expectedUpdatedAt: z.string().datetime({ offset: true }),
+  bilingual: z.boolean().optional(),
 }).strict();
 
 const resultSchema = z.object({
@@ -52,7 +53,7 @@ export class PaymentPreparationError extends Error {
 export async function preparePayment(input: PreparePaymentInput): Promise<PaymentPreparation> {
   const parsed = requestSchema.safeParse(input);
   if (!parsed.success) throw new PaymentPreparationError("invalid", "Invalid preparation request.");
-  const { invitationId, plan: planKey, slug, assetMap, expectedUpdatedAt } = parsed.data;
+  const { invitationId, plan: planKey, slug, assetMap, expectedUpdatedAt, bilingual } = parsed.data;
   const plan = getPaymentPlan(planKey);
   const session = await serverSupabase();
   if (!session) throw new PaymentPreparationError("unavailable", "Account service is not configured.");
@@ -79,6 +80,15 @@ export async function preparePayment(input: PreparePaymentInput): Promise<Paymen
   const entitlement = validateInvitationPlan(effective, plan.key);
   if (entitlement.status === "invalid") {
     throw new PaymentPreparationError("invalid", "Invitation requirements are invalid or cannot be classified.");
+  }
+  if (bilingual && planKey !== "luxury") {
+    throw new PaymentPreparationError("plan_upgrade_required", "Bilingual publishing requires Luxury.", undefined, {
+      selectedPlan: planKey,
+      minimumPlan: "luxury",
+      requiredAmount: getPaymentPlan("luxury").amount,
+      imageCount: entitlement.status === "valid" ? entitlement.imageCount : entitlement.details.imageCount,
+      upgradeReasons: [{ kind: "module", id: "bilingualInvitation", minimumPlan: "luxury" }],
+    });
   }
   if (entitlement.status === "upgrade_required") {
     throw new PaymentPreparationError(

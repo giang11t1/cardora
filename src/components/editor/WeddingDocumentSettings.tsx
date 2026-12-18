@@ -10,7 +10,7 @@ import { weddingSections } from "@/lib/wedding-modules";
 import { templateAnimationProfiles } from "@/config/template-animation-profiles";
 import { WeddingEffectsSettings } from "./WeddingEffectsSettings";
 import { MusicSettings } from "./MusicSettings";
-import { EventSettings, GallerySettingsPanel, SectionOrderSettings } from "./WeddingModuleSettings";
+import { WeddingUtilitySettings, GallerySettingsPanel, SectionOrderSettings } from "./WeddingModuleSettings";
 import { TemplateSwitch } from "./WeddingTemplateSwitch";
 import { GiftSettings } from "./GiftSettings";
 import { FallingEffectsSettings } from "./FallingEffectsSettings";
@@ -22,10 +22,12 @@ import { LiveWishesSettings } from "./LiveWishesSettings";
 import { createInitialDraft } from "@/lib/draft";
 import { draftSchema } from "@/lib/wedding-draft-schema";
 import { FeatureEntitlementLabel } from "@/components/PlanEntitlementLabel";
+import { ContentVisibilitySettings } from "./ContentVisibilitySettings";
+import type { WeddingDraft } from "@/lib/wedding-draft-schema";
 
 const subscribe = () => () => {};
 export type DocumentTab = "animation" | "music" | "events" | "gallery" | "gift" | "wishes";
-export function WeddingDocumentSettings({ template, storageId, initialWedding, activeTab, previewFrame, onReplay, canChangeRsvp, onNavigate, onSelectImage, active = true }: { template: TemplateInfo; storageId?: string; initialWedding?: WeddingData; activeTab?: DocumentTab; previewFrame?: RefObject<HTMLIFrameElement | null>; onReplay?: () => void; canChangeRsvp?: () => boolean; onNavigate?: SectionNavigator; onSelectImage?: (id: string) => void; active?: boolean }) {
+export function WeddingDocumentSettings({ template, storageId, initialWedding, activeTab, previewFrame, onReplay, liveDraft, savedDraft, onDraftChange, onNavigate, onSelectImage, active = true }: { template: TemplateInfo; storageId?: string; initialWedding?: WeddingData; activeTab?: DocumentTab; previewFrame?: RefObject<HTMLIFrameElement | null>; onReplay?: () => void; liveDraft?: WeddingDraft; savedDraft?: WeddingDraft; onDraftChange?: (draft: WeddingDraft) => void; onNavigate?: SectionNavigator; onSelectImage?: (id: string) => void; active?: boolean }) {
   const hydrated = useSyncExternalStore(subscribe, () => true, () => false);
   const id = storageId ?? template.slug;
   const defaults = useMemo(() => defaultPresentation(template.slug), [template.slug]);
@@ -106,15 +108,12 @@ export function WeddingDocumentSettings({ template, storageId, initialWedding, a
     setError("Không thể lưu thiết lập hiển thị. Hãy kiểm tra bộ nhớ và thử lại.");
     return false;
   };
-  const saveEvents = (next: WeddingDocument) => {
+  const saveUtilities = (next: WeddingDocument) => {
     if (!save(next)) return false;
     const countdownChanged = next.calendarSettings.countdown !== effectiveCountdown;
     if (countdownChanged && !syncSection("countdown", next.calendarSettings.countdown)) return false;
     const after = { ...afterPresentation(), ...(countdownChanged ? afterDraft() : {}) };
-    const event = next.weddingEvents?.find((item) => JSON.stringify(item) !== JSON.stringify(resolved.weddingEvents.find((old) => old.id === item.id)));
-    if (JSON.stringify(next.weddingEvents) !== JSON.stringify(resolved.weddingEvents)) {
-      navigateSection("events", { after, eventId: event?.id });
-    } else if (JSON.stringify(next.venueSettings) !== JSON.stringify(resolved.venueSettings)) {
+    if (JSON.stringify(next.venueSettings) !== JSON.stringify(resolved.venueSettings)) {
       navigateSection("events", { after, selector: next.venueSettings?.embed ? ".venue-map" : undefined });
     } else {
       navigateSection("countdown", { after, selector: next.calendarSettings?.countdown && countdownChanged ? ".wedding-countdown" : "#wedding-calendar" });
@@ -132,20 +131,6 @@ export function WeddingDocumentSettings({ template, storageId, initialWedding, a
       navigateSection("gift", { after: { ...afterPresentation(), ...(visibilityChanged ? afterDraft() : {}) }, fallback: ["guestbook", "rsvp", "closing", "events", "hero"] });
     }
     return true;
-  };
-  const saveRsvp = (enabled: boolean) => {
-    if (canChangeRsvp && !canChangeRsvp()) {
-      setError("Hãy lưu thông tin đang chỉnh sửa trước khi thay đổi xác nhận tham dự.");
-      return;
-    }
-    const remaining = draft.value.visibleSections.filter((section) => section !== "rsvp");
-    const visibleSections = enabled ? [...remaining, "rsvp" as const] : remaining;
-    if (!draft.save({ ...draft.value, rsvpEnabled: enabled, visibleSections })) {
-      setError("Không thể lưu thiết lập xác nhận tham dự. Hãy kiểm tra bộ nhớ và thử lại.");
-      return;
-    }
-    setError("");
-    navigateSection("rsvp", { after: afterDraft(), fallback: ["guestbook", "gift", "closing", "events", "hero"] });
   };
   const changeFalling = (effects: WeddingEffects) => {
     if (JSON.stringify(effects) === JSON.stringify(document.value.effects)) return;
@@ -204,10 +189,14 @@ export function WeddingDocumentSettings({ template, storageId, initialWedding, a
           if (save({ ...document.value, sections: next })) navigateSection(all ? "hero" : section, { ...(changed ? { after: afterPresentation() } : {}), onReady: () => animateEffect(value, all ? "hero" : section) });
         }} />
         {effectCategory === "entrance" && <details className="effects-global"><summary>Thiết lập toàn thiệp</summary><WeddingEffectsSettings value={document.value.effects} onChange={(effects) => { if (save({ ...document.value, effects })) navigateSection(effects.guestbook !== document.value.effects.guestbook || effects.hearts !== document.value.effects.hearts ? "guestbook" : "hero", { after: afterPresentation() }); }} /></details>}
-      </>}</> : tab === "music" ? <MusicSettings value={document.value.music} onChange={(music) => { if (save({ ...document.value, music })) navigateSection("music", { after: afterPresentation(), fallback: [], scroll: false }); }} /> : tab === "gift" ? <GiftSettings value={{ ...resolved.giftSettings, enabled: effectiveGift }} demo={false} onChange={saveGift} /> : tab === "events" ? <div className="utilities-settings"><fieldset className="utilities-group"><legend>Thương hiệu <FeatureEntitlementLabel feature="brandingRemoval" /></legend><label className="checkbox-label"><input type="checkbox" checked={document.value.removeBranding} disabled={!!document.readError} onChange={(event) => { if (save({ ...document.value, removeBranding: event.target.checked })) navigateSection("footer", { after: afterPresentation(), fallback: ["closing", "events", "hero"] }); }} /> <span>Ẩn thương hiệu Cardora</span></label></fieldset><fieldset className="utilities-group"><legend>Xác nhận tham dự <FeatureEntitlementLabel feature="rsvp" /></legend><label className="checkbox-label"><input type="checkbox" checked={draft.value.visibleSections.includes("rsvp") && (draft.value.rsvpEnabled ?? (initialWedding ?? weddingForTemplate(template)).rsvp.enabled)} disabled={!!draft.readError} onChange={(event) => saveRsvp(event.target.checked)} /> <span>Bật xác nhận tham dự (RSVP)</span></label></fieldset><EventSettings key={`${template.slug}:${document.value.calendarSettings.timezone}`} value={{ ...resolved, calendarSettings: { ...resolved.calendarSettings, countdown: effectiveCountdown } }} onChange={saveEvents} onReplay={replayCalendar} /></div> : <GallerySettingsPanel value={resolved} onSelectImage={onSelectImage} onChange={(next) => { if (!save(next)) return false; if (JSON.stringify(next.gallerySettings) !== JSON.stringify(resolved.gallerySettings)) navigateSection("gallery", { after: afterPresentation() }); return true; }} slug={template.slug} />}
+      </>}</> : tab === "music" ? <MusicSettings value={document.value.music} onChange={(music) => { if (save({ ...document.value, music })) navigateSection("music", { after: afterPresentation(), fallback: [], scroll: false }); }} /> : tab === "gift" ? <GiftSettings value={{ ...resolved.giftSettings, enabled: effectiveGift }} demo={false} onChange={saveGift} /> : tab === "events" ? <div className="utilities-settings">
+        <fieldset className="utilities-group"><legend>Thương hiệu <FeatureEntitlementLabel feature="brandingRemoval" /></legend><label className="checkbox-label"><input type="checkbox" checked={document.value.removeBranding} disabled={!!document.readError} onChange={(event) => { if (save({ ...document.value, removeBranding: event.target.checked })) navigateSection("footer", { after: afterPresentation(), fallback: ["closing", "events", "hero"] }); }} /> <span>Ẩn thương hiệu Cardora</span></label></fieldset>
+        {active && <WeddingUtilitySettings value={{ ...resolved, calendarSettings: { ...resolved.calendarSettings, countdown: effectiveCountdown } }} onChange={saveUtilities} onReplay={replayCalendar} />}
+      </div> : <GallerySettingsPanel value={resolved} onSelectImage={onSelectImage} onChange={(next) => { if (!save(next)) return false; if (JSON.stringify(next.gallerySettings) !== JSON.stringify(resolved.gallerySettings)) navigateSection("gallery", { after: afterPresentation() }); return true; }} slug={template.slug} />}
       {tab !== "animation" && <div className="section-layout-settings"><SectionOrderSettings value={resolved} onChange={save} onNavigate={navigateSection} />
       {storageId && <section className="section-layout-group"><h3>Chuyển thiết kế</h3><TemplateSwitch storageId={storageId} document={resolved} /></section>}
       <section className="section-layout-group"><button className="button button-outline section-layout-reset" type="button" onClick={() => { save({ ...document.value, sections: defaults.sections, continuousSections: defaults.continuousSections, elements: defaults.elements, effects: defaults.effects, music: defaults.music }); setEffectHistory({ undo: [], redo: [] }); replay(); }}><RotateCcw size={16} aria-hidden="true" /> Khôi phục hiệu ứng và nhạc mặc định</button></section></div>}
+      {tab === "events" && <div className="utilities-settings"><ContentVisibilitySettings draft={liveDraft ?? draft.value} lastSaved={savedDraft ?? draft.value} save={draft.save} presentation={document.value} resolved={{ ...resolved, giftSettings: { ...resolved.giftSettings, enabled: effectiveGift } }} defaultRsvpEnabled={(initialWedding ?? weddingForTemplate(template)).rsvp.enabled} savePresentation={document.save} onDraftChange={onDraftChange} onNavigate={navigateSection} /></div>}
       {error && <p role="alert" className="form-error">{error}</p>}
       {tab === "events" && draft.error && <p role="alert" className="form-error">{draft.error}</p>}
       {document.error && <p role="alert" className="form-error">{document.error}</p>}

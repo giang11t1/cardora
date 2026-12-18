@@ -34,7 +34,7 @@ export function ImageLibrary({ images, selectedId, onSelect, onReplace, onUpload
       <p>Kéo ảnh vào đây · JPEG, PNG, WebP, HEIC/HEIF · tối đa {MAX_IMAGE_BYTES / 1024 / 1024} MB mỗi ảnh</p>
     </div>
     {message && <p role={hasError ? "alert" : "status"}>{message}</p>}
-    <ImageUploadQueue queue={uploads} completionMessage="Đã lưu trong thư viện trên thiết bị. Chọn ảnh để dùng trong thiệp." />
+    <ImageUploadQueue queue={uploads} />
     <h3>Ảnh trong thiệp</h3><p>{images.length} ảnh</p>
     <div className="image-library-grid">{images.map((image) => <button key={image.id} type="button" aria-pressed={selectedId === image.id} onClick={() => onSelect(image.id)} aria-label={image.section === "Album ảnh" ? `Chọn ảnh album ${images.filter((item) => item.section === "Album ảnh").indexOf(image) + 1}: ${image.alt}` : `Chọn ${image.alt}`}><ModulePhoto image={image} /><span>{image.section} · {image.src.startsWith("local-image:") ? "Đã thay" : "Ảnh mẫu"}</span></button>)}</div>
     {selected && <div className="image-selected-properties"><h3>Ảnh đang chọn</h3><p>{selected.alt}</p><ModulePhoto image={selected} /><button type="button" onClick={onUpload}>Đổi ảnh</button><button type="button" disabled={!canRestore} onClick={onRestore}>Khôi phục ảnh mặc định</button><div><button type="button" disabled={!canUndo} onClick={onUndo}>Hoàn tác</button><button type="button" disabled={!canRedo} onClick={onRedo}>Làm lại</button></div><p>Chọn một ảnh trong thư viện bên dưới để thay ảnh này.</p></div>}

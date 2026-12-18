@@ -66,7 +66,6 @@ test("unsaved invitation information is retained while switching tools and block
   const app = page.locator(".editor-app:visible");
   const nav = app.getByRole("navigation", { name: "Công cụ thiết kế" });
   await nav.getByRole("button", { name: "Thông tin" }).click();
-  await app.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
   await app.getByLabel("Tên cô dâu", { exact: true }).fill("Thanh Vân");
   await nav.getByRole("button", { name: "Âm nhạc" }).click();
   await app.getByRole("button", { name: "Xuất bản" }).click();
@@ -75,6 +74,5 @@ test("unsaved invitation information is retained while switching tools and block
   await app.getByRole("button", { name: "Lưu bản nháp" }).click();
   await page.reload();
   await nav.getByRole("button", { name: "Thông tin" }).click();
-  await app.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
   await expect(app.getByLabel("Tên cô dâu", { exact: true })).toHaveValue("Thanh Vân");
 });

@@ -13,12 +13,107 @@ test.beforeEach(({ page }) => {
 });
 test.afterEach(({ page }) => expect(errors.get(page)).toEqual([]));
 
+for (const template of templates) test(`${template.slug}: information and utilities have separate controls`, async ({ page }) => {
+  await page.goto(`/editor/${template.slug}`);
+  const nav = page.getByRole("navigation", { name: "Công cụ thiết kế" });
+  await nav.getByRole("button", { name: "Thông tin", exact: true }).click();
+  const information = page.locator(".editor-section");
+  await expect(information.getByRole("group", { name: "Nội dung hiển thị" })).toHaveCount(0);
+  await expect(information.getByLabel("Tên cô dâu", { exact: true })).toBeVisible();
+  await expect(information.getByLabel("Ngày giờ cưới chính")).toHaveCount(1);
+  await expect(information.getByLabel("Múi giờ lịch")).toHaveCount(1);
+  await expect(information.locator(".module-event-editor")).toHaveCount(3);
+  for (const label of ["Hiện ngày âm lịch Việt Nam", "Đếm ngược", "Kiểu lịch", "Hiện bản đồ nhúng hoặc hướng dẫn chỉ đường", "Hiện ảnh địa điểm"]) {
+    await expect(information.getByLabel(label, { exact: true })).toHaveCount(0);
+  }
+  await nav.getByRole("button", { name: "Tiện ích", exact: true }).click();
+  const utilities = page.getByRole("region", { name: "Hiệu ứng và nhạc cưới" });
+  await expect(utilities.getByRole("heading", { name: "Lịch & đếm ngược", exact: true })).toHaveCount(1);
+  for (const label of ["Múi giờ lịch", "Ngày giờ cưới chính", "Tên sự kiện", "Ngày giờ buổi lễ", "Tên địa điểm", "Địa chỉ đầy đủ", "Liên kết Google Maps"]) {
+    await expect(utilities.getByLabel(label, { exact: true })).toHaveCount(0);
+  }
+  await expect(utilities.locator(".module-event-editor")).toHaveCount(0);
+  await expect(page.locator('input[type="datetime-local"]')).toHaveCount(0);
+  await expect(utilities.getByRole("button", { name: "Thêm sự kiện" })).toHaveCount(0);
+  await expect(utilities.getByLabel("Ẩn thương hiệu Cardora")).toHaveCount(1);
+  await expect(utilities.getByRole("checkbox", { name: "Xác nhận tham dự", exact: true })).toHaveCount(1);
+  await expect(utilities.getByLabel("Hiện ngày âm lịch Việt Nam")).toHaveCount(1);
+  await expect(utilities.getByRole("checkbox", { name: "Đếm ngược", exact: true })).toHaveCount(1);
+  await expect(utilities.getByLabel("Kiểu lịch")).toHaveCount(1);
+  const visibility = utilities.getByRole("group", { name: "Nội dung hiển thị" });
+  await expect(visibility).toHaveCount(1);
+  expect(await visibility.locator(".information-section-name").allTextContents()).toEqual([
+    "Lời mời mở đầu", "Đếm ngược", "Hai chúng mình", "Chuyện tình yêu", "Album ảnh",
+    "Lịch trình lễ cưới", "Xác nhận tham dự", "Sổ lưu bút", "Quà mừng cưới", "Lời cảm ơn",
+  ]);
+  await expect(visibility.locator(".entitlement-label")).toHaveCount(2);
+  expect(await visibility.evaluate((element) => {
+    const aside = element.closest("aside")!;
+    const configurations = aside.querySelectorAll(".utilities-group, .section-layout-settings");
+    return Array.from(configurations).every((other) => other === element || !!(other.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING));
+  })).toBe(true);
+  await expect(utilities.getByRole("checkbox", { name: "Hiện đếm ngược", exact: true })).toHaveCount(0);
+  await expect(utilities.getByRole("checkbox", { name: "Bật xác nhận tham dự (RSVP)", exact: true })).toHaveCount(0);
+});
+
+for (const width of [1440, 390]) test(`independent ceremony timezone editing and deletion persist at ${width}px`, async ({ page }) => {
+  await page.setViewportSize({ width, height: 844 });
+  await page.clock.setFixedTime(new Date("2028-04-20T08:00:00Z"));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/editor/just-married");
+  const nav = page.getByRole("navigation", { name: "Công cụ thiết kế" });
+  await nav.getByRole("button", { name: "Thông tin", exact: true }).click();
+  const information = page.locator(".editor-section");
+  await information.getByLabel("Múi giờ lịch").selectOption("Asia/Tokyo");
+  await information.getByLabel("Ngày giờ cưới chính").fill("2028-04-21T17:00");
+  await information.getByRole("button", { name: "Lưu ngày cưới", exact: true }).click();
+  const events = information.locator(".module-event-editor");
+  const secondBefore = await page.evaluate(() => JSON.parse(localStorage.getItem("hy:presentation:just-married:v1")!).weddingEvents[1]);
+  await events.first().getByLabel("Múi giờ buổi lễ").selectOption("America/New_York");
+  await events.first().getByLabel("Ngày giờ buổi lễ").fill("2028-03-01T10:30");
+  await events.first().getByLabel("Tên sự kiện").fill("Lễ riêng tại New York");
+  await events.first().getByRole("button", { name: "Lưu buổi lễ" }).click();
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("hy:presentation:just-married:v1")!).weddingEvents[0])).toMatchObject({
+    title: "Lễ riêng tại New York", timezone: "America/New_York", date: "2028-03-01T15:30:00.000Z",
+  });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("hy:presentation:just-married:v1")!).weddingEvents[1])).toEqual(secondBefore);
+  await information.getByRole("button", { name: "Thêm sự kiện" }).click();
+  await events.last().getByLabel("Tên sự kiện").fill("Lễ tại Paris");
+  await events.last().getByLabel("Múi giờ buổi lễ").selectOption("Europe/Paris");
+  await events.last().getByLabel("Ngày giờ buổi lễ").fill("2028-03-02T12:00");
+  await events.last().getByRole("button", { name: "Lưu buổi lễ" }).click();
+  await events.last().getByRole("button", { name: "Lên", exact: true }).click();
+  await expect(events.nth(2).getByLabel("Tên sự kiện")).toHaveValue("Lễ tại Paris");
+  await events.last().getByRole("button", { name: "Xóa sự kiện" }).click();
+  await expect(events).toHaveCount(3);
+  await nav.getByRole("button", { name: "Tiện ích", exact: true }).click();
+  await page.getByLabel("Hiện ngày âm lịch Việt Nam").check();
+  await page.getByRole("checkbox", { name: "Đếm ngược", exact: true }).uncheck();
+  await page.getByRole("checkbox", { name: "Đếm ngược", exact: true }).check();
+  const preview = page.frameLocator('iframe[title="Xem trước hiệu ứng thiệp đang chỉnh sửa"]');
+  await expect(preview.locator(".wedding-countdown")).toHaveCount(1);
+  for (const [unit, value] of [["days", "01"], ["hours", "00"], ["minutes", "00"], ["seconds", "00"]]) {
+    await expect(preview.locator(`[data-text-id="countdown:${unit}:value"]`)).toHaveText(value);
+  }
+  await expect(preview.locator(".hero-lunar-date")).toHaveCount(1);
+  await expect(preview.locator(".venue-event").first()).toContainText("Lễ riêng tại New York");
+  await expect(preview.locator(".venue-event").nth(2)).toContainText("Lễ tại Paris");
+  await page.reload();
+  await nav.getByRole("button", { name: "Thông tin", exact: true }).click();
+  await expect(information.getByLabel("Múi giờ lịch")).toHaveValue("Asia/Tokyo");
+  await expect(information.getByLabel("Ngày giờ cưới chính")).toHaveValue("2028-04-21T17:00");
+  await expect(events.first().getByLabel("Múi giờ buổi lễ")).toHaveValue("America/New_York");
+  await expect(events.first().getByLabel("Ngày giờ buổi lễ")).toHaveValue("2028-03-01T10:30");
+  await expect(events.nth(2).getByLabel("Múi giờ buổi lễ")).toHaveValue("Europe/Paris");
+  expect(await information.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+});
+
 test("map resolution saves the selected event and ignores stale responses", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.route("https://maps.google.com/maps?**", (route) => route.fulfill({ contentType: "text/html", body: "<title>Bản đồ</title>" }));
   await page.goto("/editor/just-married");
   const app = page.locator(".editor-app:visible");
-  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích" }).click();
+  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin" }).click();
   const events = app.locator(".module-event-editor");
   const first = events.first();
   await expect(first.getByText("Cài đặt nâng cao")).toHaveCount(0);
@@ -30,7 +125,7 @@ test("map resolution saves the selected event and ignores stale responses", asyn
   await expect(preview.locator(".venue-event").first().locator("iframe")).toHaveAttribute("src", "https://maps.google.com/maps?q=Flower+Garden&output=embed");
   await expect(preview.locator(".venue-event").nth(1).locator(".venue-map")).toHaveCount(0);
   await page.reload();
-  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích" }).click();
+  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin" }).click();
   await preview.locator(".venue-event").first().scrollIntoViewIfNeeded();
   await expect(preview.locator(".venue-event").first().locator("iframe")).toHaveAttribute("src", "https://maps.google.com/maps?q=Flower+Garden&output=embed");
   await first.getByLabel("Liên kết Google Maps").fill("https://www.google.com/maps/place/Rose+Garden");
@@ -70,6 +165,7 @@ test("map resolution saves the selected event and ignores stale responses", asyn
   await expect(second.getByRole("status")).toContainText("Đã cập nhật bản đồ");
   await expect(preview.locator(".venue-event").nth(1).locator("iframe")).toHaveAttribute("src", "https://maps.google.com/maps?q=Second&output=embed");
   await expect(preview.locator(".venue-event").first().locator("iframe")).toHaveAttribute("src", "https://maps.google.com/maps?q=New&output=embed");
+  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích" }).click();
   const globalMaps = app.getByRole("checkbox", { name: "Hiện bản đồ nhúng hoặc hướng dẫn chỉ đường" });
   await globalMaps.uncheck();
   await expect(preview.locator(".venue-event .venue-map")).toHaveCount(0);
@@ -84,7 +180,7 @@ test("legacy embeds require confirmation before replacement", async ({ page }) =
   await page.route("https://www.google.com/maps/embed?**", (route) => route.fulfill({ contentType: "text/html", body: "<title>Bản đồ</title>" }));
   await page.goto("/editor/just-married");
   const app = page.locator(".editor-app:visible");
-  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích" }).click();
+  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin" }).click();
   const event = app.locator(".module-event-editor").first();
   await event.getByLabel("Liên kết Google Maps").fill("https://www.google.com/maps/place/New");
   let confirmed = false;
@@ -99,7 +195,7 @@ test("legacy embeds require confirmation before replacement", async ({ page }) =
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("hy:presentation:just-married:v1")!));
   expect(saved.weddingEvents[0]).toMatchObject({ embedUrl: "https://www.google.com/maps/embed?pb=legacy", description: "Thông tin đã lưu", image: "/images/couple.jpg", latitude: 10, longitude: 106, mapVisible: false });
   expect(saved.weddingEvents[1].visible).toBe(false);
-  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích" }).click();
+  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin" }).click();
   await event.getByLabel("Liên kết Google Maps").fill("https://www.google.com/maps/place/New");
   page.once("dialog", (dialog) => dialog.accept());
   await event.getByRole("button", { name: "Cập nhật bản đồ" }).click();
@@ -112,7 +208,7 @@ test("failed resolution retains directions for an event without a map", async ({
   await page.route("**/api/maps/resolve", (route) => route.fulfill({ json: { error: "Không tìm thấy địa điểm." } }));
   await page.goto("/editor/just-married");
   const app = page.locator(".editor-app:visible");
-  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích" }).click();
+  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin" }).click();
   const event = app.locator(".module-event-editor").first();
   await event.getByLabel("Liên kết Google Maps").fill("https://maps.app.goo.gl/example");
   await event.getByRole("button", { name: "Cập nhật bản đồ" }).click();
@@ -136,14 +232,14 @@ for (const width of [1440, 390]) test(`event defaults and saved time settings su
   }, document);
   await page.goto("/editor/just-married");
   const app = page.locator(".editor-app:visible");
-  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích" }).click();
+  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin" }).click();
   const events = app.locator(".module-event-editor");
   const existing = events.first();
   await expect(existing.getByLabel("Múi giờ IANA")).toHaveCount(0);
   await expect(existing.getByLabel("Thời lượng (phút)")).toHaveCount(0);
   await expect(existing.getByText("Đổi múi giờ sẽ giữ giờ địa phương", { exact: false })).toHaveCount(0);
   expect(await existing.getByLabel("Ngày giờ buổi lễ").evaluate((input) =>
-    input.closest("label")?.nextElementSibling?.textContent?.startsWith("Tên địa điểm"))).toBe(true);
+    input.closest("label")?.nextElementSibling?.textContent?.startsWith("Múi giờ buổi lễ"))).toBe(true);
   await expect(existing.getByLabel("Ngày giờ buổi lễ")).toHaveValue("2027-12-18T10:00");
   await existing.getByLabel("Ngày giờ buổi lễ").fill("2027-12-18T11:00");
   await existing.getByLabel("Tên địa điểm").fill("Địa điểm đã sửa");
@@ -165,9 +261,9 @@ for (const width of [1440, 390]) test(`utilities controls remain aligned and usa
   await page.goto("/editor/just-married");
   const app = page.locator(".editor-app:visible");
   await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích" }).click();
-  const panel = app.locator(".utilities-settings");
-  for (const title of ["Thương hiệu", "Xác nhận tham dự", "Ngày cưới & lịch", "Bản đồ & địa điểm", "Sự kiện cưới"]) {
-    await expect(panel.locator("legend, h3").filter({ hasText: title })).toBeVisible();
+  const panel = app.locator(".wedding-document-editor .utilities-settings");
+  for (const title of ["Thương hiệu", "Nội dung hiển thị", "Lịch & đếm ngược", "Bản đồ & địa điểm"]) {
+    await expect(app.locator(".wedding-document-editor legend, .wedding-document-editor h3").filter({ hasText: title })).toHaveCount(1);
   }
   const checkboxes = panel.locator('label:has(> input[type="checkbox"])');
   for (const label of await checkboxes.all()) {
@@ -182,13 +278,18 @@ for (const width of [1440, 390]) test(`utilities controls remain aligned and usa
     expect(layout).toMatchObject({ display: "flex", direction: "row", align: "center", width: 16, height: 16, beside: true, contained: true });
   }
   const cards = panel.locator(".module-event-editor");
-  await expect(cards.first().getByRole("button", { name: "Lên" })).toBeDisabled();
-  await expect(cards.last().getByRole("button", { name: "Xuống" })).toBeDisabled();
-  await expect(cards.first().getByRole("button", { name: "Xóa sự kiện" })).toHaveAttribute("title", "Xóa sự kiện");
+  await expect(cards).toHaveCount(0);
+  for (const label of ["Múi giờ lịch", "Ngày giờ cưới chính", "Tên sự kiện", "Tên địa điểm"]) await expect(panel.getByLabel(label, { exact: true })).toHaveCount(0);
+  await expect(panel.getByRole("button", { name: "Lưu ngày cưới" })).toHaveCount(0);
+  expect(await panel.first().evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin" }).click();
+  const informationCards = app.locator(".editor-section .module-event-editor");
+  await expect(informationCards.first().getByRole("button", { name: "Lên" })).toBeDisabled();
+  await expect(informationCards.last().getByRole("button", { name: "Xuống" })).toBeDisabled();
+  await expect(informationCards.first().getByRole("button", { name: "Xóa sự kiện" })).toHaveAttribute("title", "Xóa sự kiện");
   for (const label of ["Cài đặt nâng cao", "URL nhúng Google Maps", "Vĩ độ", "Kinh độ", "Mô tả", "Ảnh địa điểm", "Bỏ ảnh địa điểm", "Hiện sự kiện", "Hiện bản đồ sự kiện"]) {
-    await expect(cards.first().getByText(label, { exact: true })).toHaveCount(0);
+    await expect(informationCards.first().getByText(label, { exact: true })).toHaveCount(0);
   }
-  expect(await panel.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
 });
 
 for (const template of templates) test(`${template.slug}: calendar, independent venues and accessible lightbox work on mobile`, async ({ page }) => {
@@ -216,11 +317,11 @@ for (const template of templates) test(`${template.slug}: calendar, independent 
   await page.keyboard.press("ArrowRight");
   await expect(dialog.locator(".gallery-dialog-toolbar")).toContainText("2 / 6");
   await dialog.getByRole("button", { name: "Phóng to ảnh" }).click();
-  await expect(dialog.locator(".gallery-zoom-surface")).toHaveAttribute("style", /150%/);
+  await expect(dialog.locator(".gallery-touch-frame")).toHaveAttribute("data-view-zoom", "1.5");
   await dialog.getByRole("button", { name: "Thu nhỏ ảnh" }).click();
-  await dialog.locator(".gallery-dialog-stage").evaluate((element) => {
-    element.dispatchEvent(new TouchEvent("touchstart", { touches: [new Touch({ identifier: 1, target: element, clientX: 260, clientY: 200 })], bubbles: true }));
-    element.dispatchEvent(new TouchEvent("touchend", { changedTouches: [new Touch({ identifier: 1, target: element, clientX: 100, clientY: 205 })], bubbles: true }));
+  await dialog.locator(".gallery-touch-frame").evaluate((element) => {
+    element.dispatchEvent(Object.assign(new Event("touchstart", { bubbles: true }), { touches: [{ identifier: 1, clientX: 260, clientY: 200 }] }));
+    element.dispatchEvent(Object.assign(new Event("touchend", { bubbles: true }), { touches: [], changedTouches: [{ identifier: 1, clientX: 100, clientY: 205 }] }));
   });
   await expect(dialog.locator(".gallery-dialog-toolbar")).toContainText("3 / 6");
   await page.keyboard.press("Escape");
@@ -234,11 +335,13 @@ test("event CRUD, timezone, map resolution and calendar settings persist into th
   await page.route("https://maps.google.com/maps?**", (route) => route.fulfill({ contentType: "text/html", body: "<html lang='vi'><title>Bản đồ thử nghiệm</title><body>Địa điểm thử nghiệm</body></html>" }));
   await page.route("**/api/maps/resolve", (route) => route.fulfill({ json: { embedUrl: "https://maps.google.com/maps?q=Spring+Garden&output=embed" } }));
   await page.goto("/editor/just-married");
-  await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích", exact: true }).click();
-  const settings = page.getByRole("region", { name: "Hiệu ứng và nhạc cưới" });
+  const nav = page.getByRole("navigation", { name: "Công cụ thiết kế" });
+  await nav.getByRole("button", { name: "Tiện ích", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Hiện ngày âm lịch Việt Nam" }).uncheck();
+  await nav.getByRole("button", { name: "Thông tin", exact: true }).click();
+  const settings = page.locator(".editor-section");
   await settings.getByLabel("Ngày giờ cưới chính").fill("2028-02-29T17:00");
   await settings.getByRole("button", { name: "Lưu ngày cưới", exact: true }).click();
-  await settings.getByRole("checkbox", { name: "Hiện ngày âm lịch Việt Nam" }).uncheck();
   await settings.getByRole("button", { name: "Thêm sự kiện", exact: true }).click();
   let event = settings.locator(".module-event-editor").last();
   await event.getByLabel("Tên sự kiện", { exact: true }).fill("Lễ đính hôn riêng");
@@ -254,9 +357,8 @@ test("event CRUD, timezone, map resolution and calendar settings persist into th
   await event.getByRole("button", { name: "Lưu buổi lễ", exact: true }).click();
   await expect(settings.locator(".module-event-editor")).toHaveCount(4);
   await page.reload();
-  await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích", exact: true }).click();
+  await nav.getByRole("button", { name: "Thông tin", exact: true }).click();
   await expect(settings.getByLabel("Ngày giờ cưới chính")).toHaveValue("2028-02-29T17:00");
-  await expect(settings.getByRole("checkbox", { name: "Hiện ngày âm lịch Việt Nam" })).not.toBeChecked();
   event = settings.locator(".module-event-editor").last();
   await expect(event.getByLabel("Ngày giờ buổi lễ", { exact: true })).toHaveValue("2028-03-01T10:30");
   const savedEvent = await page.evaluate(() => JSON.parse(localStorage.getItem("hy:presentation:just-married:v1")!).weddingEvents.at(-1));
@@ -296,6 +398,8 @@ test("event CRUD, timezone, map resolution and calendar settings persist into th
   await demo.close();
   await settings.locator(".module-event-editor").nth(2).getByRole("button", { name: "Xóa sự kiện", exact: true }).click();
   await expect(settings.locator(".module-event-editor")).toHaveCount(3);
+  await nav.getByRole("button", { name: "Tiện ích", exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: "Hiện ngày âm lịch Việt Nam" })).not.toBeChecked();
 });
 
 test("every template's hero honors the document timezone across midnight", async ({ page }) => {
@@ -337,6 +441,7 @@ test("lunar dates update for the wedding and separate event timezones and surviv
   await expect(preview.locator(".calendar-event-timeline > li").nth(0).locator(".event-lunar-date")).toHaveText("1/2 nhuận năm Quý Mão (Âm lịch)");
   await expect(preview.locator(".calendar-event-timeline > li").nth(1).locator(".event-lunar-date")).toHaveText("30/12 năm Quý Mão (Âm lịch)");
   await expect(preview.locator(".calendar-event-timeline > li").nth(1).locator("time")).toContainText("12:30");
+  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin" }).click();
   await app.getByLabel("Ngày giờ cưới chính").fill("2007-02-17T12:00");
   await app.getByRole("button", { name: "Lưu ngày cưới" }).click();
   await expect(preview.locator(".hero-lunar-date")).toHaveText("Ngày 1 tháng 1 năm Đinh Hợi (Âm lịch)");
@@ -462,15 +567,18 @@ test("template switching preserves canonical wedding data and leaves other draft
   const other = createWeddingDraft(templates[1], storage);
   await page.addInitScript((entries) => { for (const [key, value] of entries) if (!localStorage.getItem(key)) localStorage.setItem(key, value); }, [...records]);
   await page.goto(`/editor/${first.id}`);
-  await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích", exact: true }).click();
+  const nav = page.getByRole("navigation", { name: "Công cụ thiết kế" });
+  await nav.getByRole("button", { name: "Thông tin", exact: true }).click();
+  const information = page.locator(".editor-section");
   const settings = page.getByRole("region", { name: "Hiệu ứng và nhạc cưới" });
-  await settings.getByLabel("Ngày giờ cưới chính").fill("2029-01-20T15:00");
-  await settings.getByRole("button", { name: "Lưu ngày cưới", exact: true }).click();
+  await information.getByLabel("Ngày giờ cưới chính").fill("2029-01-20T15:00");
+  await information.getByRole("button", { name: "Lưu ngày cưới", exact: true }).click();
+  await nav.getByRole("button", { name: "Tiện ích", exact: true }).click();
   await settings.getByLabel("Chuyển thiết kế, giữ thông tin").selectOption("amour");
   await expect(page.getByRole("textbox", { name: "Tên thiệp", exact: true })).toHaveValue("Thiệp cưới Amour");
   await page.reload();
-  await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích", exact: true }).click();
-  await expect(settings.getByLabel("Ngày giờ cưới chính")).toHaveValue("2029-01-20T15:00");
+  await nav.getByRole("button", { name: "Thông tin", exact: true }).click();
+  await expect(information.getByLabel("Ngày giờ cưới chính")).toHaveValue("2029-01-20T15:00");
   const unchanged = await page.evaluate((id) => localStorage.getItem(`hy:wedding-draft:${id}:v1`), other.id);
   expect(JSON.parse(unchanged!)).toEqual(other);
 });

@@ -46,8 +46,7 @@ test("legacy local presentation keeps RSVP and every selected upgrade reason", a
 
 test("legacy local draft retains enabled RSVP without an explicit override", async ({ page }) => {
   await page.goto("/editor/hy-su");
-  await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();
-  await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
+  await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích", exact: true }).click();
   await page.getByRole("checkbox", { name: /Xác nhận tham dự/ }).check();
   await page.evaluate(() => {
     const key = "hy:draft:hy-su";
@@ -71,8 +70,7 @@ test("fresh defaults remain stable after saving other settings and reloading", a
   await page.getByRole("button", { name: "Không hiệu ứng", exact: true }).click();
   await page.reload();
   await expect(indicator(page)).toContainText("Basic");
-  await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();
-  await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
+  await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích", exact: true }).click();
   await expect(page.getByRole("checkbox", { name: /Xác nhận tham dự/ })).not.toBeChecked();
 });
 
@@ -195,8 +193,7 @@ test("tracks unsaved RSVP changes and effect changes in both directions", async 
   await page.goto("/editor/hy-su");
   await expect(indicator(page)).toContainText("Basic · 129.000đ");
   const nav = page.getByRole("navigation", { name: "Công cụ thiết kế" });
-  await nav.getByRole("button", { name: "Thông tin", exact: true }).click();
-  await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
+  await nav.getByRole("button", { name: "Tiện ích", exact: true }).click();
   await expect(page.getByRole("checkbox", { name: /Xác nhận tham dự/ })).not.toBeChecked();
   await page.getByRole("checkbox", { name: /Xác nhận tham dự/ }).check();
   await expect(indicator(page)).toContainText("Premium · 249.000đ");
@@ -223,8 +220,7 @@ test("tracks actual image counts and explicitly reports over 100", async ({ page
   await nav.getByRole("button", { name: "Hiệu ứng", exact: true }).click();
   await page.getByRole("button", { name: "Hiệu ứng rơi", exact: true }).click();
   await page.getByRole("button", { name: "Không hiệu ứng", exact: true }).click();
-  await nav.getByRole("button", { name: "Thông tin", exact: true }).click();
-  await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
+  await nav.getByRole("button", { name: "Tiện ích", exact: true }).click();
   await expect(page.getByRole("checkbox", { name: /Xác nhận tham dự/ })).not.toBeChecked();
   for (const [count, plan] of [[20, "Basic"], [21, "Premium"], [50, "Premium"], [51, "Luxury"], [100, "Luxury"], [20, "Basic"]] as const) {
     await setGallery(page, count);
@@ -244,7 +240,6 @@ test("tracks actual image counts and explicitly reports over 100", async ({ page
 test("invalid draft or stored configuration is reported instead of a misleading plan", async ({ page }) => {
   await page.goto("/editor/hy-su");
   await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();
-  await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
   await page.getByLabel("Tên cô dâu", { exact: true }).fill("");
   await expect(indicator(page)).toContainText("Chưa xác định được gói");
   await page.getByLabel("Tên cô dâu", { exact: true }).fill("An");

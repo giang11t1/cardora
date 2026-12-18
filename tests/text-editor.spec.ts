@@ -54,7 +54,6 @@ for (const slug of ["dear-love", "hy-su", "secret-garden"]) {
     await text.press("Escape");
     await expect(text).toHaveText("Ánh Hương");
     await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();
-    await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
     await expect(page.getByLabel("Tên cô dâu", { exact: true })).toHaveValue("Ánh Hương");
     await page.getByRole("button", { name: /Thay ảnh nhanh/ }).click();
     await page.getByRole("button", { name: "Xem ảnh 1 trong album", exact: true }).click();
@@ -273,7 +272,6 @@ test("multiline editing, failed-write retry and malformed-storage protection", a
 test("personalization and inline names stay synchronized without overwriting unsaved form edits", async ({ page }) => {
   await page.goto("/editor/hy-su");
   await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();
-  await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
   await page.getByLabel("Tên cô dâu", { exact: true }).fill("Tên đang sửa");
   await select(page, "hero.bride");
   await page.getByLabel("Nội dung văn bản", { exact: true }).fill("Không ghi đè");

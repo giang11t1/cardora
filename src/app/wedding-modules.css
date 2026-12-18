@@ -77,10 +77,11 @@
 .gallery-dialog-toolbar > span { margin-right: auto; font-size: 13px; }
 .wedding-gallery-dialog button { min-width: 44px; min-height: 44px; padding: 10px; background: transparent; color: #fff9f5; border: 1px solid #fff9f559; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
 .wedding-gallery-dialog button:disabled { opacity: .35; cursor: default; }
-.gallery-dialog-stage { height: calc(95dvh - 190px); width: 100%; margin-top: 12px; overflow: auto; touch-action: pan-y; }
+.gallery-touch-frame { position: relative; overflow: hidden; touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }
+.gallery-touch-frame img { -webkit-user-drag: none; }
+.gallery-dialog-stage { height: calc(95dvh - 190px); width: 100%; margin-top: 12px; overflow: hidden; }
+.gallery-dialog-stage > .gallery-touch-frame, .gallery-zoom-surface { height: 100%; width: 100%; }
 .gallery-dialog-stage .module-photo { height: 100%; aspect-ratio: auto !important; background: transparent; }
-.gallery-dialog-stage.is-zoomed { touch-action: auto; }
-.gallery-dialog-stage.is-zoomed .module-photo { overflow: auto; }
 .wedding-gallery-dialog .gallery-dialog-caption { font-size: 13px; line-height: 1.6; color: #fff9f5; min-height: 25px; margin-block: 10px; }
 .wedding-music-empty { max-width: 680px; padding: 24px; margin: 0 auto; text-align: center; font-size: 12px; line-height: 1.8; }
 .road-family small { display: block; max-width: 110px; font-size: 10px; line-height: 1.5; margin-top: 5px; }

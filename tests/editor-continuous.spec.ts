@@ -122,7 +122,6 @@ test("calendar replay scrolls the workspace and personalization updates the canv
   expect(await frame.locator("html").evaluate(() => window.scrollY)).toBe(0);
   const before = await iframe.evaluate((element) => element.clientHeight);
   await nav.getByRole("button", { name: "Thông tin", exact: true }).click();
-  await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
   await page.getByLabel("Lời cảm ơn", { exact: true }).uncheck();
   await expect(frame.locator(".wedding-closing")).toHaveCount(0);
   await expect.poll(() => iframe.evaluate((element) => element.clientHeight)).toBeLessThan(before);

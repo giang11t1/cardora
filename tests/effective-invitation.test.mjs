@@ -9,10 +9,10 @@ require.extensions[".ts"] = (module, filename) => {
   const source = readFileSync(filename, "utf8");
   module._compile(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText, filename);
 };
-const { getTemplate } = require("../src/lib/catalog.ts");
+const { getTemplate, templates } = require("../src/lib/catalog.ts");
 const { weddingForTemplate } = require("../src/lib/wedding.ts");
 const { createInitialDraft, applyDraft } = require("../src/lib/draft.ts");
-const { defaultPresentation } = require("../src/lib/wedding-document.ts");
+const { defaultPresentation, resolveWeddingDocument, projectWeddingData } = require("../src/lib/wedding-document.ts");
 const { resolveEffectiveInvitation } = require("../src/lib/effective-invitation.ts");
 const { extractInvitationRequirements, validateInvitationPlan } = require("../src/lib/invitation-requirements.ts");
 const { createPublicInvitationSnapshot } = require("../src/lib/publication-snapshot.ts");
@@ -28,6 +28,41 @@ function row() {
     content: { version: 1, wedding, draft: createInitialDraft(wedding), artwork: null, images: {} },
     theme_configuration: defaultPresentation("hy-su") };
 }
+
+test("information dates, independent ceremony timezones and utility settings survive public snapshots for every template", () => {
+  for (const template of templates) {
+    const source = row();
+    source.template_id = template.slug;
+    source.content.wedding = weddingForTemplate(template);
+    source.content.draft = createInitialDraft(source.content.wedding);
+    const defaults = defaultPresentation(template.slug);
+    const resolved = resolveWeddingDocument(source.content.wedding, defaults, template.slug);
+    source.theme_configuration = {
+      ...defaults,
+      weddingDate: "2028-04-21T08:00:00.000Z",
+      calendarSettings: { ...defaults.calendarSettings, timezone: "Asia/Tokyo", lunar: true, countdown: true },
+      venueSettings: { ...defaults.venueSettings, embed: true, photos: false },
+      weddingEvents: resolved.weddingEvents.map((event, index) => ({
+        ...event,
+        timezone: index === 0 ? "America/New_York" : "Europe/Paris",
+        date: index === 0 ? "2028-03-01T15:30:00.000Z" : "2028-03-02T11:00:00.000Z",
+        title: `Ceremony ${index}`,
+        venue: `Venue ${index}`,
+        address: `Address ${index}`,
+        mapsUrl: "https://www.google.com/maps/place/Garden",
+      })),
+    };
+    const before = structuredClone(source);
+    const { snapshot } = createPublicInvitationSnapshot(resolveEffectiveInvitation(source), {});
+    assert.deepEqual(snapshot.theme_configuration.weddingEvents, source.theme_configuration.weddingEvents, template.slug);
+    assert.deepEqual(snapshot.theme_configuration.calendarSettings, source.theme_configuration.calendarSettings, template.slug);
+    assert.deepEqual(snapshot.theme_configuration.venueSettings, source.theme_configuration.venueSettings, template.slug);
+    const rendered = projectWeddingData(snapshot.content.wedding, resolveWeddingDocument(snapshot.content.wedding, snapshot.theme_configuration, template.slug));
+    assert.equal(rendered.couple.date, source.theme_configuration.weddingDate);
+    assert.deepEqual(rendered.events.map((event) => event.date), source.theme_configuration.weddingEvents.map((event) => event.date));
+    assert.deepEqual(source, before);
+  }
+});
 function compare(source, expected) {
   const effective = resolveEffectiveInvitation(source);
   const editor = extractInvitationRequirements({ ...source, content: { ...source.content, wedding: applyDraft(source.content.wedding, source.content.draft) } });

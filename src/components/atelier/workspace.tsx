@@ -53,6 +53,7 @@ import { useAccountSession } from "../auth/AccountNav";
 import { InvitationSaveError, updateInvitationDraft } from "@/lib/invitation-save";
 import { invalidateInvitationDashboard } from "@/lib/invitation-dashboard-cache";
 import { ImageAdjustment, imageAdjustmentTarget, type ImageAdjustmentTarget } from "./image-adjustment";
+import type { ImageTouchPoint } from "@/lib/image-touch-gestures";
 import { uploadInvitationImage } from "@/lib/image-storage-upload";
 
 const MOBILE_VIEWPORT_WIDTH = 390;
@@ -260,6 +261,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     defaults: { draft: initialDraft, data: wedding, document: resolveWeddingDocument(wedding, presentationDefault, template.slug) },
   });
   const selectText = (text: TextSelection | null) => {
+    if (adjustment?.touches) setAdjustment(null);
     if (!text) { setSelection(null); return null; }
     const value = bindingValue(text.binding, liveDraft, resolved, data) ?? text.content;
     const next = { ...text, value };
@@ -294,12 +296,14 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
   const editorPreview = `/demo/${template.slug}?${storageId ? `draft=${storageId}&` : ""}editorPreview=true&continuousEditor=true&freshEditor=${initialEditorState === "fresh"}`;
   const settingsTab: DocumentTab = tool === "cover" || tool === "details" ? "animation" : tool;
   const replayInvitation = () => {
+    if (adjustment?.touches) setAdjustment(null);
     const child = frame.current?.contentWindow;
     if (!child) return;
     canvasScroll.current?.scrollTo({ top: 0, behavior: "instant" });
     child.dispatchEvent(new Event("hy-animation-restart"));
   };
   const chooseTool = (next: Tool) => {
+    if (adjustment?.touches) setAdjustment(null);
     setTool(next); setPanelOpen(true);
     if (mobileViewport) { setSheetSize("medium"); setMoreTools(false); }
     if (next === "cover" && !mobileViewport) {
@@ -307,6 +311,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     }
   };
   const selectImage = (id: string, scroll = false) => {
+    if (adjustment?.touches && adjustment.image.id !== id) setAdjustment(null);
     setSelection({ kind: "image", id });
     chooseTool(id === "hero-background" ? "cover" : "gallery");
     if (mobileViewport && !scroll) setSheetSize("collapsed");
@@ -317,16 +322,17 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     replacementTarget.current = id;
     fileInput.current?.click();
   };
-  const adjustImage = (id: string) => {
+  const adjustImage = (id: string, touches?: ImageTouchPoint[]) => {
     const image = images.find((item) => item.id === id);
     const target = image && imageAdjustmentTarget(frame.current, image, presentation.value.imageTransforms?.[id]);
     if (!target) { setNotice("Ảnh chưa sẵn sàng. Hãy mở phần chứa ảnh, chờ ảnh tải xong rồi thử lại."); return; }
-    setAdjustment(target);
+    setAdjustment(touches ? { ...target, touches } : target);
   };
   useGallerySelection(frame, selectedImage, (id) => selectImage(id), revision, openImageFile, initialEditorState !== "pending", adjustImage);
   useTextSelection(frame, selection, selectText, textEditor.commit, (value) => { if (selectedText) setSelection({ ...selectedText, value }); }, initialEditorState !== "pending");
   const heroSettings = presentation.value.heroBackground ?? heroBackgroundDefaults(template.slug);
   const replaceImage = (id: string, src: string, record = true) => {
+    if (adjustment?.image.id === id) setAdjustment(null);
     const image = images.find((item) => item.id === id);
     if (!image) { setNotice("Ảnh không còn trong thiệp."); return false; }
     const resetBackground = id === "hero-background" && src === image.defaultSrc;
@@ -864,15 +870,8 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
             if (!presentation.save({ ...presentation.value, themeVariant })) { setNotice("Không lưu được bảng màu. Hãy kiểm tra bộ nhớ trình duyệt."); return; }
             if (!draft.save({ ...draft.value, accent: template.theme.accent })) setNotice("Không lưu được màu thiệp. Hãy kiểm tra bộ nhớ trình duyệt.");
           }} />{artwork.value && <div><p className="form-hint">Trang bìa tùy chỉnh cũ được giữ trong bản nháp. Chuyển sang trang bìa của mẫu để chỉnh ảnh nền.</p><button className="text-link" onClick={() => presentation.save({ ...presentation.value, useTemplateHero: !presentation.value.useTemplateHero })}>{presentation.value.useTemplateHero ? "Dùng lại trang bìa cũ" : "Dùng trang bìa của mẫu"}</button></div>}<HeroBackgroundSettings value={heroSettings} image={displayedHeroImage} themeColor={resolved.themeTokens.primary} onChange={saveHero} onUpload={() => openImageFile("hero-background")} onRestore={() => { if (replaceImage("hero-background", heroImage.defaultSrc)) saveHero(heroBackgroundDefaults(template.slug)); }} onUndo={() => moveHeroHistory("undo")} onRedo={() => moveHeroHistory("redo")} canUndo={heroHistory.undo.length > 0} canRedo={heroHistory.redo.length > 0} /></>}
-          <div ref={details} hidden={tool !== "details"}><WeddingEditor template={template} initialWedding={initialEditorWedding} storageId={storageId} liveDraft={liveDraft} onDraftChange={setLiveDraft} onNavigate={navigateSection} onOpenUtilities={() => {
-            chooseTool("events");
-            requestAnimationFrame(() => {
-              const panel = details.current?.closest<HTMLElement>(".editor-panel-content");
-              const target = panel?.querySelector<HTMLElement>(".utilities-event-settings .utilities-group");
-              if (target && panel) panel.scrollTo({ top: panel.scrollTop + target.getBoundingClientRect().top - panel.getBoundingClientRect().top, behavior: "instant" });
-            });
-          }} /></div>
-          <div hidden={tool === "cover" || tool === "details"}><WeddingDocumentSettings template={template} storageId={storageId} initialWedding={data} activeTab={settingsTab} previewFrame={frame} onReplay={replayInvitation} onNavigate={navigateSection} onSelectImage={(id) => selectImage(`gallery:${id}`, true)} canChangeRsvp={() => !details.current?.querySelector('.editor-form[data-dirty="true"]')} active={tool !== "cover" && tool !== "details"} /></div>
+          <div ref={details} hidden={tool !== "details"}><WeddingEditor template={template} initialWedding={initialEditorWedding} storageId={storageId} liveDraft={liveDraft} onDraftChange={setLiveDraft} onNavigate={navigateSection} active={tool === "details"} /></div>
+          <div hidden={tool === "cover" || tool === "details"}><WeddingDocumentSettings template={template} storageId={storageId} initialWedding={data} activeTab={settingsTab} previewFrame={frame} onReplay={replayInvitation} onNavigate={navigateSection} onSelectImage={(id) => selectImage(`gallery:${id}`, true)} liveDraft={liveDraft} savedDraft={draft.value} onDraftChange={setLiveDraft} active={tool !== "cover" && tool !== "details"} /></div>
         </div>
       </aside>
       {!isPanelOpen && <button className="editor-expand-panel" type="button" onClick={() => setPanelOpen(true)} aria-label="Mở bảng công cụ"><ChevronLeft size={18} /></button>}
@@ -890,7 +889,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
       </section>
       <aside className={`editor-inspector${selectedText ? " is-text-editing" : ""}`} aria-label="Thông tin thiệp">{selectedText ? <><button className="text-panel-close" aria-label="Đóng chỉnh sửa văn bản" onClick={() => setSelection(null)}>×</button><TextEditorPanel selection={selectedText} override={presentation.value.textElements?.[selectedText.id] ?? {}} error={textEditor.error} onContent={textEditor.content} onStyle={textEditor.style} onAnimation={textEditor.animation} onReset={textEditor.reset} onUndo={textEditor.undo} onRedo={textEditor.redo} canUndo={textEditor.canUndo} canRedo={textEditor.canRedo} /></> : selected && (tool === "gallery" || (tool === "cover" && selected.id === "hero-background")) ? <><h2>Thuộc tính ảnh</h2><p className="editor-inspector-intro">{selected.section} · {selected.alt}</p><ModulePhoto key={selected.src} image={selected} /><button className="button" onClick={() => openImageFile(selected.id)}>{selected.id === "hero-background" ? "Thay ảnh nền" : "Đổi ảnh"}</button><button className="text-link" disabled={selected.src === selected.defaultSrc} onClick={() => replaceImage(selected.id, selected.defaultSrc)}>Khôi phục ảnh mặc định</button>{tool === "gallery" && <div><button className="text-link" disabled={imageHistory.undo.length === 0} onClick={() => moveImageHistory("undo")}>Hoàn tác</button><button className="text-link" disabled={imageHistory.redo.length === 0} onClick={() => moveImageHistory("redo")}>Làm lại</button></div>}<p className="form-hint">Khung ảnh và hiệu ứng hiện tại được giữ nguyên.</p></> : <><h2>Thiệp của bạn</h2><p className="editor-inspector-intro">Mọi thay đổi được lưu riêng trên trình duyệt này.</p><details open><summary>Thông tin chung</summary><dl><div><dt>Mẫu</dt><dd>{template.name}</dd></div><div><dt>Danh mục</dt><dd>{template.category}</dd></div><div><dt>Trạng thái</dt><dd>Bản nháp trên thiết bị</dd></div><div><dt>Cặp đôi</dt><dd>{data.couple.groom.name} &amp; {data.couple.bride.name}</dd></div></dl><button className="text-link" onClick={() => chooseTool("details")}>Chỉnh sửa thông tin</button></details><details><summary>Kiểm tra thiệp</summary><p>{draft.error || presentation.error || artwork.error || projectName.error || overrides.error || "Thông tin mẫu đã sẵn sàng để xem trước. Hãy kiểm tra tên, ngày cưới và địa điểm trước khi chia sẻ."}</p></details><details><summary>Xem trước và xuất bản</summary><p>Bản xem trước chỉ hoạt động trên thiết bị này. Tính năng xuất bản chưa mở.</p></details></>}</aside>
     </div>
-    {adjustment && <ImageAdjustment target={adjustment} onCancel={() => setAdjustment(null)} onReplace={() => { const id = adjustment.image.id; setAdjustment(null); openImageFile(id); }} onApply={(transform) => presentation.save({ ...presentation.value, imageTransforms: { ...presentation.value.imageTransforms, [adjustment.image.id]: transform } })} />}
+    {adjustment && <ImageAdjustment key={adjustment.image.id} target={adjustment} onCancel={() => setAdjustment(null)} onReplace={() => { const id = adjustment.image.id; setAdjustment(null); openImageFile(id); }} onApply={(transform) => presentation.save({ ...presentation.value, imageTransforms: { ...presentation.value.imageTransforms, [adjustment.image.id]: transform } })} />}
     {notice && <div className="editor-notice" role={saveStatus === "error" ? "alert" : "status"}><span>{notice}</span><button aria-label="Đóng thông báo" onClick={() => setNotice("")}>×</button></div>}
     <div className="editor-image-upload-status"><ImageUploadQueue queue={imageUploads} /></div>
     <input ref={fileInput} className="sr-only" type="file" accept={IMAGE_ACCEPT} aria-label="Đổi ảnh đã chọn" onChange={(event) => {

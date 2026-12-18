@@ -97,7 +97,6 @@ test.describe("manual account invitation save", () => {
   test("saves all tools, updates once and restores from dashboard", async ({ page }) => {
     await page.goto("/editor/hy-su");
     await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();
-    await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
     await page.getByLabel("Tên cô dâu", { exact: true }).fill("Mai Anh");
     await page.getByLabel("Tên chú rể", { exact: true }).fill("Minh");
     await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Trang bìa", exact: true }).click();
@@ -120,7 +119,6 @@ test.describe("manual account invitation save", () => {
     await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Trang bìa", exact: true }).click();
     await expect(page.getByRole("group", { name: "Màu thiệp Hỷ Sự" }).getByRole("button", { name: "Vàng champagne" })).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();
-    await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
     await expect(page.getByLabel("Tên cô dâu", { exact: true })).toHaveValue("Mai Anh");
     await expect(page.getByLabel("Tên chú rể", { exact: true })).toHaveValue("Minh");
     await page.getByLabel("Tên cô dâu", { exact: true }).fill("Mai");
@@ -208,8 +206,7 @@ test.describe("manual account invitation save", () => {
   test("restores saved premium RSVP and hero animation with matching plan reasons", async ({ page }) => {
     await page.goto("/editor/hy-su");
     await expect(page.locator(".editor-minimum-plan")).toContainText("Basic");
-    await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();
-    await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
+    await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích", exact: true }).click();
     await page.getByRole("checkbox", { name: /Xác nhận tham dự/ }).check();
     await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
     await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Hiệu ứng", exact: true }).click();
@@ -268,7 +265,6 @@ test.describe("manual account invitation save", () => {
     expect(rows).toHaveLength(1);
 
     await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();
-    await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
     await page.getByLabel("Tên cô dâu", { exact: true }).fill("Mai Anh");
     await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
     await expect(page.locator(".editor-save-hint")).toHaveText("Đã lưu vào tài khoản");

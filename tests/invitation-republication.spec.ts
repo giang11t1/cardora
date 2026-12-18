@@ -113,9 +113,35 @@ test.describe("paid invitation republication", () => {
     await expect(page.getByRole("button", { name: "Xem thiệp cưới", exact: true })).toBeVisible();
     paymentRequests = 0;
   });
+  test("confirmed direct image positioning republishes into the public snapshot without payment", async ({ page, context }) => {
+    const preview = page.frameLocator('iframe[title="Xem trước hiệu ứng thiệp đang chỉnh sửa"]');
+    const photo = preview.locator('[data-invitation-image-id="hero"] img').first();
+    await expect.poll(() => photo.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+    await photo.evaluate((image) => {
+      const element = image.parentElement!, rect = element.getBoundingClientRect();
+      const touches = [.35, .65].map((x, identifier) => ({ identifier, clientX: rect.left + rect.width * x, clientY: rect.top + rect.height * .4 }));
+      element.dispatchEvent(Object.assign(new Event("touchstart", { bubbles: true, cancelable: true }), { touches }));
+    });
+    const adjustment = page.getByRole("dialog", { name: "Căn chỉnh ảnh" });
+    await expect(adjustment).toHaveAttribute("aria-modal", "false");
+    await adjustment.getByRole("slider", { name: "Thu phóng ảnh" }).fill("150");
+    await adjustment.getByRole("button", { name: "Hoàn tất" }).click();
+    await page.getByRole("button", { name: "Xuất bản lại", exact: true }).click();
+    const publishing = page.locator(".publishing-dialog");
+    await publishing.getByRole("button", { name: "Xuất bản lại thiệp cưới" }).click();
+    await expect(publishing.getByRole("heading", { name: "Cập nhật thiệp cưới thành công!" })).toBeVisible();
+    expect(row!.published_snapshot).toMatchObject({ theme_configuration: { imageTransforms: { hero: { scale: 1.5, fit: "cover" } } } });
+    expect(paymentRequests).toBe(0);
+    const publicPage = await context.newPage();
+    await publicPage.goto("/w/original-wedding");
+    await publicPage.getByRole("button", { name: "Mở thiệp cưới" }).click();
+    const published = publicPage.locator('[data-invitation-image-id="hero"] img').first();
+    await expect.poll(() => published.evaluate((image) => image.style.getPropertyPriority("width"))).toBe("important");
+    await expect(publicPage.getByRole("dialog", { name: "Căn chỉnh ảnh" })).toHaveCount(0);
+    await publicPage.close();
+  });
   test("same-editor name updates republish, refresh cleanly and never reopen payment success", async ({ page, context }) => {
     await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();
-    await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
     await page.getByLabel("Tên cô dâu", { exact: true }).fill("New Bride");
     await page.getByLabel("Tên chú rể", { exact: true }).fill("New Groom");
     await page.getByRole("button", { name: "Xuất bản lại", exact: true }).click();

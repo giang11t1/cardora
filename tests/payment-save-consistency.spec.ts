@@ -13,8 +13,7 @@ async function startCheckout(dialog: Locator) {
   await dialog.getByRole("button", { name: "Thanh toán & Xuất bản" }).click();
 }
 async function enableRsvp(page: Page) {
-  await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();
-  await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
+  await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích", exact: true }).click();
   await page.getByRole("checkbox", { name: /Xác nhận tham dự/ }).check();
 }
 test.skip(process.env.NEXT_PUBLIC_CARDORA_DEV_PAYMENTS !== "true" || process.env.NEXT_PUBLIC_SUPABASE_URL !== "http://127.0.0.1:3197",
@@ -173,8 +172,8 @@ test("changes during checkout abort before preparing payment", async ({ page }) 
   const state = await setup(page, "unsaved");
   await page.goto("/editor/hy-su");
   await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();
-  await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
   await page.getByLabel("Tên cô dâu", { exact: true }).fill("Ngọc Anh");
+  await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích", exact: true }).click();
   await page.getByRole("checkbox", { name: /Xác nhận tham dự/ }).check();
   await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
   await page.getByRole("button", { name: "Xuất bản", exact: true }).click();
@@ -201,8 +200,8 @@ for (const mode of ["success", "save-failure", "stale"] as const) {
     await page.goto("/editor/hy-su");
     const nav = page.getByRole("navigation", { name: "Công cụ thiết kế" });
     await nav.getByRole("button", { name: "Thông tin", exact: true }).click();
-    await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
     await page.getByLabel("Tên cô dâu", { exact: true }).fill("Ngọc Anh");
+    await nav.getByRole("button", { name: "Tiện ích", exact: true }).click();
     await page.getByRole("checkbox", { name: /Xác nhận tham dự/ }).check();
     await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
     await page.getByRole("button", { name: "Xuất bản", exact: true }).click();

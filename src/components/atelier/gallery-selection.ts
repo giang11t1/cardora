@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, type RefObject } from "react";
 import { previewWorkspace, scrollPreviewTarget } from "./continuous-preview";
+import type { ImageTouchPoint } from "@/lib/image-touch-gestures";
 
 const selector = "[data-gallery-image-id], [data-invitation-image-id]";
 const imageId = (element: HTMLElement) => element.dataset.galleryImageId ? `gallery:${element.dataset.galleryImageId}` : element.dataset.invitationImageId;
 
-export function useGallerySelection(frame: RefObject<HTMLIFrameElement | null>, selected: string | null, onSelect: (id: string) => void, revision: number, onReplace: (id: string) => void, ready: boolean, onAdjust: (id: string) => void) {
+export function useGallerySelection(frame: RefObject<HTMLIFrameElement | null>, selected: string | null, onSelect: (id: string) => void, revision: number, onReplace: (id: string) => void, ready: boolean, onAdjust: (id: string, touches?: ImageTouchPoint[]) => void) {
   const callback = useRef(onSelect);
   const replace = useRef(onReplace);
   const selection = useRef(selected);
@@ -27,7 +28,9 @@ export function useGallerySelection(frame: RefObject<HTMLIFrameElement | null>, 
       const style = doc.createElement("style");
       style.textContent = `.eternity-overlay, .eternity-invitation { pointer-events: none; }
         .eternity-invitation a, .eternity-invitation button { pointer-events: auto; }
-        ${selector} { cursor: pointer !important; }
+        ${selector} { cursor: pointer !important; touch-action: pan-x pan-y; }
+        [data-editor-adjusting] { touch-action: none !important; }
+        .editor-image-adjustment-grid { position: absolute; inset: 0; pointer-events: none; z-index: 10; border: 1px solid #fffc; background: linear-gradient(to right, transparent 33%, #fff8 33.333%, transparent 33.666%, transparent 66%, #fff8 66.666%, transparent 67%), linear-gradient(to bottom, transparent 33%, #fff8 33.333%, transparent 33.666%, transparent 66%, #fff8 66.666%, transparent 67%); }
         [data-gallery-image-id]:hover, [data-invitation-image-id]:hover { outline: 2px solid #792e3d; outline-offset: 2px; }
         [data-editor-selected="true"] { outline: 2px solid #792e3d !important; outline-offset: 2px; }
         #editor-image-toolbar { position: fixed; z-index: 2147483647; background: #fff; padding: 5px; border-radius: 5px; box-shadow: 0 3px 14px #0005; }
@@ -94,6 +97,7 @@ export function useGallerySelection(frame: RefObject<HTMLIFrameElement | null>, 
         if (!id) return;
         event.preventDefault();
         event.stopPropagation();
+        if (target?.querySelector("[data-editor-adjusting]") || target?.closest("[data-editor-adjusting]")) return;
         selection.current = id;
         callback.current(id);
         synchronize();
@@ -108,6 +112,17 @@ export function useGallerySelection(frame: RefObject<HTMLIFrameElement | null>, 
         }
       };
       const touchStart = (event: TouchEvent) => {
+        const target = event.target instanceof (doc.defaultView?.Element ?? Element) ? event.target.closest<HTMLElement>(selector) : null;
+        if (target?.querySelector("[data-editor-adjusting]") || target?.closest("[data-editor-adjusting]")) return;
+        if (target && event.touches.length >= 2) {
+          const id = imageId(target);
+          if (!id) return;
+          event.preventDefault(); event.stopPropagation();
+          lastTap = null;
+          selection.current = id; callback.current(id); synchronize();
+          adjust.current(id, Array.from(event.touches).map(({ identifier, clientX, clientY }) => ({ identifier, clientX, clientY })));
+          return;
+        }
         if (event.target instanceof (doc.defaultView?.Element ?? Element) && event.target.closest(selector) && event.touches.length === 1) {
           const touch = event.touches[0];
           if (lastTap && Date.now() - lastTap.time < 350 && Math.hypot(touch.clientX - lastTap.x, touch.clientY - lastTap.y) < 24) {

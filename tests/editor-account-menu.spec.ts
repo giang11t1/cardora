@@ -195,7 +195,6 @@ test.describe("editor account menu", () => {
     await expect(login).toHaveAttribute("href", "/dang-nhap?next=%2Feditor%2Fhy-su");
     await expect(page.locator(".editor-save-hint")).toHaveText("Lưu trên thiết bị");
     await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();
-    await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
     // The ceremony form is intentionally left unsaved: navigation must commit it to the device draft.
     await page.getByLabel("Tên cô dâu", { exact: true }).fill("Ngọc Hân");
     await page.getByRole("textbox", { name: "Tên thiệp", exact: true }).fill("Thiệp giữ khi đăng nhập");
@@ -204,7 +203,6 @@ test.describe("editor account menu", () => {
     await page.goto("/editor/hy-su");
     await expect(page.getByRole("textbox", { name: "Tên thiệp", exact: true })).toHaveValue("Thiệp giữ khi đăng nhập");
     await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();
-    await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
     await expect(page.getByLabel("Tên cô dâu", { exact: true })).toHaveValue("Ngọc Hân");
   });
 
@@ -345,8 +343,7 @@ test.describe("editor account menu", () => {
     content.wedding.gift.demo = false;
     await page.goto(`/editor/cloud/${rows[0].id}`);
     const indicator = page.locator(".editor-app:visible .editor-minimum-plan");
-    await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();
-    await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
+    await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích", exact: true }).click();
     await page.getByRole("checkbox", { name: /Xác nhận tham dự/ }).uncheck();
     await expect(indicator).toContainText("Basic · 129.000đ");
     await page.evaluate(() => {

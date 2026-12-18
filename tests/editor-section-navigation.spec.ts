@@ -133,7 +133,7 @@ test("conditional settings navigate after the preview commits and use visible fa
   const preview = page.frameLocator('iframe[title="Xem trước hiệu ứng thiệp đang chỉnh sửa"]');
   await expect.poll(() => canvas.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(100);
   await nav.getByRole("button", { name: "Tiện ích" }).click();
-  const rsvp = sidebar.getByLabel("Bật xác nhận tham dự (RSVP)");
+  const rsvp = sidebar.getByLabel("Xác nhận tham dự");
   await rsvp.check();
   await expect(preview.locator("#rsvp")).toHaveAttribute("data-editor-section-highlight", "true");
   await rsvp.uncheck();
@@ -143,19 +143,21 @@ test("conditional settings navigate after the preview commits and use visible fa
   await sidebar.getByLabel("Hiện ngày âm lịch Việt Nam").check();
   await expect(preview.locator(".lunar-date").first()).toBeVisible();
   await expect(preview.locator("#wedding-calendar")).toHaveAttribute("data-editor-section-highlight", "true");
-  await sidebar.getByLabel("Hiện đếm ngược").uncheck();
+  await sidebar.getByRole("checkbox", { name: "Đếm ngược", exact: true }).uncheck();
+  await expect(preview.locator('[data-effect-section="events"] section')).toHaveAttribute("data-editor-section-highlight", "true");
+  await sidebar.getByRole("checkbox", { name: "Đếm ngược", exact: true }).check();
   await expect(preview.locator("#wedding-calendar")).toHaveAttribute("data-editor-section-highlight", "true");
-  await sidebar.getByLabel("Hiện đếm ngược").check();
-  await expect(preview.locator(".wedding-countdown")).toHaveAttribute("data-editor-section-highlight", "true");
   await sidebar.getByLabel("Hiện bản đồ nhúng hoặc hướng dẫn chỉ đường").uncheck();
   await sidebar.getByLabel("Hiện bản đồ nhúng hoặc hướng dẫn chỉ đường").check();
   await expect(preview.locator('[data-effect-section="events"] section')).toHaveAttribute("data-editor-section-highlight", "true");
   await sidebar.getByLabel("Kiểu lịch").selectOption("minimal");
   await expect(preview.locator("#wedding-calendar")).toHaveAttribute("data-editor-section-highlight", "true");
+  await nav.getByRole("button", { name: "Thông tin" }).click();
   const firstEvent = sidebar.locator(".module-event-editor").first();
   await firstEvent.getByLabel("Tên sự kiện").fill("Lễ chung vui");
   await firstEvent.getByRole("button", { name: "Lưu buổi lễ" }).click();
   await expect(preview.locator(".venue-event").first()).toHaveAttribute("data-editor-section-highlight", "true");
+  await nav.getByRole("button", { name: "Tiện ích" }).click();
   await sidebar.getByLabel("Ẩn thương hiệu Cardora").check();
   await expect(preview.locator(".wedding-footer")).toHaveAttribute("data-editor-section-highlight", "true");
   await nav.getByRole("button", { name: "Quà mừng cưới" }).click();
@@ -188,7 +190,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     const zoom = await app.getByRole("button", { name: "Đặt lại thu phóng" }).textContent();
     if (viewport.width > 700) await app.getByRole("button", { name: "Máy tính" }).click();
     await nav.getByRole("button", { name: "Tiện ích" }).click();
-    await sidebar.getByLabel("Bật xác nhận tham dự (RSVP)").check();
+    await sidebar.getByLabel("Xác nhận tham dự").check();
     await sidebar.getByLabel("Ẩn thương hiệu Cardora").check();
     await expect(preview.locator(".wedding-footer")).toHaveAttribute("data-editor-section-highlight", "true");
     await expect(preview.locator("#rsvp")).not.toHaveAttribute("data-editor-section-highlight", "true");
@@ -204,7 +206,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
   });
 }
 
-for (const width of [1440, 390, 320]) test(`information controls navigate and preserve unsaved fields at ${width}px`, async ({ page }) => {
+for (const width of [1440, 390, 320]) test(`utility visibility controls navigate and preserve unsaved fields at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 900 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/editor/just-married");
@@ -213,17 +215,18 @@ for (const width of [1440, 390, 320]) test(`information controls navigate and pr
   const nav = app.getByRole("navigation", { name: "Công cụ thiết kế" });
   const preview = page.frameLocator('iframe[title="Xem trước hiệu ứng thiệp đang chỉnh sửa"]');
   await nav.getByRole("button", { name: "Thông tin" }).click();
-  await sidebar.getByRole("button", { name: /Chọn mẫu & cá nhân hóa/ }).click();
   await expect(sidebar.getByText("Thông tin chung", { exact: true })).toBeVisible();
-  await expect(sidebar.getByText("Cá nhân hóa", { exact: true })).toBeVisible();
-  await expect(sidebar.getByText("Nội dung hiển thị", { exact: true })).toBeVisible();
+  await expect(sidebar.locator(".editor-section .section-checkboxes")).toHaveCount(0);
   await expect(sidebar.getByLabel("Ngày cưới", { exact: true })).toHaveCount(0);
-  await expect(sidebar.getByLabel("Tên địa điểm", { exact: true })).toHaveCount(0);
+  await expect(sidebar.getByLabel("Tên địa điểm", { exact: true }).first()).toHaveCount(1);
   expect(await sidebar.locator(".editor-form").evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await sidebar.getByLabel("Tên cô dâu").fill("Chưa lưu");
+  await nav.getByRole("button", { name: "Tiện ích" }).click();
+  await sidebar.getByRole("group", { name: "Nội dung hiển thị" }).scrollIntoViewIfNeeded();
+  await expect(sidebar.getByText("Nội dung hiển thị", { exact: true })).toBeVisible();
   const names = sidebar.locator(".section-checkboxes label");
   await expect(names).toHaveCount(10);
   expect(await sidebar.locator(".section-checkboxes").evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length)).toBe(1);
-  await sidebar.getByLabel("Tên cô dâu").fill("Chưa lưu");
   const rsvp = sidebar.getByRole("checkbox", { name: "Xác nhận tham dự", exact: true });
   await rsvp.scrollIntoViewIfNeeded();
   const scroll = await sidebar.locator(".editor-panel-content").evaluate((element) => element.scrollTop);
@@ -240,18 +243,20 @@ for (const width of [1440, 390, 320]) test(`information controls navigate and pr
   await expect(preview.locator("[data-editor-section-highlight=true]")).toHaveCount(1);
   await expect(sidebar.getByRole("checkbox", { name: "Cho phép khách bật nhạc nền" })).toHaveCount(0);
   await expect(sidebar.getByRole("button", { name: "Lưu bản demo" })).toHaveCount(0);
-  await sidebar.getByRole("button", { name: /Ngày cưới & sự kiện/ }).click();
-  await expect(nav.getByRole("button", { name: "Tiện ích" })).toHaveAttribute("aria-pressed", "true");
+  await nav.getByRole("button", { name: "Thông tin" }).click();
+  await sidebar.getByLabel("Ngày giờ cưới chính").scrollIntoViewIfNeeded();
+  await expect(nav.getByRole("button", { name: "Thông tin" })).toHaveAttribute("aria-pressed", "true");
   await expect(sidebar.getByLabel("Ngày giờ cưới chính")).toBeInViewport();
   await expect(sidebar.locator(".module-event-editor").first().getByLabel("Tên địa điểm")).toHaveValue(saved.events[0].venue);
   await nav.getByRole("button", { name: "Thông tin" }).click();
   await expect(sidebar.getByLabel("Tên cô dâu")).toHaveValue("Chưa lưu");
+  if (width < 768) await app.getByLabel("Thao tác khác", { exact: true }).click();
   await app.getByRole("button", { name: "Lưu bản nháp" }).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("hy:draft:just-married")!).brideName)).toBe("Chưa lưu");
   await page.reload();
   await nav.getByRole("button", { name: "Thông tin" }).click();
-  await sidebar.getByRole("button", { name: /Chọn mẫu & cá nhân hóa/ }).click();
   await expect(sidebar.getByLabel("Tên cô dâu")).toHaveValue("Chưa lưu");
+  await nav.getByRole("button", { name: "Tiện ích" }).click();
   await expect(rsvp).not.toBeChecked();
 });
 
@@ -262,30 +267,29 @@ test("visibility changes retain another tab's saved sections and unsaved informa
   const sidebar = app.getByRole("complementary", { name: "Bảng công cụ" });
   const nav = app.getByRole("navigation", { name: "Công cụ thiết kế" });
   await nav.getByRole("button", { name: "Thông tin" }).click();
-  await sidebar.getByRole("button", { name: /Chọn mẫu & cá nhân hóa/ }).click();
   await sidebar.getByLabel("Tên cô dâu").fill("Chưa lưu");
   await nav.getByRole("button", { name: "Quà mừng cưới" }).click();
   await sidebar.getByLabel("Bật phần quà mừng cưới").check();
-  await nav.getByRole("button", { name: "Thông tin" }).click();
+  await nav.getByRole("button", { name: "Tiện ích" }).click();
   await expect(sidebar.getByRole("checkbox", { name: "Quà mừng cưới", exact: true })).toBeChecked();
   await sidebar.getByRole("checkbox", { name: "Xác nhận tham dự", exact: true }).check();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("hy:draft:just-married")!));
   expect(saved.visibleSections).toEqual(expect.arrayContaining(["gift", "rsvp"]));
   expect(saved.brideName).not.toBe("Chưa lưu");
+  await nav.getByRole("button", { name: "Thông tin" }).click();
   await expect(sidebar.getByLabel("Tên cô dâu")).toHaveValue("Chưa lưu");
   await app.getByRole("button", { name: "Lưu bản nháp" }).click();
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("hy:draft:just-married")!).visibleSections)).toEqual(expect.arrayContaining(["gift", "rsvp"]));
 });
 
-test("information visibility synchronizes modules and preserves section content", async ({ page }) => {
+test("utility visibility synchronizes modules and preserves section content", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.goto("/editor/just-married");
   const app = page.locator(".editor-app:visible");
   const sidebar = app.getByRole("complementary", { name: "Bảng công cụ" });
   const nav = app.getByRole("navigation", { name: "Công cụ thiết kế" });
   const preview = page.frameLocator('iframe[title="Xem trước hiệu ứng thiệp đang chỉnh sửa"]');
-  await nav.getByRole("button", { name: "Thông tin" }).click();
-  await sidebar.getByRole("button", { name: /Chọn mẫu & cá nhân hóa/ }).click();
+  await nav.getByRole("button", { name: "Tiện ích" }).click();
   const cases = [
     ["Hai chúng mình", "couple"], ["Chuyện tình yêu", "story"], ["Album ảnh", "gallery"],
     ["Lịch trình lễ cưới", "events"], ["Xác nhận tham dự", "rsvp"], ["Sổ lưu bút", "guestbook"],
@@ -310,8 +314,8 @@ test("information visibility synchronizes modules and preserves section content"
   await expect(preview.locator(".wedding-countdown")).toHaveCount(0);
   await expect(preview.locator("#wedding-calendar")).toHaveCount(1);
   await nav.getByRole("button", { name: "Tiện ích" }).click();
-  await expect(sidebar.getByLabel("Hiện đếm ngược")).not.toBeChecked();
-  await sidebar.getByLabel("Hiện đếm ngược").check();
+  await expect(sidebar.getByRole("checkbox", { name: "Đếm ngược", exact: true })).not.toBeChecked();
+  await sidebar.getByRole("checkbox", { name: "Đếm ngược", exact: true }).check();
   await expect(preview.locator(".wedding-countdown")).toHaveCount(1);
   await nav.getByRole("button", { name: "Quà mừng cưới" }).click();
   await expect(sidebar.getByLabel("Bật phần quà mừng cưới")).toBeChecked();
@@ -319,13 +323,12 @@ test("information visibility synchronizes modules and preserves section content"
   await nav.getByRole("button", { name: "Lời chúc trực tiếp" }).click();
   await expect(sidebar.getByLabel("Bật sổ lời chúc")).toBeChecked();
   await sidebar.getByLabel("Bật sổ lời chúc").uncheck();
-  await nav.getByRole("button", { name: "Thông tin" }).click();
+  await nav.getByRole("button", { name: "Tiện ích" }).click();
   await expect(countdown).toBeChecked();
   await expect(sidebar.getByRole("checkbox", { name: "Quà mừng cưới", exact: true })).not.toBeChecked();
   await expect(sidebar.getByRole("checkbox", { name: "Sổ lưu bút", exact: true })).not.toBeChecked();
   await page.reload();
-  await nav.getByRole("button", { name: "Thông tin" }).click();
-  await sidebar.getByRole("button", { name: /Chọn mẫu & cá nhân hóa/ }).click();
+  await nav.getByRole("button", { name: "Tiện ích" }).click();
   await expect(countdown).toBeChecked();
   await expect(sidebar.getByRole("checkbox", { name: "Quà mừng cưới", exact: true })).not.toBeChecked();
   await expect(sidebar.getByRole("checkbox", { name: "Sổ lưu bút", exact: true })).not.toBeChecked();
@@ -347,8 +350,7 @@ for (const slug of ["hy-su", "love-letter", "just-married"]) test(`opening visib
   const date = await cover.locator('[data-text-id="hero.date"]').textContent();
   const photos = await cover.locator("img").count();
   const text = hasOpening ? await opening.textContent() : null;
-  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin" }).click();
-  await sidebar.getByRole("button", { name: /Chọn mẫu & cá nhân hóa/ }).click();
+  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích" }).click();
   const toggle = sidebar.getByRole("checkbox", { name: "Lời mời mở đầu", exact: true });
   await toggle.uncheck();
   await expect(cover).toBeVisible();
@@ -360,8 +362,7 @@ for (const slug of ["hy-su", "love-letter", "just-married"]) test(`opening visib
   await page.reload();
   await expect(cover).toBeVisible();
   if (hasOpening) await expect(opening).toBeHidden();
-  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin" }).click();
-  await sidebar.getByRole("button", { name: /Chọn mẫu & cá nhân hóa/ }).click();
+  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích" }).click();
   await canvas.evaluate((element) => { element.scrollTop = element.scrollHeight; });
   await toggle.check();
   if (hasOpening) {
@@ -388,8 +389,7 @@ test("opening visibility preserves a custom cover and its other layers", async (
   await expect(opening).toBeVisible();
   const text = await opening.textContent();
   const artwork = await page.evaluate(() => localStorage.getItem("hy:artwork:just-married:v1"));
-  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin" }).click();
-  await sidebar.getByRole("button", { name: /Chọn mẫu & cá nhân hóa/ }).click();
+  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích" }).click();
   const toggle = sidebar.getByRole("checkbox", { name: "Lời mời mở đầu", exact: true });
   await toggle.uncheck();
   await expect(cover).toBeVisible();
@@ -402,8 +402,7 @@ test("opening visibility preserves a custom cover and its other layers", async (
   await page.reload();
   await expect(cover).toBeVisible();
   await expect(opening).toHaveCount(0);
-  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin" }).click();
-  await sidebar.getByRole("button", { name: /Chọn mẫu & cá nhân hóa/ }).click();
+  await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích" }).click();
   await toggle.check();
   await expect(opening).toBeVisible();
   await expect(opening).toHaveAttribute("data-editor-section-highlight", "true");

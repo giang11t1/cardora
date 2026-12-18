@@ -66,7 +66,6 @@ for (const slug of ["hy-su", "dear-love", "just-married"] as const) {
     await expect(page.getByRole("dialog")).toHaveCount(0);
     const nav = page.getByRole("navigation", { name: "Công cụ thiết kế" });
     await nav.getByRole("button", { name: "Thông tin", exact: true }).click();
-    await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
     await page.getByLabel("Tên cô dâu", { exact: true }).fill("Tên đã sửa trong Editor");
     await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
     await expect(frame.locator("h1")).toContainText("Tên đã sửa trong Editor");

@@ -38,7 +38,7 @@ for (const slug of ["hy-su", "dear-love", "just-married"]) {
     await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
     const nav = page.getByRole("navigation", { name: "Công cụ thiết kế" });
     await nav.getByRole("button", { name: "Tiện ích", exact: true }).click();
-    const rsvp = page.getByRole("checkbox", { name: "Bật xác nhận tham dự (RSVP)" });
+    const rsvp = page.getByRole("checkbox", { name: "Xác nhận tham dự" });
     await expect(rsvp).not.toBeChecked();
     await rsvp.check();
     await expect(indicator).toContainText("Premium · 249.000đ");

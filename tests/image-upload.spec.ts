@@ -42,6 +42,9 @@ for (const mb of [5, 10, 20, 30, 50]) test(`${mb} MiB JPEG source optimizes befo
   const buffer = Buffer.alloc(mb * 1024 ** 2); photo.copy(buffer);
   await setFiles(gallery.getByLabel("Thêm nhiều ảnh"), [{ name: `wedding-${mb}.jpg`, mimeType: "image/jpeg", buffer }], info);
   await expect(gallery.getByText("Đã tải ảnh thành công")).toBeVisible({ timeout: 60000 });
+  const completed = gallery.locator('[data-upload-stage="complete"]');
+  await expect(completed.locator(".image-upload-name")).toHaveText(`wedding-${mb}.jpg`);
+  await expect(completed.locator("small")).toHaveCount(0);
   const [result] = await metadata(page);
   expect(result.metadata.originalBytes).toBe(buffer.length);
   expect(result.metadata.width).toBe(1200); expect(result.metadata.height).toBe(801);

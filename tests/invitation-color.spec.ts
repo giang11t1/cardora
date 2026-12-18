@@ -132,7 +132,6 @@ for (const width of [1440, 390]) {
     await page.screenshot({ path: testInfo.outputPath(`cover-palette-${width}.png`), animations: "disabled" });
 
     await nav.getByRole("button", { name: "Thông tin", exact: true }).click();
-    await sidebar.getByRole("button", { name: /Chọn mẫu & cá nhân hóa/ }).click();
     await expect(sidebar.getByLabel("Chọn màu tùy chỉnh")).toHaveCount(0);
     await expect(sidebar.getByLabel("Mã màu HEX")).toHaveCount(0);
     await expect(sidebar.getByRole("button", { name: "Khôi phục màu ban đầu" })).toHaveCount(0);

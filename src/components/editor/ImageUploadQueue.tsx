@@ -89,7 +89,7 @@ export function useImageUploads() {
   return { jobs, upload, cancel, retry, dismiss, busy: jobs.some((job) => activeStages.includes(job.stage)) };
 }
 
-export function ImageUploadQueue({ queue, completionMessage = "Đã lưu trong bản nháp trên thiết bị. Ảnh được đồng bộ lên máy chủ khi xuất bản." }: { queue: ReturnType<typeof useImageUploads>; completionMessage?: string }) {
+export function ImageUploadQueue({ queue }: { queue: ReturnType<typeof useImageUploads> }) {
   if (!queue.jobs.length) return null;
   return <section className="image-upload-queue" aria-label="Tiến trình tải ảnh" aria-live="polite">
     <header><strong>Tải ảnh</strong>{!queue.busy && <button type="button" onClick={queue.dismiss}>Đóng</button>}</header>
@@ -97,7 +97,6 @@ export function ImageUploadQueue({ queue, completionMessage = "Đã lưu trong b
       <span className="image-upload-name">{job.name}</span>
       <span role={job.stage === "error" ? "alert" : "status"}>{activeStages.includes(job.stage) && <LoaderCircle size={14} className="image-upload-spinner" aria-hidden="true" />}{imageUploadLabels[job.stage]}</span>
       {job.error && <small>{job.error}</small>}
-      {job.stage === "complete" && <small>{completionMessage}</small>}
       {activeStages.includes(job.stage) && <button type="button" onClick={() => queue.cancel(job.id)} aria-label={`Hủy tải ${job.name}`}>Hủy</button>}
       {(job.stage === "error" || job.stage === "cancelled") && <button type="button" onClick={() => queue.retry(job.id)} aria-label={`Thử lại ${job.name}`}>Thử lại</button>}
     </li>)}</ul>

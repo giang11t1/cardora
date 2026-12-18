@@ -8,6 +8,37 @@ export function ImageTransformProvider({ value, children }: { value: Record<stri
   return <ImageTransforms.Provider value={value}>{children}</ImageTransforms.Provider>;
 }
 
+export function createImageTransformRenderer(image: HTMLImageElement, frame: HTMLElement) {
+  const properties = ["width", "height", "left", "top", "right", "bottom", "max-width", "max-height", "object-fit", "object-position", "transform", "transition", "animation"];
+  const previous = properties.map((name) => [name, image.style.getPropertyValue(name), image.style.getPropertyPriority(name)]);
+  const hero = frame.closest(".hero-background");
+  const frameTransform = frame.style.getPropertyValue("transform");
+  const frameAnimation = frame.style.getPropertyValue("animation");
+  if (hero) {
+    frame.style.setProperty("transform", "none", "important");
+    frame.style.setProperty("animation", "none", "important");
+  }
+  return {
+    update: (transform: ImageTransform) => {
+      if (!image.naturalWidth || !frame.clientWidth || !frame.clientHeight) return;
+      const geometry = imageGeometry({ width: frame.clientWidth, height: frame.clientHeight }, { width: image.naturalWidth, height: image.naturalHeight }, transform);
+      const styles: Record<string, string> = {
+        width: `${geometry.width}px`, height: `${geometry.height}px`, left: `${geometry.left}px`, top: `${geometry.top}px`,
+        right: "auto", bottom: "auto", "max-width": "none", "max-height": "none", "object-fit": "contain",
+        "object-position": "center", transform: "none", transition: "none", animation: "none",
+      };
+      Object.entries(styles).forEach(([name, value]) => image.style.setProperty(name, value, "important"));
+    },
+    restore: () => {
+      previous.forEach(([name, value, priority]) => value ? image.style.setProperty(name, value, priority) : image.style.removeProperty(name));
+      if (hero) {
+        if (frameTransform) frame.style.setProperty("transform", frameTransform); else frame.style.removeProperty("transform");
+        if (frameAnimation) frame.style.setProperty("animation", frameAnimation); else frame.style.removeProperty("animation");
+      }
+    },
+  };
+}
+
 export function useImageTransform(source: string, id?: string, explicit?: ImageTransform, resolvedSource?: string) {
   const transforms = useContext(ImageTransforms);
   const ref = useRef<HTMLImageElement>(null);
@@ -20,25 +51,8 @@ export function useImageTransform(source: string, id?: string, explicit?: ImageT
     const candidate = explicit ?? (key ? transforms[key] : undefined);
     const transform = candidate && (!candidate.source || candidate.source === source) ? candidate : undefined;
     if (!transform) return;
-    const properties = ["width", "height", "left", "top", "right", "bottom", "max-width", "max-height", "object-fit", "object-position", "transform", "transition", "animation"];
-    const previous = properties.map((name) => [name, image.style.getPropertyValue(name), image.style.getPropertyPriority(name)]);
-    const hero = frame.closest(".hero-background");
-    const frameTransform = frame.style.getPropertyValue("transform");
-    const frameAnimation = frame.style.getPropertyValue("animation");
-    if (hero) {
-      frame.style.setProperty("transform", "none", "important");
-      frame.style.setProperty("animation", "none", "important");
-    }
-    const update = () => {
-      if (!image.naturalWidth || !frame.clientWidth || !frame.clientHeight) return;
-      const geometry = imageGeometry({ width: frame.clientWidth, height: frame.clientHeight }, { width: image.naturalWidth, height: image.naturalHeight }, transform);
-      const styles: Record<string, string> = {
-        width: `${geometry.width}px`, height: `${geometry.height}px`, left: `${geometry.left}px`, top: `${geometry.top}px`,
-        right: "auto", bottom: "auto", "max-width": "none", "max-height": "none", "object-fit": "contain",
-        "object-position": "center", transform: "none", transition: "none", animation: "none",
-      };
-      Object.entries(styles).forEach(([name, value]) => image.style.setProperty(name, value, "important"));
-    };
+    const renderer = createImageTransformRenderer(image, frame);
+    const update = () => renderer.update(transform);
     const observer = new ResizeObserver(update);
     observer.observe(frame);
     image.addEventListener("load", update);
@@ -46,11 +60,7 @@ export function useImageTransform(source: string, id?: string, explicit?: ImageT
     return () => {
       observer.disconnect();
       image.removeEventListener("load", update);
-      previous.forEach(([name, value, priority]) => value ? image.style.setProperty(name, value, priority) : image.style.removeProperty(name));
-      if (hero) {
-        if (frameTransform) frame.style.setProperty("transform", frameTransform); else frame.style.removeProperty("transform");
-        if (frameAnimation) frame.style.setProperty("animation", frameAnimation); else frame.style.removeProperty("animation");
-      }
+      renderer.restore();
     };
   }, [source, id, explicit, transforms, resolvedSource]);
   return ref;

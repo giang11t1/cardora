@@ -264,8 +264,6 @@ p { color: var(--muted); }
 .editor-heading { display: flex; gap: 16px; align-items: center; padding-bottom: 23px; border-bottom: 1px solid #dbdfce; color: var(--olive); }
 .editor-heading h2 { font-size: 27px; letter-spacing: -.7px; }
 .editor-heading p { font-size: 11px; margin-top: 6px; }
-.editor-start { padding-top: 24px; }
-.editor-start p { font-size: 12px; margin-bottom: 20px; max-width: 600px; }
 .editor-form { padding-top: 28px; }
 fieldset { padding: 0; margin: 0 0 30px; border: none; }
 legend { font-family: var(--font-editorial), Georgia, serif; font-size: 22px; margin-bottom: 18px; }

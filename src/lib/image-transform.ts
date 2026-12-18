@@ -22,19 +22,19 @@ export function imageGeometry(frame: ImageSize, image: ImageSize, transform: Ima
   return { width, height, positionX, positionY, left: (frame.width - width) / 2 + positionX * frame.width, top: (frame.height - height) / 2 + positionY * frame.height };
 }
 
-export function clampImageTransform(transform: ImageTransform, frame: ImageSize, image: ImageSize): ImageTransform {
-  const value = { ...transform, scale: Math.max(1, Math.min(3, transform.scale)) };
+export function clampImageTransform(transform: ImageTransform, frame: ImageSize, image: ImageSize, maximumScale = 3): ImageTransform {
+  const value = { ...transform, scale: Math.max(1, Math.min(maximumScale, transform.scale)) };
   const geometry = imageGeometry(frame, image, value);
   return { ...value, positionX: geometry.positionX, positionY: geometry.positionY };
 }
 
-export function zoomImageAt(transform: ImageTransform, scale: number, x: number, y: number, frame: ImageSize, image: ImageSize) {
+export function zoomImageAt(transform: ImageTransform, scale: number, x: number, y: number, frame: ImageSize, image: ImageSize, maximumScale = 3) {
   const current = imageGeometry(frame, image, transform);
-  const nextScale = Math.max(1, Math.min(3, scale));
+  const nextScale = Math.max(1, Math.min(maximumScale, scale));
   const ratio = nextScale / transform.scale;
   return clampImageTransform({
     ...transform, scale: nextScale,
     positionX: (x - (x - current.positionX) * ratio),
     positionY: (y - (y - current.positionY) * ratio),
-  }, frame, image);
+  }, frame, image, maximumScale);
 }

@@ -15,8 +15,7 @@ async function startCheckout(dialog: Locator, confirm = true) {
   }
 }
 async function enableRsvp(page: Page) {
-  await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();
-  await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
+  await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích", exact: true }).click();
   await page.getByRole("checkbox", { name: /Xác nhận tham dự/ }).check();
 }
 

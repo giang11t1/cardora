@@ -211,7 +211,6 @@ test("use template creates exactly one unique valid draft, opens the editor and 
   await page.reload();
   await expect(page.locator(".editor-app:visible")).toBeVisible();
   await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin" }).click();
-  await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
   await page.getByRole("textbox", { name: "Tên cô dâu", exact: true }).fill("Bản nháp riêng");
   await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
   await page.getByRole("link", { name: "Xem thiệp của bạn", exact: true }).click();

@@ -53,6 +53,7 @@ export const homepageDictionary: Record<string, string> = {
   "Đã thêm phản hồi vào bản minh họa.": "Response added to the demo.",
   "Vui lòng kiểm tra thông tin phản hồi.": "Please check your response.",
   "Chọn ít nhất một buổi lễ.": "Choose at least one ceremony.",
+  "Chọn các buổi lễ bạn sẽ tham dự": "Choose the ceremonies you will attend",
   "Không chọn buổi lễ khi không tham dự.": "Do not select a ceremony if you are not attending.",
   "Mỗi buổi lễ chỉ được chọn một lần.": "Choose each ceremony only once.",
   "Buổi lễ không hợp lệ.": "Invalid ceremony.",

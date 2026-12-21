@@ -61,7 +61,7 @@ test("global decoding queue serializes work, skips cancellation and recovers aft
   assert.equal(maximum, 1); assert.equal(ranCancelled, false);
 });
 
-test("authenticated direct Storage upload reuses exact bytes without overwrite, and rejects conflicts", async () => {
+test("authenticated direct Storage upload reuses exact bytes without overwrite, and rejects conflicts", async (t) => {
   const owner = "11111111-1111-1111-1111-111111111111";
   const invitation = "22222222-2222-2222-2222-222222222222";
   const asset = "local-image:33333333-3333-3333-3333-333333333333";
@@ -71,8 +71,16 @@ test("authenticated direct Storage upload reuses exact bytes without overwrite, 
     download: async () => ({ data: stored, error: null }),
     upload: async (_path, blob, options) => { uploads++; assert.equal(options.upsert, false); if (failing) return { error: new Error("offline") }; stored = blob; return { error: null }; },
   };
-  const client = { auth: { getUser: async () => ({ data: { user: { id: owner } }, error: null }) }, storage: { from: (name) => { assert.equal(name, "invitation-assets"); return bucket; } } };
+  const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data: null, error: null }) };
+  const client = { auth: { getUser: async () => ({ data: { user: { id: owner } }, error: null }) }, from: () => query, rpc: async () => ({ error: null }), storage: { from: (name) => { assert.equal(name, "invitation-assets"); return bucket; } } };
   const blob = new Blob(["optimized"], { type: "image/webp" });
+  const originalFetch = globalThis.fetch;
+  t.after(() => { globalThis.fetch = originalFetch; });
+  globalThis.fetch = async (_url, options) => {
+    const request = JSON.parse(options.body);
+    const digest = stored && Buffer.from(await crypto.subtle.digest("SHA-256", await stored.arrayBuffer())).toString("hex");
+    return new Response(null, { status: request.sha256 === digest ? 200 : 409 });
+  };
   const first = await uploadInvitationImage(client, owner, invitation, asset, blob);
   assert.equal(first, `${owner}/${invitation}/33333333-3333-3333-3333-333333333333.webp`);
   assert.equal(await uploadInvitationImage(client, owner, invitation, asset, blob), first);
@@ -133,36 +141,51 @@ test("signed binary uploads enforce the configured origin/path, expose real prog
   }
 });
 
-test("public images redirect only after exact publication authorization, without proxying bytes; audio ranges remain intact", async () => {
+test("public assets are streamed only after publication authorization; audio ranges remain intact", async () => {
   const code = ts.transpileModule(await readFile("src/app/api/public-invitation-asset/route.ts", "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  let allowed = true; let rpcError = null; let signError = null; let signed = 0; let downloaded = 0;
+  let allowed = true; let rpcError = null; let downloaded = 0; let authorizedPublication = "";
+  let authorizedFunction = "";
   const bucket = {
-    createSignedUrl: async (_path, seconds) => { signed++; assert.equal(seconds, 300); return { data: signError ? null : { signedUrl: "https://storage.example.test/signed-image" }, error: signError }; },
-    download: async () => { downloaded++; return { data: new Blob(["music"], { type: "audio/wav" }), error: null }; },
+    download: async (path) => {
+      downloaded++;
+      return { data: new Blob([path.endsWith(".wav") ? "music" : "image"], { type: path.endsWith(".wav") ? "audio/wav" : "image/png" }), error: null };
+    },
   };
   const exports = { exports: {} };
   vm.runInNewContext(`(function(require,module,exports){${code}\n})`, { Response, URL, console: { error: () => {} } })((name) => {
     if (name === "next/server") return { connection: async () => {} };
-    if (name === "@/lib/supabase/server") return { serverSupabase: async () => ({ rpc: async () => ({ data: allowed, error: rpcError }) }) };
+    if (name === "@/lib/supabase/server") return { serverSupabase: async () => ({ rpc: async (functionName, args) => {
+      authorizedFunction = functionName;
+      authorizedPublication = args.target_publication ?? "";
+      return { data: allowed, error: rpcError };
+    } }) };
     if (name === "@/lib/supabase/admin") return { adminSupabase: () => ({ storage: { from: () => bucket } }) };
     throw new Error(name);
   }, exports, exports.exports);
   const path = "11111111-1111-1111-1111-111111111111/22222222-2222-2222-2222-222222222222/33333333-3333-3333-3333-333333333333.png";
-  const request = (value = path, headers) => new Request(`https://cardora.test/api/public-invitation-asset?path=${encodeURIComponent(value)}`, { headers });
+  const publicationId = "44444444-4444-4444-8444-444444444444";
+  const request = (value = path, headers, id) => new Request(
+    `https://cardora.test/api/public-invitation-asset?path=${encodeURIComponent(value)}${id ? `&publication_id=${id}` : ""}`,
+    { headers },
+  );
   const response = await exports.exports.GET(request());
-  assert.equal(response.status, 307);
-  assert.equal(response.headers.get("Location"), "https://storage.example.test/signed-image");
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "image");
   assert.match(response.headers.get("Cache-Control"), /no-store/);
-  assert.equal(downloaded, 0); assert.equal(signed, 1);
+  assert.equal(downloaded, 1);
+  assert.equal(authorizedFunction, "is_published_invitation_asset");
+  const scoped = await exports.exports.GET(request(path, undefined, publicationId));
+  assert.equal(scoped.status, 200);
+  assert.equal(authorizedFunction, "is_publication_public_asset");
+  assert.equal(authorizedPublication, publicationId);
   allowed = false;
-  assert.equal((await exports.exports.GET(request())).status, 404); assert.equal(signed, 1);
+  assert.equal((await exports.exports.GET(request(path, undefined, publicationId))).status, 404);
   allowed = true; rpcError = { code: "offline" };
-  assert.equal((await exports.exports.GET(request())).status, 503); assert.equal(signed, 1);
-  rpcError = null; signError = { status: 503 };
-  assert.equal((await exports.exports.GET(request())).status, 503);
-  signError = null;
+  assert.equal((await exports.exports.GET(request(path, undefined, publicationId))).status, 503);
+  rpcError = null;
+  assert.equal((await exports.exports.GET(request(path, undefined, "invalid"))).status, 404);
   const audio = await exports.exports.GET(request(path.replace(".png", ".wav"), { range: "bytes=1-3" }));
   assert.equal(audio.status, 206); assert.equal(await audio.text(), "usi");
   assert.equal(audio.headers.get("Content-Range"), "bytes 1-3/5");

@@ -374,6 +374,10 @@ body:has(.demo-toolbar) { padding-top: 66px; }
 .wedding-form { max-width: 550px; margin: 27px auto 0; display: flex; flex-direction: column; gap: 18px; }
 .wedding-form .button { align-self: center; margin-top: 5px; }
 .wedding-form .form-hint { margin: 0; justify-content: center; }
+.wedding-rsvp-events { display: grid; gap: 10px; min-width: 0; margin: 0; }
+.wedding-rsvp-events legend { padding: 0 0 10px; }
+.wedding-form .wedding-rsvp-events label { display: flex; flex-direction: row; align-items: center; gap: 10px; }
+.wedding-form .wedding-rsvp-events input[type="checkbox"] { width: auto; height: auto; flex: 0 0 auto; accent-color: var(--wedding-accent); }
 .rsvp-events { display: grid; gap: 8px; margin: 0; min-width: 0; }
 .rsvp-events legend { padding: 0 0 8px; font-size: 11px; color: #5d6452; }
 .rsvp-event { border: 1px solid #d8ddcd; border-radius: 4px; background: #fffefa; }

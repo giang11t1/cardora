@@ -1,4 +1,5 @@
 import { expect, test, type Locator } from "@playwright/test";
+import { templates } from "../src/lib/catalog";
 
 async function expectSharedRsvpForm(form: Locator) {
   await expect(form.getByRole("textbox", { name: "Họ và tên" })).toBeVisible();
@@ -45,6 +46,8 @@ test("editor preview also uses the shared local-only RSVP form", async ({ page }
   const requests: string[] = [];
   page.on("request", (request) => requests.push(request.url()));
   await page.goto("/editor/dear-love");
+  await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Xác nhận tham dự" }).check();
   const editor = page.frameLocator('iframe[title="Xem trước hiệu ứng thiệp đang chỉnh sửa"]:visible');
   const form = editor.locator("#rsvp");
   await expectSharedRsvpForm(form);
@@ -52,4 +55,12 @@ test("editor preview also uses the shared local-only RSVP form", async ({ page }
   await form.locator("form.wedding-form").evaluate((element) => (element as HTMLFormElement).requestSubmit());
   await expect(form.getByRole("status")).toContainText("Đã lưu phản hồi thử nghiệm");
   expect(requests.some((url) => /\/api\/rsvp|\/rest\/v1\/invitation_rsvps/.test(url))).toBe(false);
+});
+
+test("all template demos use the shared default RSVP fields", async ({ page }) => {
+  for (const template of templates) {
+    await page.goto(`/demo/${template.slug}`);
+    await page.getByRole("button", { name: "Mở thiệp cưới", exact: true }).click();
+    await expectSharedRsvpForm(page.locator("#rsvp"));
+  }
 });

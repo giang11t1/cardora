@@ -224,7 +224,7 @@ export const localMusicRepository = {
     const duration = await inspectAudioFile(file, rightsConfirmed);
     if (replaceId && !replaceId.startsWith("local:")) throw new Error("Chỉ có thể thay thế nhạc tải lên của bạn.");
     const track: MusicTrack = {
-      id: replaceId ?? `local:${crypto.randomUUID()}`,
+      id: `local:${crypto.randomUUID()}`,
       title: file.name.replace(/\.[^.]+$/, "").slice(0, 120) || "Nhạc của bạn",
       artist: "Tệp âm thanh của bạn",
       category: "Vietnamese Wedding",

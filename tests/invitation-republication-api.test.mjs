@@ -11,13 +11,14 @@ const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const updatedAt = "2026-12-17T00:00:00Z";
 function harness(options = {}) {
   const calls = [];
-  const row = { id, owner_id: owner, status: "published", updated_at: updatedAt, draft_revision: updatedAt,
+  const row = { id, owner_id: owner, status: "published", wedding_slug: "old-wedding", updated_at: updatedAt, draft_revision: updatedAt,
     content: { wedding: { couple: { bride: { name: "Old" } } }, draft: { brideName: "New" } }, theme_configuration: {} };
   const entitlement = { package_id: "premium", status: options.revoked ? "revoked" : "active",
     expires_at: options.expired ? "2000-01-01" : "2099-01-01" };
   const query = (table, isAdmin) => {
     const chain = {
       select: () => chain, eq: (column, value) => { calls.push(["filter", table, column, value]); return chain; },
+      is: (column, value) => { calls.push(["filter", table, column, value]); return chain; },
       maybeSingle: async () => ({ data: table === "invitations" ? (options.missing ? null : row) : entitlement, error: null }),
       insert: async (value) => { calls.push(["reserve", value]); return { error: null }; },
     };
@@ -55,14 +56,14 @@ function harness(options = {}) {
   const code = ts.transpileModule(readFileSync(new URL("../src/app/api/invitations/[invitationId]/republish/route.ts", import.meta.url), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  const module = { exports: {} };
+  const loadedModule = { exports: {} };
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((name) => {
     if (!(name in imports)) throw new Error(`Unexpected dependency ${name}`);
     return imports[name];
-  }, module, module.exports);
-  return { post: module.exports.POST, calls };
+  }, loadedModule, loadedModule.exports);
+  return { post: loadedModule.exports.POST, calls };
 }
-const request = (body = { slug: "new-wedding", expectedUpdatedAt: updatedAt, assetMap: {} }, origin = "http://localhost") =>
+const request = (body = { slug: "old-wedding", expectedUpdatedAt: updatedAt, assetMap: {} }, origin = "http://localhost") =>
   new Request(`http://localhost/api/invitations/${id}/republish`, { method: "POST",
     headers: { origin, "content-type": "application/json" }, body: JSON.stringify(body) });
 const params = { params: Promise.resolve({ invitationId: id }) };
@@ -76,7 +77,7 @@ test("production and development republish the effective saved draft without any
       const response = await h.post(request(), params);
       assert.equal(response.status, 200);
       assert.match(response.headers.get("cache-control"), /no-store/);
-      assert.deepEqual(h.calls.filter((call) => call[0] === "invalidate"), [["invalidate", "/w/new-wedding"], ["invalidate", "/w/old-wedding"]]);
+      assert.deepEqual(h.calls.filter((call) => call[0] === "invalidate"), [["invalidate", "/w/old-wedding"]]);
       assert.deepEqual(h.calls.find((call) => call[0] === "validate"), ["validate", "New", "premium"]);
       const publication = h.calls.find((call) => call[0] === "republish_wedding_invitation")[1];
       assert.equal(publication.target_owner, owner);
@@ -106,8 +107,15 @@ test("revision and slug conflicts never invalidate or report success", async () 
     assert.equal(h.calls.some((call) => call[0] === "invalidate"), false);
   }
   const stale = harness();
-  assert.equal((await stale.post(request({ slug: "new-wedding", expectedUpdatedAt: "2000-01-01T00:00:00Z", assetMap: {} }), params)).status, 409);
+  assert.equal((await stale.post(request({ slug: "old-wedding", expectedUpdatedAt: "2000-01-01T00:00:00Z", assetMap: {} }), params)).status, 409);
   assert.equal(stale.calls.some((call) => call[0] === "republish_wedding_invitation"), false);
+});
+test("a request to change the published URL is rejected before assets or publication are touched", async () => {
+  const h = harness();
+  const response = await h.post(request({ slug: "new-wedding", expectedUpdatedAt: updatedAt, assetMap: {} }), params);
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).code, "slug_locked");
+  assert.equal(h.calls.some((call) => ["copy", "reserve", "republish_wedding_invitation", "invalidate"].includes(call[0])), false);
 });
 test("assets are reserved before copying and only protected paths reach the publication transaction", async () => {
   const source = `${owner}/${id}/cccccccc-cccc-4ccc-8ccc-cccccccccccc.jpg`;
@@ -134,7 +142,7 @@ test("legacy editor refresh recognizes only the exact original protected payment
   const protectedRow = { ...current, updated_at: updatedAt, content: { ...current.content, wedding: { bride: "Published bride" } } };
   let original = protectedRow;
   const chain = (data) => {
-    const query = { select: () => query, eq: () => query, maybeSingle: async () => ({ data, error: null }),
+    const query = { select: () => query, eq: () => query, is: () => query, maybeSingle: async () => ({ data, error: null }),
       then: (resolve) => Promise.resolve({ data, error: null }).then(resolve) };
     return query;
   };
@@ -153,13 +161,13 @@ test("legacy editor refresh recognizes only the exact original protected payment
   const code = ts.transpileModule(readFileSync(new URL("../src/app/api/invitations/[invitationId]/publication/route.ts", import.meta.url), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  const module = { exports: {} };
+  const loadedModule = { exports: {} };
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((name) => {
     if (!(name in dependencies)) throw new Error(`Unexpected dependency ${name}`);
     return dependencies[name];
-  }, module, module.exports);
+  }, loadedModule, loadedModule.exports);
   const get = async () => {
-    const response = await module.exports.GET(new Request("http://localhost"), params);
+    const response = await loadedModule.exports.GET(new Request("http://localhost"), params);
     assert.equal(response.status, 200);
     assert.match(response.headers.get("cache-control"), /no-store/);
     return response.json();
@@ -181,6 +189,7 @@ test("editor bilingual capability is derived from the owned paid Luxury invitati
     const query = {
       select: () => query,
       eq: (column, value) => { filters.push([table, column, value]); return query; },
+      is: (column, value) => { filters.push([table, column, value]); return query; },
       not: (column, operator, value) => { filters.push([table, column, operator, value]); return query; },
       limit: async () => ({ data: orders, error: null }),
       maybeSingle: async () => ({ data, error: null }),
@@ -201,12 +210,12 @@ test("editor bilingual capability is derived from the owned paid Luxury invitati
   const code = ts.transpileModule(readFileSync(new URL("../src/app/api/invitations/[invitationId]/publication/route.ts", import.meta.url), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  const module = { exports: {} };
+  const loadedModule = { exports: {} };
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((name) => {
     if (!(name in dependencies)) throw new Error(`Unexpected dependency ${name}`);
     return dependencies[name];
-  }, module, module.exports);
-  const get = () => module.exports.GET(new Request("http://localhost?bilingual=true&locale=en"), params);
+  }, loadedModule, loadedModule.exports);
+  const get = () => loadedModule.exports.GET(new Request("http://localhost?bilingual=true&locale=en"), params);
   assert.equal((await (await get()).json()).bilingual, false);
   entitlement = { ...entitlement, package_id: "luxury" };
   orders = [];

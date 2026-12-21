@@ -31,7 +31,7 @@ async function PublishedWeddingInvitation({ params }: { params: Promise<{ slug: 
 
         notFound();
     }
-  const row = data as { status?: unknown; template_id?: unknown; snapshot?: unknown; bilingual?: unknown };
+  const row = data as { status?: unknown; publication_id?: unknown; legacy?: unknown; template_id?: unknown; snapshot?: unknown; bilingual?: unknown; plan?: unknown };
   if (row.status === "expired") {
     return <InvitationUnavailable expired />;
   }
@@ -59,7 +59,12 @@ async function PublishedWeddingInvitation({ params }: { params: Promise<{ slug: 
     else if (value && typeof value === "object") Object.values(value).forEach(findPaths);
   };
   findPaths(snapshot);
-  const assets = new Map([...storagePaths].map((path) => [path, `/api/public-invitation-asset?path=${encodeURIComponent(path)}`]));
+  if (row.legacy === false && typeof row.publication_id !== "string") notFound();
+  const assets = new Map([...storagePaths].map((path) => {
+    const query = new URLSearchParams({ path });
+    if (typeof row.publication_id === "string") query.set("publication_id", row.publication_id);
+    return [path, `/api/public-invitation-asset?${query}`];
+  }));
   const hydrate = (value: unknown): unknown => {
     if (typeof value === "string" && value.startsWith("storage://")) return assets.get(value.slice(10)) ?? "";
     if (Array.isArray(value)) return value.map(hydrate);
@@ -82,7 +87,15 @@ async function PublishedWeddingInvitation({ params }: { params: Promise<{ slug: 
 
         notFound();
     }
-  return <PublicWeddingInvitation templateId={row.template_id} snapshot={parsed.data} bilingual={row.bilingual === true} />;
+  return <PublicWeddingInvitation
+    templateId={row.template_id}
+    publicationSlug={slug}
+    snapshot={parsed.data}
+    bilingual={row.bilingual === true}
+    publicationId={typeof row.publication_id === "string" ? row.publication_id : undefined}
+    legacy={row.legacy !== false}
+    plan={row.plan === "premium" || row.plan === "luxury" ? row.plan : "basic"}
+  />;
 }
 
 export default function PublishedWeddingPage({ params }: { params: Promise<{ slug: string }> }) {

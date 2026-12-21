@@ -38,10 +38,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ inv
   const admin = adminSupabase();
   if (!admin) return fail("Dịch vụ xuất bản chưa được cấu hình.", 503);
   const [saved, paid] = await Promise.all([
-    client.from("invitations").select("id, owner_id, template_id, title, content, theme_configuration, updated_at, draft_revision, status")
+    client.from("invitations").select("id, owner_id, template_id, title, content, theme_configuration, updated_at, draft_revision, status, wedding_slug")
       .eq("id", invitationId).eq("owner_id", user.id).maybeSingle(),
     admin.from("invitation_publication_entitlements").select("package_id, status, expires_at")
-      .eq("invitation_id", invitationId).eq("owner_id", user.id).eq("source", "payment").maybeSingle(),
+      .eq("invitation_id", invitationId).eq("owner_id", user.id).eq("source", "payment").is("publication_id", null).maybeSingle(),
   ]);
   if (saved.error || paid.error) {
     if (["42703", "PGRST204"].includes(saved.error?.code ?? "")) return fail("Cơ sở dữ liệu chưa cập nhật migration xuất bản lại.", 503, "migration_required");
@@ -53,6 +53,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ inv
   const row = cloudRowSchema.safeParse(saved.data);
   if (!row.success) return fail("Bản nháp đã lưu không hợp lệ.", 422);
   if (saved.data.status !== "published") return fail("Hãy hoàn tất lần xuất bản đầu tiên trước.", 409);
+  if (saved.data.wedding_slug !== parsed.data.slug) return fail("Không thể thay đổi đường dẫn của thiệp đã xuất bản.", 409, "slug_locked");
   if (row.data.updated_at !== parsed.data.expectedUpdatedAt || (parsed.data.expectedDraftRevision
     && saved.data.draft_revision !== parsed.data.expectedDraftRevision)) {
     diagnostic("republish_validate", parsed.data.expectedUpdatedAt, row.data.updated_at, saved.data.status);

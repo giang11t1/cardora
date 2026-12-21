@@ -1,5 +1,5 @@
 const allowedImages = /^(?:hero-background|hero|cover|groom|bride|story-\d+|gallery:[\w-]+|venue:[\w-]+|gift:(?:bride|groom):(?:avatar|qr)|default:(?:venue:[\w-]+|gift:(?:bride|groom):(?:avatar|qr)))$/;
-const allowedTextIds = /^(?:closingMessage|hero\.[\w-]+|couple\.(?:heading|subtitle)|couple:(?:bride|groom):(introduction|name|label)|story\.(?:heading|subtitle)|story:[\w-]+:(?:date|title|description)|closing\.(?:heading|message|groom|bride|date)|countdown\.(?:heading|date)|countdown:(?:days|hours|minutes|seconds):(?:value|label)|events\.(?:heading|subtitle|disclaimer)|event:[\w-]+:(?:family|title|date|venue|address|description)|gallery\.(?:heading|subtitle)|gallery:[\w-]+:caption|gallery:lightbox:[\w-]+:caption|calendar\.[\w-]+|gift\.(?:heading|description)|gift:(?:bride|groom):(?:name|bankName|accountHolder|accountNumber)|gift\.(?:dialog-heading|dialog-description|demo)|rsvp\.[\w.-]+|guestbook\.[\w.-]+|road\.[\w-]+|footer\.credit)$/;
+const allowedTextIds = /^(?:closingMessage|hero\.[\w-]+|couple\.(?:heading|subtitle)|couple:(?:bride|groom):(introduction|name|label)|story\.(?:heading|subtitle)|story:[\w-]+:(?:date|title|description)|closing\.(?:heading|message|groom|bride|date)|countdown\.(?:heading|date)|countdown:(?:days|hours|minutes|seconds):(?:value|label)|events\.(?:heading|subtitle|disclaimer)|event:[\w-]+:(?:family|title|date|venue|address|description)|gallery\.(?:heading|subtitle)|gallery:[\w-]+:caption|gallery:lightbox:[\w-]+:caption|calendar\.[\w-]+|gift\.(?:heading|description)|gift:(?:bride|groom):(?:name|bankName|accountHolder|accountNumber)|gift\.(?:dialog-heading|dialog-description|demo)|rsvp\.[\w.-]+|rsvp:deadline|guestbook\.[\w.-]+|road\.[\w-]+|footer\.credit)$/;
 const allowedAnimationElements = /^(?:hero-names|hero-photo|gallery-\d+)$/;
 
 function pick(value: unknown, keys: readonly string[]): Record<string, unknown> {
@@ -13,7 +13,7 @@ function filterMap(value: unknown, pattern: RegExp) {
   return Object.fromEntries(Object.entries(value).filter(([key]) => pattern.test(key)));
 }
 
-export function projectPublicWedding(source: Record<string, unknown>, publicId: string) {
+export function projectPublicWedding(source: Record<string, unknown>, publicId: string, independentPublication = false) {
   const couple = pick(source.couple, ["bride", "groom", "headline", "date", "heroImage", "closingMessage"]);
   couple.bride = pick((source.couple as Record<string, unknown> | undefined)?.bride, ["name", "fullName", "introduction", "photo"]);
   couple.groom = pick((source.couple as Record<string, unknown> | undefined)?.groom, ["name", "fullName", "introduction", "photo"]);
@@ -31,7 +31,9 @@ export function projectPublicWedding(source: Record<string, unknown>, publicId: 
   }
   const sections = pick(source.sections, ["hero", "countdown", "couple", "story", "gallery", "events", "rsvp", "guestbook", "gift", "closing"]);
   sections.rsvp = Boolean((source.rsvp && typeof source.rsvp === "object" ? source.rsvp as Record<string, unknown> : {}).enabled);
-  sections.guestbook = false;
+  const guestbookSource = source.guestbook && typeof source.guestbook === "object" ? source.guestbook as Record<string, unknown> : {};
+  const guestbookEnabled = independentPublication && guestbookSource.enabled === true && sections.guestbook === true;
+  sections.guestbook = guestbookEnabled;
   const rsvpSource = source.rsvp && typeof source.rsvp === "object" ? source.rsvp as Record<string, unknown> : {};
   return {
     id: publicId,
@@ -41,17 +43,19 @@ export function projectPublicWedding(source: Record<string, unknown>, publicId: 
     gallery,
     theme: pick(source.theme, ["accent", "background", "text"]),
     music: pick(source.music, ["enabled", "title", "source"]),
-    rsvp: { enabled: Boolean(rsvpSource.enabled), maxGuests: Math.min(100, Math.max(1, Number(rsvpSource.maxGuests) || 1)), deadline: rsvpSource.deadline },
-    guestbook: { enabled: false, entries: [] },
+    rsvp: { enabled: Boolean(rsvpSource.enabled), maxGuests: Math.min(100, Math.max(1, Number(rsvpSource.maxGuests) || 1)), deadline: rsvpSource.deadline, ...(independentPublication && typeof rsvpSource.ceremonySelectionEnabled === "boolean" ? { ceremonySelectionEnabled: rsvpSource.ceremonySelectionEnabled } : {}) },
+    guestbook: { enabled: guestbookEnabled, entries: [] },
     gift,
     sections,
   };
 }
 
-export function projectPublicDraft(source: Record<string, unknown>) {
+export function projectPublicDraft(source: Record<string, unknown>, independentPublication = false) {
   const result = pick(source, ["brideName", "groomName", "date", "headline", "customHeadline", "events", "accent", "music", "rsvpEnabled", "visibleSections"]);
   result.events = Array.isArray(source.events) ? source.events.map((event) => pick(event, ["id", "venue", "address"])) : [];
-  result.visibleSections = Array.isArray(source.visibleSections) ? source.visibleSections.filter((section) => section !== "guestbook") : [];
+  result.visibleSections = Array.isArray(source.visibleSections)
+    ? source.visibleSections.filter((section) => independentPublication || section !== "guestbook")
+    : [];
   return result;
 }
 
@@ -67,8 +71,8 @@ export function projectPublicImages(source: unknown) {
   return Object.fromEntries(Object.entries(source).filter(([key]) => allowedImages.test(key)));
 }
 
-export function projectPublicPresentation(source: Record<string, unknown>) {
-  const output = pick(source, ["version", "sections", "continuousSections", "heroBackground", "imageTransforms", "useTemplateHero", "textElements", "textFields", "elements", "effects", "music", "weddingDate", "weddingEvents", "calendarSettings", "venueSettings", "gallerySettings", "galleryLimit", "galleryImages", "sectionOrder", "giftSettings", "liveWishes", "themeVariant", "removeBranding"]);
+export function projectPublicPresentation(source: Record<string, unknown>, independentPublication = false) {
+  const output = pick(source, ["version", "sections", "continuousSections", "heroBackground", "imageTransforms", "useTemplateHero", "textElements", "textFields", "elements", "effects", "music", "weddingDate", "weddingEvents", "rsvpCeremonySelectionEnabled", "calendarSettings", "venueSettings", "gallerySettings", "galleryLimit", "galleryImages", "sectionOrder", "giftSettings", "liveWishes", "themeVariant", "removeBranding"]);
   if (output.imageTransforms) output.imageTransforms = Object.fromEntries(Object.entries(filterMap(output.imageTransforms, allowedImages))
     .map(([id, transform]) => [id, pick(transform, ["scale", "positionX", "positionY", "fit", "source"])]));
   output.sections = filterMap(output.sections, /^(?:hero|countdown|couple|story|gallery|events|rsvp|gift|closing)$/);
@@ -76,7 +80,10 @@ export function projectPublicPresentation(source: Record<string, unknown>) {
   output.textElements = filterMap(output.textElements, allowedTextIds);
   output.textFields = filterMap(output.textFields, allowedTextIds);
   output.elements = filterMap(output.elements, allowedAnimationElements);
-  if (output.effects && typeof output.effects === "object") output.effects = { ...pick(output.effects, ["opening", "hearts", "petals", "sparkles", "butterflies", "background", "guestbook", "scroll", "intensity", "falling"]), guestbook: false };
+  if (output.effects && typeof output.effects === "object") {
+    const effects = pick(output.effects, ["opening", "hearts", "petals", "sparkles", "butterflies", "background", "guestbook", "scroll", "intensity", "falling"]);
+    output.effects = { ...effects, guestbook: independentPublication && effects.guestbook === true };
+  }
   if (output.music && typeof output.music === "object") output.music = pick(output.music, ["enabled", "trackId", "volume", "loop", "start", "showTitle", "appearance"]);
   if (output.giftSettings && typeof output.giftSettings === "object") {
     const settings = pick(output.giftSettings, ["enabled", "heading", "description", "customText", "style", "animation", "recipients"]);
@@ -88,7 +95,13 @@ export function projectPublicPresentation(source: Record<string, unknown>) {
     output.giftSettings = settings;
   }
   if (output.liveWishes && typeof output.liveWishes === "object") {
-    output.liveWishes = { ...pick(output.liveWishes, ["guestbookEnabled", "enabled", "allowSubmissions", "hearts", "backgroundColor", "textColor", "backgroundOpacity", "maxVisible", "displayDuration", "animationDuration"]), guestbookEnabled: false, enabled: false, allowSubmissions: false };
+    const wishes = pick(output.liveWishes, ["guestbookEnabled", "enabled", "allowSubmissions", "hearts", "backgroundColor", "textColor", "backgroundOpacity", "maxVisible", "displayDuration", "animationDuration"]);
+    output.liveWishes = {
+      ...wishes,
+      guestbookEnabled: independentPublication && wishes.guestbookEnabled === true,
+      enabled: independentPublication && wishes.enabled === true,
+      allowSubmissions: independentPublication && wishes.allowSubmissions === true,
+    };
   }
   return output;
 }

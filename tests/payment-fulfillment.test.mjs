@@ -31,6 +31,9 @@ function harness(options = {}) {
   const order = { id: orderId, user_id: owner, invitation_id: invitation, plan_key: options.plan ?? "basic",
     wedding_slug: "our-wedding", amount: getPaymentPlan(options.plan ?? "basic").amount, currency: "VND",
     status: "paid", fulfillment_status: "processing", fulfilled_at: null };
+  const persistedOrder = options.persistedOrder ?? { ...order, publication_id: null, upgrade_from_plan: null };
+  const pendingOperation = options.pendingOperation ?? null;
+  const publicationDispatches = [];
   const preparation = { id: prepId, payment_order_id: orderId, user_id: owner, invitation_id: invitation,
     plan_key: order.plan_key, wedding_slug: order.wedding_slug, status: "active", content_snapshot: row,
     entitlement_version: options.entitlementVersion ?? null,
@@ -41,7 +44,17 @@ function harness(options = {}) {
   const admin = {
     from: (table) => {
       calls.push(["read", table]);
-      return { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { user_id: owner }, error: null }) }) }) };
+      return { select: () => {
+        const query = {
+          eq: () => query,
+          maybeSingle: async () => ({
+            data: table === "payment_orders" ? persistedOrder
+              : table === "pending_publication_operations" ? pendingOperation : null,
+            error: null,
+          }),
+        };
+        return query;
+      } };
     },
     storage: { from: (bucket) => ({
       download: async (path) => {
@@ -58,6 +71,11 @@ function harness(options = {}) {
     }) },
     rpc: async (name, args) => {
       calls.push([name, args]);
+      if (name === "fulfill_publication_upgrade") {
+        return { data: options.upgradeOutcome ?? {
+          status: "fulfilled", publication_id: persistedOrder.publication_id, payment_order_id: orderId,
+        }, error: null };
+      }
       if (name === "claim_payment_fulfillment") {
         if (options.unpaid) return { error: { code: "23514" } };
         if (state === "failed" && options.permanentFailure) return { data: { status: "blocked" }, error: null };
@@ -87,7 +105,7 @@ function harness(options = {}) {
   };
   const sourceCode = readFileSync(new URL("../src/lib/payment-fulfillment.ts", import.meta.url), "utf8");
   const compiled = ts.transpileModule(sourceCode, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} };
+  const testModule = { exports: {} };
   const deps = {
     "server-only": {}, zod: { z },
     "@/lib/supabase/admin": { adminSupabase: () => admin },
@@ -107,11 +125,18 @@ function harness(options = {}) {
       assert.equal(config.legacyBranding, !options.brandingVersion);
       return { snapshot: structuredClone({ content: saved.content, theme_configuration: saved.theme_configuration }), assetPaths: Object.values(mapping) };
     } },
+    "@/lib/pending-publication-fulfillment": {
+      fulfillPendingPaidPublication: async (...args) => {
+        publicationDispatches.push(args);
+        return { slug: pendingOperation?.slug ?? order.wedding_slug, publication_id: pendingOperation?.publication_id };
+      },
+    },
   };
   vm.runInThisContext(`(function(require,module,exports){${compiled}\n})`)(
-    (name) => Object.hasOwn(deps, name) ? deps[name] : require(name), module, module.exports,
+    (name) => Object.hasOwn(deps, name) ? deps[name] : require(name), testModule, testModule.exports,
   );
-  return { ...module.exports, calls, objects, editableInvitation, get state() { return state; }, set state(value) { state = value; } };
+  return { ...testModule.exports, calls, objects, editableInvitation, publicationDispatches,
+    get state() { return state; }, set state(value) { state = value; } };
 }
 
 test("protected branding rules reject Basic, preserve Premium, and leave old orders compatible", async () => {
@@ -139,6 +164,48 @@ test("legacy Basic fulfillment preserves its established compatibility behavior"
   assert.equal(h.calls.filter(([name]) => name === "complete_payment_fulfillment").length, 1);
 });
 
+test("persisted pending-publication associations dispatch to atomic publication fulfillment", async () => {
+  const operation = {
+    id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", owner_id: owner, invitation_id: invitation,
+    slug: "second-wedding", plan_key: "premium", publication_id: null, status: "reserved",
+  };
+  const persistedOrder = {
+    id: orderId, user_id: owner, invitation_id: invitation, publication_id: null,
+    plan_key: "premium", wedding_slug: operation.slug, upgrade_from_plan: null,
+  };
+  const h = harness({ pendingOperation: operation, persistedOrder, plan: "premium" });
+  assert.deepEqual(await h.fulfillPayment(orderId), { orderId, status: "completed", slug: operation.slug });
+  assert.deepEqual(h.publicationDispatches, [[operation.id, orderId]]);
+  assert.ok(!h.calls.some(([name]) => name === "claim_payment_fulfillment"));
+});
+
+test("replayed independent fulfillment requires the exact consumed publication", async () => {
+  const publicationId = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+  const operation = { id: prepId, owner_id: owner, invitation_id: invitation, slug: "second-wedding",
+    plan_key: "premium", publication_id: publicationId, status: "consumed" };
+  const persistedOrder = { id: orderId, user_id: owner, invitation_id: invitation, publication_id: publicationId,
+    plan_key: "premium", wedding_slug: operation.slug, upgrade_from_plan: null };
+  const replay = harness({ pendingOperation: operation, persistedOrder });
+  assert.equal((await replay.fulfillPayment(orderId)).status, "completed");
+  assert.deepEqual(replay.publicationDispatches, [[operation.id, orderId]]);
+  const mismatch = harness({ pendingOperation: { ...operation, publication_id: token }, persistedOrder });
+  await assert.rejects(mismatch.fulfillPayment(orderId), { code: "ineligible" });
+  assert.equal(mismatch.publicationDispatches.length, 0);
+});
+
+test("persisted publication upgrades dispatch to the atomic upgrade RPC", async () => {
+  const publicationId = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const persistedOrder = {
+    id: orderId, user_id: owner, invitation_id: invitation, publication_id: publicationId,
+    plan_key: "premium", wedding_slug: "our-wedding", upgrade_from_plan: "basic",
+  };
+  const h = harness({ persistedOrder });
+  assert.deepEqual(await h.fulfillPayment(orderId), { orderId, status: "completed", slug: persistedOrder.wedding_slug });
+  const call = h.calls.find(([name]) => name === "fulfill_publication_upgrade");
+  assert.deepEqual(call[1], { p_publication_id: publicationId, p_owner_id: owner, p_order_id: orderId });
+  assert.ok(!h.calls.some(([name]) => name === "claim_payment_fulfillment"));
+});
+
 test("newly validated Basic, Premium, and Luxury orders publish exact protected features", async () => {
   for (const plan of ["basic", "premium", "luxury"]) {
     const h = harness({ plan, entitlementVersion: 1 });
@@ -157,7 +224,8 @@ test("unpaid orders and duplicate in-flight requests do not start fulfillment", 
   const busy = harness();
   busy.state = "processing";
   assert.deepEqual(await busy.fulfillPayment(orderId), { orderId, status: "processing" });
-  assert.equal(busy.calls.length, 1);
+  assert.equal(busy.calls.filter(([name]) => name === "claim_payment_fulfillment").length, 1);
+  assert.ok(!busy.calls.some(([name]) => name === "prepare_payment_fulfillment"));
 });
 
 test("missing and mismatched protected copies fail without completion", async () => {

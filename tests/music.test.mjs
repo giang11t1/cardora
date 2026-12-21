@@ -227,14 +227,16 @@ test("real browser: decoding, IndexedDB, playback ownership, fades and cleanup",
     assert.deepEqual(result.tracks, []);
   });
 
-  await t.test("valid audio persists as a Blob with accurate metadata; replacement is atomic", async () => {
+  await t.test("valid audio replacement keeps its previous immutable identity", async () => {
     const result = await page.evaluate(async () => {
       const track = await window.music.localMusicRepository.upload(window.makeWave(), true);
       const file = new File([await window.makeWave().arrayBuffer()], "Ban thay the.wav", { type: "audio/wav" });
       window.selectedTrack = await window.music.localMusicRepository.upload(file, true, track.id);
-      const stored = await window.music.localMusicRepository.get(track.id);
+      const stored = await window.music.localMusicRepository.get(window.selectedTrack.id);
       return {
         track: window.selectedTrack,
+        previousId: track.id,
+        previousExists: !!(await window.music.localMusicRepository.get(track.id)),
         count: (await window.music.localMusicRepository.list()).length,
         isBlob: stored.blob instanceof Blob,
         bytes: stored.blob.size,
@@ -246,7 +248,9 @@ test("real browser: decoding, IndexedDB, playback ownership, fades and cleanup",
     assert.equal(result.track.title, "Ban thay the");
     assert.ok(Math.abs(result.track.duration - 2) < 0.02);
     assert.equal(result.track.audioUrl, null);
-    assert.equal(result.count, 1);
+    assert.notEqual(result.track.id, result.previousId);
+    assert.equal(result.previousExists, true);
+    assert.equal(result.count, 2);
     assert.equal(result.isBlob, true);
     assert.ok(result.bytes > 44);
     assert.equal(result.track.rightsConfirmed, true);
@@ -350,7 +354,8 @@ test("real browser: decoding, IndexedDB, playback ownership, fades and cleanup",
       return { stored, tracks: await window.music.localMusicRepository.list(), state };
     });
     assert.equal(result.stored, null);
-    assert.deepEqual(result.tracks, []);
+    assert.equal(result.tracks.length, 1);
+    assert.equal(result.tracks[0].title, "Giai dieu goc");
     assert.equal(result.state.playing, false);
     assert.match(result.state.error, /Không tìm thấy/);
   });

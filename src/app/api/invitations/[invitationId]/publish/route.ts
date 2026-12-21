@@ -52,14 +52,14 @@ export async function POST(request: Request, { params }: { params: Promise<{ inv
   const admin = adminSupabase();
   if (!admin) return NextResponse.json({ error: "Publishing service is not configured." }, { status: 503 });
   const { data: paidEntitlement, error: paidReadError } = await admin.from("invitation_publication_entitlements")
-    .select("package_id, status, expires_at").eq("owner_id", user.id).eq("invitation_id", id.data).eq("source", "payment").maybeSingle();
+    .select("package_id, status, expires_at").eq("owner_id", user.id).eq("invitation_id", id.data).eq("source", "payment").is("publication_id", null).maybeSingle();
   if (paidReadError) return NextResponse.json({ error: "Could not verify publishing authorization." }, { status: 503 });
   if (paidEntitlement) return NextResponse.json({ error: "Paid invitations must use payment fulfillment or the authorized republication workflow." }, { status: 409 });
   if (devAuthorization && !paidEntitlement) {
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
-    const { error } = await admin.from("invitation_publication_entitlements").upsert({
-      owner_id: user.id, invitation_id: id.data, source: "development", package_id: "development-preview", status: "active", expires_at: expiresAt,
-    }, { onConflict: "owner_id,invitation_id,source" });
+    const { error } = await admin.rpc("upsert_legacy_development_entitlement", {
+      p_owner: user.id, p_invitation: id.data, p_expires_at: expiresAt,
+    });
       if (error) {
           if (process.env.NODE_ENV === "development") {
               console.error("[Publishing] Development entitlement failed", {

@@ -29,6 +29,7 @@ export const weddingPresentationSchema = z.object({
   music: musicSettingsSchema.default(defaultMusicSettings),
   weddingDate: z.string().datetime({ offset: true }).optional(),
   weddingEvents: z.array(eventSchema).min(1).max(20).refine((items) => new Set(items.map((item) => item.id)).size === items.length, "Mã sự kiện phải khác nhau.").optional(),
+  rsvpCeremonySelectionEnabled: z.boolean().optional(),
   calendarSettings: calendarSettingsSchema.default(() => calendarSettingsSchema.parse({})),
   venueSettings: venueSettingsSchema.default(() => venueSettingsSchema.parse({})),
   gallerySettings: gallerySettingsSchema.optional(),
@@ -88,6 +89,6 @@ export function projectWeddingData(data: WeddingData, document: ResolvedWeddingD
       ...textData.theme, background: document.themeTokens.background, text: document.themeTokens.text, accent: document.themeTokens.accent,
     },
     couple: { ...textData.couple, date: document.weddingDate },
-    rsvp: { ...textData.rsvp, deadline: document.textFields?.["rsvp:deadline"] ?? (dateShift === 0 ? data.rsvp.deadline : new Date(new Date(data.rsvp.deadline).getTime() + dateShift).toISOString()) },
+    rsvp: { ...textData.rsvp, ceremonySelectionEnabled: document.rsvpCeremonySelectionEnabled ?? data.rsvp.ceremonySelectionEnabled ?? false, deadline: document.textFields?.["rsvp:deadline"] ?? (dateShift === 0 ? data.rsvp.deadline : new Date(new Date(data.rsvp.deadline).getTime() + dateShift).toISOString()) },
     events: document.weddingEvents.filter((event) => event.visible), gallery: document.galleryImages };
 }

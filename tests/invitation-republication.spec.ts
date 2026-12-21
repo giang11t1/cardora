@@ -166,28 +166,21 @@ test.describe("paid invitation republication", () => {
     await page.reload();
     await expect(page.getByRole("button", { name: "Xem thiệp cưới", exact: true })).toBeVisible();
   });
-  test("slug-only changes require confirmation, work consecutively and reject duplicate slugs", async ({ page }) => {
+  test("republishing keeps the published URL unchanged", async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.getByRole("button", { name: "Cập nhật đường dẫn", exact: true }).click();
+    await page.getByRole("button", { name: "Cập nhật thiệp cưới", exact: true }).click();
     const dialog = page.locator(".publishing-dialog");
     const input = dialog.getByLabel("Đường dẫn thiệp cưới");
     const publish = dialog.getByRole("button", { name: "Xuất bản lại thiệp cưới" });
-    await input.fill("taken-wedding");
-    await expect(dialog).toContainText("Đường dẫn này đã được sử dụng.");
-    await expect(publish).toBeDisabled();
-    await input.fill("BAD-SLUG");
-    await expect(publish).toBeDisabled();
-    await input.fill("updated-wedding");
+    await expect(input).toHaveValue("original-wedding");
+    await expect(input).toHaveAttribute("readonly", "");
     await expect(publish).toBeEnabled();
     await publish.click();
-    await expect(dialog).toContainText("Bạn xác nhận đổi đường dẫn?");
-    expect(publications).toBe(0);
-    await publish.click();
     await expect(dialog).toContainText("Cập nhật thiệp cưới thành công!");
-    await expect(dialog).toContainText("/w/updated-wedding");
+    await expect(dialog).toContainText("/w/original-wedding");
     await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
-    await page.getByRole("button", { name: "Cập nhật đường dẫn", exact: true }).click();
-    await expect(input).toHaveValue("updated-wedding");
+    await page.getByRole("button", { name: "Cập nhật thiệp cưới", exact: true }).click();
+    await expect(input).toHaveValue("original-wedding");
     await expect(publish).toBeEnabled();
     await publish.click();
     await expect(dialog).toContainText("Cập nhật thiệp cưới thành công!");
@@ -199,7 +192,7 @@ test.describe("paid invitation republication", () => {
   test("server publication failure retains the old link and snapshot", async ({ page }) => {
     const previous = structuredClone(row!.published_snapshot);
     rejectPublication = true;
-    await page.getByRole("button", { name: "Cập nhật đường dẫn", exact: true }).click();
+    await page.getByRole("button", { name: "Cập nhật thiệp cưới", exact: true }).click();
     const dialog = page.locator(".publishing-dialog");
     const publish = dialog.getByRole("button", { name: "Xuất bản lại thiệp cưới" });
     await expect(publish).toBeEnabled();
@@ -217,7 +210,7 @@ test.describe("paid invitation republication", () => {
     // The existing publisher and migration backfills update updated_at without
     // modifying the persisted draft. A loaded editor must retain that history.
     row!.updated_at = nextVersion();
-    await page.getByRole("button", { name: "Cập nhật đường dẫn", exact: true }).click();
+    await page.getByRole("button", { name: "Cập nhật thiệp cưới", exact: true }).click();
     const dialog = page.locator(".publishing-dialog");
     await expect(dialog.getByRole("button", { name: "Xuất bản lại thiệp cưới" })).toBeEnabled();
     await dialog.getByRole("button", { name: "Xuất bản lại thiệp cưới" }).click();
@@ -231,7 +224,7 @@ test.describe("paid invitation republication", () => {
     await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
     await expect.poll(() => releaseSave !== null).toBe(true);
     await page.getByLabel("Tên thiệp", { exact: true }).fill("Latest version after waiting");
-    await page.getByRole("button", { name: "Cập nhật đường dẫn", exact: true }).click();
+    await page.getByRole("button", { name: "Cập nhật thiệp cưới", exact: true }).click();
     const dialog = page.locator(".publishing-dialog");
     await expect(dialog.getByRole("button", { name: "Xuất bản lại thiệp cưới" })).toBeEnabled();
     const previousSaves = draftSaves;
@@ -252,7 +245,7 @@ test.describe("paid invitation republication", () => {
     row!.title = "Changed in another tab";
     row!.draft_revision = nextVersion();
     row!.updated_at = row!.draft_revision;
-    await page.getByRole("button", { name: "Cập nhật đường dẫn", exact: true }).click();
+    await page.getByRole("button", { name: "Cập nhật thiệp cưới", exact: true }).click();
     const dialog = page.locator(".publishing-dialog");
     await expect(dialog.getByRole("button", { name: "Xuất bản lại thiệp cưới" })).toBeEnabled();
     await dialog.getByRole("button", { name: "Xuất bản lại thiệp cưới" }).click();

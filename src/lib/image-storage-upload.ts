@@ -3,6 +3,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { MAX_STORED_IMAGE_BYTES, assertImageNotCancelled } from "./image-upload-policy.ts";
 import { supabaseConfig } from "./supabase/config.ts";
+import { verifyUploadedAsset } from "./asset-verification-client.ts";
 
 const inFlight = new Map<string, { digest: string; task: Promise<string> }>();
 const fingerprint = async (blob: Blob) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", await blob.arrayBuffer()))).map((byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -52,7 +53,10 @@ export async function uploadInvitationImage(client: SupabaseClient, ownerId: str
   const { data: { user }, error } = await client.auth.getUser();
   if (error || user?.id !== ownerId) throw new Error("Bạn không có quyền tải ảnh cho thiệp này.");
   const ext = blob.type === "image/png" ? "png" : blob.type === "image/webp" ? "webp" : "jpg";
-  const path = `${ownerId}/${invitationId}/${id}.${ext}`;
+  const identity = await client.from("invitation_asset_identities").select("object_name")
+    .eq("owner_id", ownerId).eq("invitation_id", invitationId).eq("asset_key", assetId).maybeSingle();
+  if (identity.error) throw new Error("Không kiểm tra được ảnh đã lưu. Vui lòng thử lại.", { cause: identity.error });
+  const path = identity.data?.object_name ?? `${ownerId}/${invitationId}/${id}.${ext}`;
   const digest = await fingerprint(blob);
   assertImageNotCancelled(options.signal);
   const active = inFlight.get(path);
@@ -65,16 +69,15 @@ export async function uploadInvitationImage(client: SupabaseClient, ownerId: str
   }
   const task = (async () => {
     const bucket = client.storage.from("invitation-assets");
+    const { error: reservationError } = await client.rpc("reserve_invitation_asset_upload", {
+      p_invitation_id: invitationId, p_asset_key: assetId, p_object_name: path,
+    });
+    if (reservationError) throw new Error("Không bảo vệ được ảnh đang tải. Vui lòng thử lại.", { cause: reservationError });
+    const register = () => verifyUploadedAsset(invitationId, assetId, blob.size, digest, options.signal);
     options.onProgress?.(0);
     assertImageNotCancelled(options.signal);
-    const verify = async () => {
-      const existing = await bucket.download(path);
-      if (existing.error || !existing.data) throw new Error("Không kiểm tra được ảnh đã tải. Vui lòng thử lại.");
-      if (await fingerprint(existing.data) !== digest) throw new Error("Ảnh lưu trữ không khớp bản nháp. Hãy tải lại ảnh mới.");
-      return path;
-    };
     const info = await bucket.info(path);
-    if (!info.error && info.data) { await verify(); options.onProgress?.(100); return path; }
+    if (!info.error && info.data) { await register(); options.onProgress?.(100); return path; }
     if (info.error && String(info.error.status) !== "404" && String(info.error.statusCode) !== "404") throw new Error("Không kiểm tra được kho ảnh. Vui lòng thử lại.");
     assertImageNotCancelled(options.signal);
     try {
@@ -91,8 +94,8 @@ export async function uploadInvitationImage(client: SupabaseClient, ownerId: str
       // A timeout may occur after Storage committed the object; verify the exact bytes on retry.
       const check = await bucket.info(path);
       if (check.error || !check.data) throw new Error("Không thể tải ảnh. Vui lòng thử lại.", { cause: failure });
-      await verify();
     }
+    await register();
     options.onProgress?.(100);
     assertImageNotCancelled(options.signal);
     return path;

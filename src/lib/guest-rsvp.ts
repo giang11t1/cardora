@@ -16,15 +16,27 @@ export const publicRsvpResponseSchema = publicRsvpFieldsSchema.superRefine((entr
 export const publicRsvpRequestSchema = publicRsvpFieldsSchema.extend({
   slug: z.string().min(3).max(60).regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
   submissionKey: z.string().uuid(),
+  publicationId: z.string().uuid().optional(),
+  eventResponses: z.array(z.object({
+    eventId: z.string().min(1).max(80),
+    attendeeCount: z.number().int().min(1).max(100),
+  }).strict()).max(20).optional(),
 }).strict().superRefine((entry, context) => {
   if ((entry.attending && entry.attendeeCount < 1) || (!entry.attending && entry.attendeeCount !== 0)) {
     context.addIssue({ code: "custom", path: ["attendeeCount"], message: "Số người tham dự không hợp lệ." });
+  }
+  if (!entry.attending && entry.eventResponses?.length) {
+    context.addIssue({ code: "custom", path: ["eventResponses"], message: "Không chọn buổi lễ khi không tham dự." });
+  }
+  if (new Set(entry.eventResponses?.map((event) => event.eventId) ?? []).size !== (entry.eventResponses?.length ?? 0)) {
+    context.addIssue({ code: "custom", path: ["eventResponses"], message: "Mỗi buổi lễ chỉ được chọn một lần." });
   }
 });
 
 export const localRsvpRecordSchema = publicRsvpResponseSchema.extend({
   id: z.string().uuid(),
   submittedAt: z.string().datetime({ offset: true }),
+  eventResponses: z.array(z.object({ eventId: z.string().min(1).max(80), attendeeCount: z.number().int().min(1).max(100) })).max(20).optional(),
 });
 
 export function validatePublicRsvp(value: unknown, maxGuests: number) {

@@ -30,6 +30,92 @@ async function planUpgradeMessage(response: Response, reservationPending = false
 }
 export type CheckoutDetails = z.infer<typeof checkoutSchema> & { plan: PaymentPlanKey };
 export type CheckoutStage = "saving" | "checking" | "uploading" | "preparing" | "creating";
+const publicationOperationSchema = z.object({
+  id: z.string().uuid(), plan_key: z.enum(["basic", "premium", "luxury"]),
+  slug: z.string(), payment_order_id: z.string().uuid().nullable(),
+  expires_at: z.string(), status: z.literal("reserved"),
+});
+export type ActivePublicationCheckout = { operationId: string; orderId: string | null; plan: PaymentPlanKey };
+
+export class PublicationSlugConflictError extends Error {
+  constructor() {
+    super("Đường dẫn có thể đang được sử dụng hoặc bản nháp đã thay đổi. Hãy kiểm tra đường dẫn và lưu lại thiệp.");
+  }
+}
+
+export async function findActivePublicationCheckout(invitationId: string): Promise<ActivePublicationCheckout | null> {
+  const client = browserSupabase();
+  if (!client) throw new Error("Không thể kiểm tra đơn thanh toán hiện có.");
+  const { data: { user }, error: authError } = await client.auth.getUser();
+  if (authError || !user) throw new Error("Hãy đăng nhập để kiểm tra đơn thanh toán.");
+  const { data, error } = await client.from("pending_publication_operations")
+    .select("id, plan_key, slug, payment_order_id, expires_at, status")
+    .eq("owner_id", user.id).eq("invitation_id", invitationId).eq("status", "reserved");
+  if (error || !data) throw new Error("Không thể kiểm tra đơn thanh toán hiện có.");
+  const operations = z.array(publicationOperationSchema).parse(data)
+    .filter((item) => item.payment_order_id || Date.parse(item.expires_at) > Date.now());
+  if (operations.length > 1) throw new Error("Có nhiều đơn thanh toán cần đối soát. Không tạo đơn mới.");
+  const operation = operations[0];
+  return operation ? { operationId: operation.id, orderId: operation.payment_order_id, plan: operation.plan_key } : null;
+}
+
+export async function beginPublicationCheckout(options: {
+  invitationId: string; plan: PaymentPlanKey; slug: string; expectedUpdatedAt: string;
+  bilingual?: boolean; resumeOnly?: boolean; uploadAssets: () => Promise<Record<string, string>>;
+  onStage: (stage: CheckoutStage) => void;
+}): Promise<CheckoutDetails> {
+  options.onStage("checking");
+  let operation = await findActivePublicationCheckout(options.invitationId);
+  if (operation && !options.resumeOnly && operation.orderId) throw new ExistingCheckoutError(operation.orderId, operation.plan);
+  if (operation && !options.resumeOnly) throw new Error("Bản chuẩn bị trước vẫn đang giữ đường dẫn. Hãy xem đơn hiện có.");
+  if (!operation) {
+    if (options.resumeOnly) throw new Error("Chưa tìm thấy đơn thanh toán để tiếp tục.");
+    options.onStage("uploading");
+    const assetMap = await options.uploadAssets();
+    options.onStage("preparing");
+    let response: Response;
+    try {
+      response = await fetch("/api/payments/prepare", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ operationType: "publication", invitationId: options.invitationId,
+          plan: options.plan, slug: options.slug, assetMap, expectedUpdatedAt: options.expectedUpdatedAt, bilingual: options.bilingual }),
+      });
+    } catch {
+      throw new Error("Chưa xác nhận được bước chuẩn bị. Hãy thử lại để kiểm tra bản chuẩn bị hiện có.");
+    }
+    if (!response.ok) {
+      if (response.status === 409) throw new PublicationSlugConflictError();
+      if (response.status === 422) throw await planUpgradeMessage(response);
+      if (response.status === 400) throw new Error("Thiệp hoặc tệp chưa hợp lệ, hoặc vượt giới hạn ảnh của gói.");
+      if (response.status === 401 || response.status === 404) throw new Error("Không tìm thấy thiệp thuộc tài khoản của bạn.");
+      throw new Error("Không thể chuẩn bị thanh toán. Hãy kiểm tra lại trước khi thử.");
+    }
+    const parsed = z.object({ operationId: z.string().uuid(), operationType: z.literal("publication"),
+      planKey: z.literal(options.plan), weddingSlug: z.literal(options.slug) }).safeParse(await response.json().catch(() => null));
+    if (!parsed.success) throw new Error("Không xác nhận được bản chuẩn bị. Hãy thử kiểm tra lại.");
+    operation = { operationId: parsed.data.operationId, orderId: null, plan: options.plan };
+  }
+  options.onStage("creating");
+  let response: Response;
+  try {
+    response = await fetch("/api/payments/create", {
+      method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ operationId: operation.operationId }),
+    });
+  } catch {
+    throw new Error("Chưa rõ trạng thái đơn thanh toán. Hãy mở lại để đối soát đơn cũ; không tạo đơn khác.");
+  }
+  if (!response.ok) {
+    if (operation.orderId) throw new ExistingCheckoutError(operation.orderId, operation.plan, "Chưa thể xem đơn cũ. Đơn có thể đã thanh toán hoặc cần đối soát; không tạo đơn khác.");
+    if (response.status === 422) throw await planUpgradeMessage(response, true);
+    throw new Error("Chưa thể xác nhận đơn payOS. Hãy thử mở lại đơn cũ hoặc kiểm tra trên payOS; không tạo đơn khác.");
+  }
+  const parsed = checkoutSchema.safeParse(await response.json().catch(() => null));
+  if (!parsed.success || (operation.orderId && parsed.data.orderId !== operation.orderId)) {
+    throw new Error("Không xác nhận được thông tin đơn. Hãy mở lại để đối soát, không tạo đơn khác.");
+  }
+  return { ...parsed.data, plan: operation.plan };
+}
 
 export class PlanUpgradeRequiredError extends Error {
   constructor(public readonly minimumPlan: PaymentPlanKey, public readonly reasons: UpgradeReason[] = [], public readonly reservationPending = false) {
@@ -66,14 +152,16 @@ export async function findActiveCheckout(invitationId: string): Promise<{ orderI
   return { orderId: parsed.id, plan: parsed.plan_key };
 }
 
-export async function refreshReleasedCheckout(orderId: string, status: "cancelled" | "expired"): Promise<void> {
+export async function refreshReleasedCheckout(orderId: string, status: "cancelled" | "expired", independent = false): Promise<void> {
   const client = browserSupabase();
   if (!client) throw new Error("Chưa kiểm tra được trạng thái đơn. Hãy thử lại.");
   const { data: { user }, error: authError } = await client.auth.getUser();
   if (authError || !user) throw new Error("Hãy đăng nhập lại để xác nhận trạng thái đơn.");
   const [order, preparation] = await Promise.all([
     client.from("payment_orders").select("id, status").eq("id", orderId).eq("user_id", user.id).maybeSingle(),
-    client.from("payment_preparations").select("id, status").eq("payment_order_id", orderId).eq("user_id", user.id).maybeSingle(),
+    independent
+      ? client.from("pending_publication_operations").select("id, status").eq("payment_order_id", orderId).eq("owner_id", user.id).maybeSingle()
+      : client.from("payment_preparations").select("id, status").eq("payment_order_id", orderId).eq("user_id", user.id).maybeSingle(),
   ]);
   if (order.error || preparation.error || !order.data || !preparation.data
     || order.data.status !== status || preparation.data.status !== "released") {
@@ -81,7 +169,7 @@ export async function refreshReleasedCheckout(orderId: string, status: "cancelle
   }
 }
 
-export async function cancelCheckout(orderId: string): Promise<void> {
+export async function cancelCheckout(orderId: string, independent = false): Promise<void> {
   let response: Response;
   try {
     response = await fetch("/api/payments/cancel", {
@@ -96,7 +184,7 @@ export async function cancelCheckout(orderId: string): Promise<void> {
   }
   const result = z.object({ orderId: z.literal(orderId), status: z.enum(["cancelled", "expired"]) }).safeParse(await response.json().catch(() => null));
   if (!result.success) throw new Error("Không xác nhận được kết quả hủy. Hãy thử lại với đơn cũ.");
-  await refreshReleasedCheckout(orderId, result.data.status);
+  await refreshReleasedCheckout(orderId, result.data.status, independent);
 }
 
 export async function beginCheckout(options: {

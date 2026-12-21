@@ -15,7 +15,7 @@ interface VisibleWish { entry: GuestbookEntry; expires: number }
 function WishComposer({ close }: { close: () => void }) {
   const { t } = useInvitationLocale();
   const dialog = useRef<HTMLDialogElement>(null);
-  const { submit, busy, error } = useWeddingGuestbook();
+  const { submit, busy, error, persistent } = useWeddingGuestbook();
   useEffect(() => {
     const element = dialog.current;
     element?.showModal();
@@ -25,7 +25,7 @@ function WishComposer({ close }: { close: () => void }) {
     onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
     <button className="wish-close" type="button" aria-label={t("Đóng hộp lời chúc")} onClick={close}><X size={18} /></button>
     <h3 id="wish-compose-title"><T text="Gửi lời chúc yêu thương" /></h3>
-    <p><T text="Bản xem trước · Lời chúc chỉ có trong phiên này, không gửi đến cô dâu chú rể." /></p>
+    {!persistent && <p><T text="Bản xem trước · Lời chúc chỉ có trong phiên này, không gửi đến cô dâu chú rể." /></p>}
     <form onSubmit={async (event) => {
       event.preventDefault();
       const fields = new FormData(event.currentTarget);

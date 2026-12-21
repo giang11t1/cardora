@@ -16,7 +16,7 @@ function renderDialog(environment, flag) {
       useState: (initial) => {
         const index = stateIndex++;
         const value = typeof initial === "function" ? initial() : initial;
-        return [index === 0 ? {} : value === "checking" ? "available" : value, () => {}];
+        return [index === 0 ? {} : index === 12 ? { slug: "wedding", version: 0, status: "available" } : value, () => {}];
       },
     },
     "react-dom": { createPortal: (element) => element },

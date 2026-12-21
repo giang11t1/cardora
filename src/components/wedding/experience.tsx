@@ -37,13 +37,14 @@ import "@/app/template-themes.css";
 import { InvitationLocaleProvider, InvitationLanguageSwitcher, useInvitationLocale, T } from "../i18n/LocaleProvider";
 import { localizeSampleWedding } from "@/lib/i18n/sample-wedding";
 import { localizeDefaultDocument, localizeDefaultWedding } from "@/lib/i18n/default-wedding";
+import { PublicationGuestIdentityProvider } from "./PublicationGuestIdentity";
 
 export function WeddingExperience(props: React.ComponentProps<typeof WeddingExperienceContent>) {
   const bilingual = !!props.bilingual;
   return <InvitationLocaleProvider bilingual={bilingual} editor={props.editorPreview || props.embed} initialFromApplication={!props.published && !props.editorPreview && !props.embed}><WeddingExperienceContent {...props} bilingual={bilingual} /></InvitationLocaleProvider>;
 }
 
-function WeddingExperienceContent({ template, wedding, embed = false, detailPreview = false, themeVariant, readOnly = false, autoPreview = false, previewSession = null, storageId, returnTo, editorPreview = false, freshEditor = false, published = false, legacyBranding = false, bilingual = false }: { template: TemplateInfo; wedding: WeddingData; embed?: boolean; detailPreview?: boolean; themeVariant?: string | null; readOnly?: boolean; autoPreview?: boolean; previewSession?: string | null; storageId?: string; returnTo?: string | null; editorPreview?: boolean; freshEditor?: boolean; published?: boolean; legacyBranding?: boolean; bilingual?: boolean }) {
+function WeddingExperienceContent({ template, wedding, embed = false, detailPreview = false, themeVariant, readOnly = false, autoPreview = false, previewSession = null, storageId, returnTo, editorPreview = false, freshEditor = false, published = false, legacyPublication = false, publicationId, publicationSlug, legacyBranding = false, bilingual = false }: { template: TemplateInfo; wedding: WeddingData; embed?: boolean; detailPreview?: boolean; themeVariant?: string | null; readOnly?: boolean; autoPreview?: boolean; previewSession?: string | null; storageId?: string; returnTo?: string | null; editorPreview?: boolean; freshEditor?: boolean; published?: boolean; legacyPublication?: boolean; publicationId?: string; publicationSlug?: string; legacyBranding?: boolean; bilingual?: boolean }) {
   const { locale } = useInvitationLocale();
   const [opened, setOpened] = useState(embed || editorPreview);
   const [liveDraft, setLiveDraft] = useState<WeddingDraft | null>(null);
@@ -92,12 +93,17 @@ function WeddingExperienceContent({ template, wedding, embed = false, detailPrev
   const accent = readableAccent(data.theme.accent);
   const customPalette = settings.invitationTheme.custom ? settings.themeTokens : null;
   const Template = templateRegistry[template.slug];
-  return <GiftPreviewContext.Provider value={!published && !showcase && (editorPreview || autoPreview)}><WeddingGuestbookProvider initialEntries={data.guestbook.entries} allowSubmissions={settings.liveWishes.guestbookEnabled && settings.liveWishes.allowSubmissions} editor={editorPreview}><InvitationTextProvider elements={showcase ? {} : settings.textElements} editor={editorPreview}><AnimationProvider slug={template.slug} document={settings}>
+  return <GiftPreviewContext.Provider value={!published && !showcase && (editorPreview || autoPreview)}><PublicationGuestIdentityProvider publicationId={publicationId} independentPublication={published && !!publicationId && !legacyPublication}><WeddingGuestbookProvider
+    initialEntries={data.guestbook.entries}
+    publicationId={published && !legacyPublication && data.guestbook.enabled && settings.liveWishes.guestbookEnabled ? publicationId : undefined}
+    publicationSlug={published && !legacyPublication && data.guestbook.enabled && settings.liveWishes.guestbookEnabled ? publicationSlug : undefined}
+    allowSubmissions={settings.liveWishes.guestbookEnabled && settings.liveWishes.allowSubmissions}
+    editor={editorPreview}><InvitationTextProvider elements={showcase ? {} : settings.textElements} editor={editorPreview}><AnimationProvider slug={template.slug} document={settings}>
     {opened && !embed && !editorPreview && !published && <DemoHeader template={template} storageId={storageId} returnTo={returnTo} themeVariant={settings.resolvedThemeVariant} />}
     {!showcase && storage.error && <div className="demo-storage-error form-error" role="alert"><T text={storage.error} /><button onClick={storage.reset}><T text="Xóa bản lưu" /></button></div>}
     {!showcase && artwork.error && <div className="demo-storage-error form-error" role="alert"><T text={artwork.error} /><button onClick={artwork.reset}><T text="Xóa trang bìa lỗi" /></button></div>}
     {opened && <DemoPlaybackController slug={template.slug} session={previewSession} embed={embed} autoPreview={autoPreview} musicAvailable={data.music.enabled && settings.music.enabled && !!settings.music.trackId} suspendMusicOnCleanup={!published} />}
-    <div className="invitation-theme" lang={locale} data-viewing-locale={locale} data-custom-palette={customPalette ? "true" : undefined} data-continuous-editor={editorPreview ? "true" : undefined} data-editor-opening-hidden={editorPreview && !data.sections.hero ? "true" : undefined} data-template={template.slug} data-rsvp-visible={rsvpVisible} data-theme-variant={settings.resolvedThemeVariant} data-live-wishes-enabled={settings.liveWishes.enabled && settings.effects.guestbook} style={{ ...themeVariables(customPalette ?? settings.themeTokens), "--wedding-accent": data.theme.accent, "--wedding-accent-text": customPalette?.heading ?? accent.text, "--wedding-button-text": customPalette?.buttonText ?? accent.buttonText, "--wedding-background": customPalette?.background ?? data.theme.background, "--wedding-text": customPalette?.text ?? data.theme.text } as React.CSSProperties}>
+    <div className="invitation-theme" lang={locale} data-viewing-locale={locale} data-publication-id={publicationId} data-custom-palette={customPalette ? "true" : undefined} data-continuous-editor={editorPreview ? "true" : undefined} data-editor-opening-hidden={editorPreview && !data.sections.hero ? "true" : undefined} data-template={template.slug} data-rsvp-visible={rsvpVisible} data-theme-variant={settings.resolvedThemeVariant} data-live-wishes-enabled={settings.liveWishes.enabled && settings.effects.guestbook} style={{ ...themeVariables(customPalette ?? settings.themeTokens), "--wedding-accent": data.theme.accent, "--wedding-accent-text": customPalette?.heading ?? accent.text, "--wedding-button-text": customPalette?.buttonText ?? accent.buttonText, "--wedding-background": customPalette?.background ?? data.theme.background, "--wedding-text": customPalette?.text ?? data.theme.text } as React.CSSProperties}>
     {opened && <AmbientEffects />}
     {!embed && !editorPreview && bilingual && <InvitationLanguageSwitcher />}
     <InvitationImageProvider value={showcase ? {} : imageOverrides.value}><ImageTransformProvider value={showcase ? {} : settings.imageTransforms ?? {}}>
@@ -110,10 +116,10 @@ function WeddingExperienceContent({ template, wedding, embed = false, detailPrev
     </main>}
     </ImageTransformProvider></InvitationImageProvider>
     {data.music.enabled && <WeddingMusicPlayer settings={settings.music} openingLocked={!opened} published={published} />}
-    {opened && data.guestbook.enabled && settings.liveWishes.enabled && settings.effects.guestbook && (editorPreview || settings.liveWishes.guestbookEnabled) && <FloatingGuestbook settings={customPalette && !presentation.value.liveWishes ? { ...settings.liveWishes, backgroundColor: customPalette.wishBubbleBackground, textColor: customPalette.wishBubbleText } : settings.liveWishes} rsvpVisible={rsvpVisible} editor={editorPreview} demo={!published} />}
+    {opened && data.guestbook.enabled && settings.liveWishes.enabled && settings.effects.guestbook && (editorPreview || (!published || legacyPublication) && settings.liveWishes.guestbookEnabled) && <FloatingGuestbook settings={customPalette && !presentation.value.liveWishes ? { ...settings.liveWishes, backgroundColor: customPalette.wishBubbleBackground, textColor: customPalette.wishBubbleText } : settings.liveWishes} rsvpVisible={rsvpVisible} editor={editorPreview} demo={!published} />}
     </div>
     {!showcase && presentation.error && <p className="demo-storage-error form-error" role="alert">{presentation.error}</p>}
     {!showcase && imageOverrides.error && <p className="demo-storage-error form-error" role="alert">{imageOverrides.error}</p>}
     {opened && (!settings.removeBranding || legacyBranding || (!published && !embed)) && <footer className="wedding-footer">{(!settings.removeBranding || legacyBranding) && <CardoraBranding legacy={legacyBranding} />}{!published && !embed && <InvitationText as="p" textId="footer.disclaimer">Dữ liệu hư cấu · Ảnh minh họa · Không nhận thanh toán</InvitationText>}</footer>}
-  </AnimationProvider></InvitationTextProvider></WeddingGuestbookProvider></GiftPreviewContext.Provider>;
+  </AnimationProvider></InvitationTextProvider></WeddingGuestbookProvider></PublicationGuestIdentityProvider></GiftPreviewContext.Provider>;
 }

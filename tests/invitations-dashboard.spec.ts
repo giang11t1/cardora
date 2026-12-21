@@ -15,6 +15,7 @@ test.describe("owner dashboard with mock Supabase", () => {
   let rows: { id: string; owner_id: string; title: string; template_id: string; status: string; updated_at: string; created_at?: string; content?: { images?: Record<string, string>; draft?: { groomName: string; brideName: string }; wedding?: { events?: { id: string; title: string }[]; couple: { groom: { name: string }; bride: { name: string } } } }; theme_configuration?: object; wedding_slug: string | null; published_at: string | null }[];
   let entitlements: Record<string, unknown>[];
   let orders: Record<string, unknown>[];
+  let publications: Record<string, unknown>[];
   let lifecycleFilters: string[];
   let failList = false;
   test.beforeAll(async () => {
@@ -32,7 +33,13 @@ test.describe("owner dashboard with mock Supabase", () => {
         const filter = url.searchParams.get(isEntitlement ? "owner_id" : "user_id");
         lifecycleFilters.push(filter ?? "");
         const records = isEntitlement ? entitlements : orders;
-        response.end(JSON.stringify(records.filter((item) => filter === `eq.${item[isEntitlement ? "owner_id" : "user_id"]}`)));
+        response.end(JSON.stringify(records.filter((item) => filter === `eq.${item[isEntitlement ? "owner_id" : "user_id"]}`)
+          .map((item) => ({ publication_id: null, wedding_slug: rows.find((row) => row.id === item.invitation_id)?.wedding_slug ?? "missing", ...item }))));
+        return;
+      }
+      if (request.url?.startsWith("/rest/v1/invitation_publications")) {
+        const url = new URL(request.url, mockUrl);
+        response.end(JSON.stringify(publications.filter((item) => url.searchParams.get("owner_id") === `eq.${item.owner_id}`)));
         return;
       }
       if (request.url?.startsWith("/rest/v1/invitation_rsvps")) { response.end("[]"); return; }
@@ -67,6 +74,7 @@ test.describe("owner dashboard with mock Supabase", () => {
     failList = false;
     entitlements = [];
     orders = [];
+    publications = [];
     lifecycleFilters = [];
     rows = [
       { id: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", owner_id: owner, title: "Thiệp của Mai", template_id: "hy-su", status: "draft", updated_at: "2026-12-09T00:00:00Z", wedding_slug: null, published_at: null },
@@ -82,19 +90,109 @@ test.describe("owner dashboard with mock Supabase", () => {
     await page.getByRole("button", { name: "Đã xuất bản", exact: true }).click();
     await expect(page.getByText("Chưa có thiệp trong mục này")).toBeVisible();
     await page.getByRole("button", { name: "Tất cả", exact: true }).click();
-    await page.getByRole("button", { name: "Tùy chọn Thiệp của Mai" }).click();
+    await page.getByRole("button", { name: "Tùy chọn thiệp Thiệp của Mai" }).click();
     await page.getByRole("button", { name: "Đổi tên" }).click();
     await page.getByLabel("Tên thiệp", { exact: true }).fill("Thiệp mới");
     await page.getByRole("button", { name: "Lưu tên" }).click();
     await expect(page.getByRole("heading", { name: "Thiệp mới" })).toBeVisible();
     await page.reload();
     await expect(page.getByRole("heading", { name: "Thiệp mới" })).toBeVisible();
-    await page.getByRole("button", { name: "Tùy chọn Thiệp mới" }).click();
+    await page.getByRole("button", { name: "Tùy chọn thiệp Thiệp mới" }).click();
     await page.getByRole("button", { name: "Xóa", exact: true }).click();
     await expect(page.getByText("Thao tác không thể hoàn tác", { exact: false })).toBeVisible();
     await page.getByRole("button", { name: "Xác nhận xóa" }).click();
     await expect(page.getByText("Chưa có thiệp trong mục này")).toBeVisible();
     expect(rows.map((item) => item.owner_id)).toEqual([other]);
+  });
+
+  test("normalizes independently paid publications and retains the source draft", async ({ page }) => {
+    const source = rows[0].id;
+    const first = "81a0aeb2-44c5-4b7d-8a91-86691d373c28";
+    const second = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    const expired = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+    publications = [first, second, expired].map((id, index) => ({
+      id, invitation_id: source, owner_id: owner, slug: ["minh-ha-le-trung", "second-wedding", "old-wedding"][index],
+      bride_name: ["Minh Hà", "Bride B", "Old bride"][index], groom_name: ["Lê Trung", "Groom B", "Old groom"][index],
+      template_id: "hy-su", status: "published", legacy: false, created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-01-01T00:00:00Z", published_at: "2026-01-01T00:00:00Z",
+      expires_at: index === 2 ? "2020-01-01T00:00:00Z" : "2099-01-01T00:00:00Z",
+      published_snapshot: { title: `Saved ${index}`, content: { images: { hero: "/images/couple.jpg" } }, theme_configuration: {} },
+    }));
+    entitlements = publications.map((item, index) => ({ invitation_id: source, publication_id: item.id, owner_id: owner,
+      source: "payment", package_id: index === 0 ? "luxury" : "premium", status: "active",
+      created_at: "2026-01-01T00:00:00Z", expires_at: item.expires_at }));
+    orders = publications.map((item, index) => ({ invitation_id: source, publication_id: item.id, wedding_slug: item.slug,
+      user_id: owner, plan_key: index === 0 ? "luxury" : "premium", amount: index === 0 ? 349000 : 249000,
+      status: "paid", fulfillment_status: "completed", paid_at: "2026-01-01T00:00:00Z", fulfilled_at: "2026-01-01T00:00:00Z" }));
+    await page.goto("/thiep-cua-toi");
+    await expect(page.locator("article.invitation-card")).toHaveCount(4);
+    await expect(page.locator(".invitation-dashboard-stats strong")).toHaveText(["4", "1", "2", "1"]);
+    await page.getByRole("button", { name: "Đã xuất bản", exact: true }).click();
+    await expect(page.locator("article.invitation-card")).toHaveCount(2);
+    const card = page.locator("article.invitation-card").filter({ hasText: "Minh Hà & Lê Trung" });
+    await expect(card).toContainText("Luxury");
+    await expect(card).toContainText("349.000đ");
+    await expect(card.getByRole("progressbar")).toBeVisible();
+    const siblingCard = page.locator("article.invitation-card").filter({ hasText: "Bride B & Groom B" });
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => {} } });
+    });
+    const before = await card.boundingBox();
+    await card.getByRole("button", { name: "Sao chép liên kết" }).click();
+    await expect(card.getByRole("status").filter({ hasText: "Đã sao chép liên kết thiệp!" })).toBeVisible();
+    await card.getByRole("button", { name: "Đã sao chép", exact: true }).click();
+    await siblingCard.getByRole("button", { name: "Sao chép liên kết" }).click();
+    await expect(siblingCard.getByRole("button", { name: "Đã sao chép", exact: true })).toBeVisible();
+    expect(Math.abs((await card.boundingBox())!.height - before!.height)).toBeLessThan(1);
+    await expect(card.getByRole("button", { name: "Sao chép liên kết" })).toBeVisible({ timeout: 5000 });
+    await page.evaluate(() => {
+      Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async () => { throw new Error("blocked"); } } });
+    });
+    await card.getByRole("button", { name: "Sao chép liên kết" }).click();
+    await expect(card.getByRole("alert").filter({ hasText: "Không sao chép được liên kết" })).toBeVisible();
+    await expect(card.getByRole("link", { name: "Xem thiệp" })).toHaveAttribute("href", "/w/minh-ha-le-trung");
+    await expect(card.getByRole("link", { name: "Quản lý khách mời" })).toHaveAttribute("href", new RegExp(`publicationId=${first}`));
+    await expect(card.getByRole("link", { name: "Xuất Excel" })).toHaveAttribute("href", new RegExp(`publicationId=${first}`));
+    await expect(card).not.toContainText("Thiệp của Mai");
+    await expect.poll(() => page.locator(".invitation-dashboard-grid").evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length)).toBe(3);
+    await page.setViewportSize({ width: 1024, height: 900 });
+    await expect.poll(() => page.locator(".invitation-dashboard-grid").evaluate((grid) => getComputedStyle(grid).gridTemplateColumns.split(" ").length)).toBe(2);
+    await page.getByRole("button", { name: "Bản nháp", exact: true }).click();
+    await expect(page.locator("article.invitation-card")).toHaveCount(1);
+    await expect(page.getByRole("heading", { name: "Thiệp của Mai" })).toBeVisible();
+    await page.getByRole("button", { name: "Hết hạn", exact: true }).click();
+    await expect(page.locator("article.invitation-card")).toHaveCount(1);
+    await expect(page.locator("article.invitation-card")).toContainText("Old bride");
+    rows[0].title = "Changed source";
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("cardora:publications-updated")));
+    await page.getByRole("button", { name: "Đã xuất bản", exact: true }).click();
+    await expect(page.locator("article.invitation-card").filter({ hasText: "Minh Hà & Lê Trung" })).toContainText("Luxury");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => { localStorage.setItem("cardora:application-locale", "en"); window.dispatchEvent(new Event("cardora-app-locale")); });
+    await expect(page.getByRole("button", { name: "Published", exact: true })).toBeVisible();
+    await expect(page.locator("article.invitation-card").filter({ hasText: "Minh Hà & Lê Trung" }).getByRole("link", { name: "View invitation" })).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+
+  test("legacy publication metadata is linked without duplicating its source card", async ({ page }) => {
+    const source = rows[0].id;
+    const id = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
+    rows[0] = { ...rows[0], status: "published", wedding_slug: "legacy-wedding", published_at: "2026-01-01T00:00:00Z" };
+    publications = [{ id, invitation_id: source, owner_id: owner, slug: "legacy-wedding",
+      bride_name: null, groom_name: null, template_id: "hy-su", status: "published", legacy: true,
+      created_at: "2026-01-01T00:00:00Z", updated_at: "2026-01-01T00:00:00Z",
+      published_at: "2026-01-01T00:00:00Z", expires_at: "2099-01-01T00:00:00Z",
+      published_snapshot: { title: "Legacy saved title", content: { images: {} }, theme_configuration: {} } }];
+    entitlements = [{ invitation_id: source, publication_id: null, owner_id: owner, source: "payment",
+      package_id: "luxury", status: "active", created_at: "2026-01-01T00:00:00Z", expires_at: "2099-01-01T00:00:00Z" }];
+    orders = [{ invitation_id: source, publication_id: null, wedding_slug: "legacy-wedding", user_id: owner,
+      plan_key: "luxury", amount: 349000, status: "paid", fulfillment_status: "completed",
+      paid_at: "2026-01-01T00:00:00Z", fulfilled_at: "2026-01-01T00:00:00Z" }];
+    await page.goto("/thiep-cua-toi");
+    await expect(page.locator("article.invitation-card")).toHaveCount(1);
+    await expect(page.locator("article.invitation-card")).toContainText("Legacy saved title");
+    await expect(page.locator("article.invitation-card")).toContainText("349.000đ");
+    await expect(page.getByRole("link", { name: "Xem thiệp" })).toHaveAttribute("href", "/w/legacy-wedding");
   });
 
   test("keeps cards mounted and avoids refetching on tab changes and same-user auth events", async ({ page, context }) => {

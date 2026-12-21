@@ -65,3 +65,17 @@ test("RSVP settings do not overwrite unsaved editor form changes", async ({ page
   await nav.getByRole("button", { name: "Thông tin", exact: true }).click();
   await expect(page.getByLabel("Tên cô dâu", { exact: true })).toHaveValue("Mai Anh");
 });
+
+test("ceremony selection can be enabled in the editor preview and persists", async ({ page }) => {
+  await page.goto("/editor/hy-su");
+  await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Xác nhận tham dự" }).check();
+  const toggle = page.getByRole("checkbox", { name: "Cho khách chọn buổi lễ tham dự" });
+  await toggle.check();
+  const frame = page.frameLocator('iframe[title="Xem trước hiệu ứng thiệp đang chỉnh sửa"]');
+  await expect(frame.locator("#rsvp").getByRole("checkbox")).toHaveCount(3);
+  await page.reload();
+  await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích", exact: true }).click();
+  await expect(toggle).toBeChecked();
+  await expect(frame.locator("#rsvp").getByRole("checkbox")).toHaveCount(3);
+});

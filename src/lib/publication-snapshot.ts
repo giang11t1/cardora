@@ -14,7 +14,7 @@ export const publishRequestSchema = z.object({
   assetMap: z.record(z.string(), z.string()),
 }).strict();
 
-export function createPublicInvitationSnapshot(row: unknown, assetMap: Record<string, string>, options: { legacyBranding?: boolean } = {}) {
+export function createPublicInvitationSnapshot(row: unknown, assetMap: Record<string, string>, options: { legacyBranding?: boolean; independentPublication?: boolean } = {}) {
   const invitation = cloudRowSchema.parse(row);
   const music = invitation.theme_configuration.music;
   if (invitation.content.wedding.music.enabled && music.enabled && music.trackId?.startsWith("local:") &&
@@ -30,13 +30,13 @@ export function createPublicInvitationSnapshot(row: unknown, assetMap: Record<st
   }
 
   const parsedWedding = weddingDataSchema.parse(invitation.content.wedding);
-  const wedding = weddingDataSchema.parse(projectPublicWedding(parsedWedding, crypto.randomUUID()));
+  const wedding = weddingDataSchema.parse(projectPublicWedding(parsedWedding, crypto.randomUUID(), options.independentPublication));
   if (parsedWedding.gift?.demo && !invitation.theme_configuration.giftSettings) wedding.gift.enabled = false;
-  const draft = draftSchema.parse(projectPublicDraft(invitation.content.draft));
+  const draft = draftSchema.parse(projectPublicDraft(invitation.content.draft, options.independentPublication));
   const artwork = invitation.content.artwork ? savedArtworkSchema.parse(projectPublicArtwork(invitation.content.artwork)) : null;
   const images = invitationImageOverridesSchema.parse(projectPublicImages(invitation.content.images));
   const safePresentation = weddingPresentationSchema.parse({
-    ...projectPublicPresentation(invitation.theme_configuration),
+    ...projectPublicPresentation(invitation.theme_configuration, options.independentPublication),
     ...(!options.legacyBranding ? { brandingPolicyVersion: 1 } : {}),
   });
 

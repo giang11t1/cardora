@@ -20,7 +20,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ inv
     client.from("invitations").select("id, owner_id, template_id, title, content, theme_configuration, status, wedding_slug, updated_at, draft_revision, published_revision")
       .eq("id", invitationId).eq("owner_id", user.id).maybeSingle(),
     admin.from("invitation_publication_entitlements").select("package_id, status, expires_at")
-      .eq("invitation_id", invitationId).eq("owner_id", user.id).eq("source", "payment").maybeSingle(),
+      .eq("invitation_id", invitationId).eq("owner_id", user.id).eq("source", "payment").is("publication_id", null).maybeSingle(),
   ]);
   if (invitation.error || entitlement.error) {
     console.error("[publication state] Read failed", { code: invitation.error?.code ?? entitlement.error?.code });
@@ -56,7 +56,7 @@ export async function GET(_request: Request, { params }: { params: Promise<{ inv
   if (plan.success && plan.data === "luxury" && entitlement.data?.status === "active"
     && Number.isFinite(Date.parse(entitlement.data.expires_at)) && Date.parse(entitlement.data.expires_at) > Date.now()) {
     const orders = await admin.from("payment_orders").select("id")
-      .eq("user_id", user.id).eq("invitation_id", invitationId).eq("plan_key", "luxury")
+      .eq("user_id", user.id).eq("invitation_id", invitationId).eq("wedding_slug", invitation.data.wedding_slug).eq("plan_key", "luxury")
       .eq("status", "paid").eq("fulfillment_status", "completed").not("paid_at", "is", null).not("fulfilled_at", "is", null).limit(1);
     if (orders.error) {
       console.error("[publication state] Bilingual entitlement verification failed", { code: orders.error.code });

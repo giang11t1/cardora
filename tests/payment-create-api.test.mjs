@@ -13,14 +13,14 @@ function route({ authorization = { user: { id: "owner" } }, checkout = async () 
   const code = ts.transpileModule(readFileSync(new URL("../src/app/api/payments/create/route.ts", import.meta.url), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  const module = { exports: {} };
+  const testModule = { exports: {} };
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((name) => {
     if (name === "zod") return { z };
     if (name === "@/lib/payment-authorization") return { authorizePayment: async () => authorization };
     if (name === "@/lib/payment-checkout") return { createPreparedCheckout: checkout, PaymentCheckoutError };
     throw new Error(`Unknown import ${name}`);
-  }, module, module.exports);
-  return module.exports.POST;
+  }, testModule, testModule.exports);
+  return testModule.exports.POST;
 }
 function request(body, contentType = "application/json") {
   return new Request("http://localhost:3000/api/payments/create", {
@@ -32,39 +32,39 @@ test("production and development payment authorization enforce origin and sessio
   const code = ts.transpileModule(readFileSync(new URL("../src/lib/payment-authorization.ts", import.meta.url), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  const module = { exports: {} };
+  const authorizationModule = { exports: {} };
   let user = { id: "owner" };
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((name) => {
     if (name === "server-only") return {};
     if (name === "@/lib/supabase/server") return { serverSupabase: async () => ({ auth: { getUser: async () => ({ data: { user }, error: null }) } }) };
     throw new Error(`Unknown import ${name}`);
-  }, module, module.exports);
+  }, authorizationModule, authorizationModule.exports);
   const previous = process.env.NODE_ENV;
   try {
     for (const environment of ["production", "development"]) {
       process.env.NODE_ENV = environment;
       user = { id: "owner" };
-      assert.equal((await module.exports.authorizePayment(request({}))).user.id, "owner");
+      assert.equal((await authorizationModule.exports.authorizePayment(request({}))).user.id, "owner");
       const cross = new Request("http://localhost:3000/api/payments/create", { method: "POST", headers: { origin: "https://evil.test" } });
-      assert.equal((await module.exports.authorizePayment(cross)).error.status, 403);
+      assert.equal((await authorizationModule.exports.authorizePayment(cross)).error.status, 403);
       user = null;
-      assert.equal((await module.exports.authorizePayment(request({}))).error.status, 401);
+      assert.equal((await authorizationModule.exports.authorizePayment(request({}))).error.status, 401);
     }
     const testCode = ts.transpileModule(readFileSync(new URL("../src/lib/payment-test-server.ts", import.meta.url), "utf8"), {
       compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
     }).outputText;
-    const testModule = { exports: {} };
+    const testServerModule = { exports: {} };
     let calls = 0;
     vm.runInThisContext(`(function(require,module,exports){${testCode}\n})`)((name) => {
       if (name === "server-only") return {};
       if (name === "@/lib/payment-authorization") return { authorizePayment: async () => { calls++; return { user: { id: "owner" } }; } };
       throw new Error(`Unknown import ${name}`);
-    }, testModule, testModule.exports);
+    }, testServerModule, testServerModule.exports);
     process.env.NODE_ENV = "production";
-    assert.equal((await testModule.exports.authorizePaymentTest(request({}))).error.status, 404);
+    assert.equal((await testServerModule.exports.authorizePaymentTest(request({}))).error.status, 404);
     assert.equal(calls, 0);
     process.env.NODE_ENV = "development";
-    assert.equal((await testModule.exports.authorizePaymentTest(request({}))).user.id, "owner");
+    assert.equal((await testServerModule.exports.authorizePaymentTest(request({}))).user.id, "owner");
     assert.equal(calls, 1);
   } finally {
     if (previous === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = previous;
@@ -82,6 +82,18 @@ test("accepts only a preparation ID and delegates using authenticated identity",
   assert.equal((await post(request("x".repeat(1025)))).status, 413);
   assert.equal((await post(request({}, "text/plain"))).status, 415);
   assert.equal(calls, 1);
+});
+test("accepts pending-publication operation IDs and publication-upgrade order IDs", async () => {
+  const received = [];
+  const post = route({ checkout: async (id, user) => {
+    received.push([id, user]);
+    return { orderId: id, qrCode: "qr" };
+  } });
+  const operationId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const upgradeOrderId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+  assert.equal((await post(request({ operationId }))).status, 200);
+  assert.equal((await post(request({ orderId: upgradeOrderId }))).status, 200);
+  assert.deepEqual(received, [[operationId, "owner"], [upgradeOrderId, "owner"]]);
 });
 test("rejects unauthorized requests and sanitizes service failures", async () => {
   assert.equal((await route({ authorization: { error: Response.json({}, { status: 401 }) } })(request({ preparationId }))).status, 401);

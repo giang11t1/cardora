@@ -232,3 +232,16 @@ test("protected assets cannot be inserted, changed or removed by browser clients
   sql(`set role authenticated; update storage.objects set name='changed' where name='${path}'; delete from storage.objects where name='${path}'`);
   assert.equal(sql(`select count(*) from storage.objects where name='${path}'`), "1");
 });
+
+test("URL-lock migration prevents service callers from changing a published URL", () => {
+  sql(readFileSync(new URL("../supabase/migrations/20261219110000_preserve_republication_url.sql", import.meta.url), "utf8"));
+  const before = sql(`select row_to_json(i) from public.invitations i where id='${id}'`);
+  assert.throws(() => sql(republish("different-wedding")));
+  assert.throws(() => sql(`update public.invitations set wedding_slug='different-wedding' where id='${id}'`));
+  assert.equal(sql(`select row_to_json(i) from public.invitations i where id='${id}'`), before);
+  assert.throws(() => sql(republish("new-wedding").replace("republish_wedding_invitation(", "republish_wedding_invitation_before_url_lock(")));
+  assert.throws(() => sql(republish("new-wedding").replace("set role service_role", "set role authenticated")));
+  sql(republish("new-wedding", snapshot("URL preserved")));
+  assert.equal(sql(`select wedding_slug from public.invitations where id='${id}'`), "new-wedding");
+  assert.equal(sql(`select published_snapshot#>>'{content,wedding,couple,bride,name}' from public.invitations where id='${id}'`), "URL preserved");
+});

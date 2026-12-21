@@ -1,8 +1,13 @@
 import { z } from "zod";
 import { PaymentPreparationError, preparePayment } from "@/lib/payment-preparation";
+import {
+  preparePublicationPayment,
+  preparePublicationUpgrade,
+  PublicationPaymentPreparationError,
+} from "@/lib/payment-publication-preparation";
 
 const maxRequestBytes = 128 * 1024;
-const requestSchema = z.object({
+const legacyRequestSchema = z.object({
   invitationId: z.string().uuid(),
   plan: z.enum(["basic", "premium", "luxury"]),
   slug: z.string(),
@@ -10,6 +15,13 @@ const requestSchema = z.object({
   expectedUpdatedAt: z.string().datetime({ offset: true }),
   bilingual: z.boolean().optional(),
 }).strict();
+const publicationRequestSchema = legacyRequestSchema.extend({ operationType: z.literal("publication") });
+const upgradeRequestSchema = z.object({
+  operationType: z.literal("upgrade"),
+  publicationId: z.string().uuid(),
+  targetPlan: z.enum(["basic", "premium", "luxury"]),
+}).strict();
+const requestSchema = z.union([legacyRequestSchema, publicationRequestSchema, upgradeRequestSchema]);
 
 const errors = {
   unauthorized: { status: 401, message: "Sign in to prepare a payment." },
@@ -44,6 +56,26 @@ export async function POST(request: Request) {
   if (!parsed.success) return response({ error: "Invalid preparation request." }, 400);
 
   try {
+    if ("operationType" in parsed.data && parsed.data.operationType === "publication") {
+      const { invitationId, plan, slug, assetMap, expectedUpdatedAt, bilingual } = parsed.data;
+      const result = await preparePublicationPayment({
+        invitationId, plan, slug, assetMap, expectedUpdatedAt,
+        ...(bilingual === undefined ? {} : { bilingual }),
+      });
+      return response({
+        operationId: result.id, operationType: "publication", planKey: result.plan,
+        amount: result.amount, currency: result.currency, weddingSlug: result.slug, expiresAt: result.expiresAt,
+      }, 201);
+    }
+    if ("operationType" in parsed.data && parsed.data.operationType === "upgrade") {
+      const result = await preparePublicationUpgrade({
+        publicationId: parsed.data.publicationId, targetPlan: parsed.data.targetPlan,
+      });
+      return response({
+        orderId: result.id, operationType: "upgrade", planKey: result.plan,
+        amount: result.amount, currency: result.currency, weddingSlug: result.slug, expiresAt: result.expiresAt,
+      }, 201);
+    }
     const result = await preparePayment(parsed.data);
     return response({
       preparationId: result.id,
@@ -54,6 +86,22 @@ export async function POST(request: Request) {
       expiresAt: result.expiresAt,
     }, 201);
   } catch (error) {
+    if (error instanceof PublicationPaymentPreparationError) {
+      if (error.code === "plan_upgrade_required" && error.details) {
+        return response({
+          code: "PLAN_UPGRADE_REQUIRED",
+          error: "Bilingual publishing requires Luxury.",
+          ...error.details,
+        }, 422);
+      }
+      const status = error.code === "unauthorized" ? 401 : error.code === "not_found" ? 404
+        : error.code === "invalid" ? 400 : error.code === "conflict" ? 409 : 503;
+      return response({ error: error.code === "unauthorized" ? "Sign in to prepare this payment."
+        : error.code === "not_found" ? "Invitation or publication not found."
+          : error.code === "invalid" ? "Invalid publication payment request."
+            : error.code === "conflict" ? "Publication or payment is not eligible."
+              : "Payment preparation is temporarily unavailable." }, status);
+    }
     if (error instanceof PaymentPreparationError) {
       const { status, message } = errors[error.code];
       if (error.code === "plan_upgrade_required" && error.details) {

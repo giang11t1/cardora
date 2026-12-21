@@ -11,9 +11,9 @@ import type { SectionNavigator } from "../atelier/section-navigation";
 
 const sectionLabels: Record<WeddingSection, string> = { hero: "Lời mời mở đầu", countdown: "Đếm ngược", couple: "Hai chúng mình", story: "Chuyện tình yêu", gallery: "Album ảnh", events: "Lịch trình lễ cưới", rsvp: "Xác nhận tham dự", guestbook: "Sổ lưu bút", gift: "Quà mừng cưới", closing: "Lời cảm ơn" };
 
-export function ContentVisibilitySettings({ draft, lastSaved, save, presentation, resolved, defaultRsvpEnabled, savePresentation, onDraftChange, onNavigate }: {
+export function ContentVisibilitySettings({ draft, lastSaved, save, presentation, resolved, defaultRsvpEnabled, defaultCeremonySelectionEnabled, savePresentation, onDraftChange, onNavigate }: {
   draft: WeddingDraft; lastSaved: WeddingDraft; save: (data: WeddingDraft) => boolean;
-  presentation: WeddingDocument; resolved: ResolvedWeddingDocument; defaultRsvpEnabled: boolean;
+  presentation: WeddingDocument; resolved: ResolvedWeddingDocument; defaultRsvpEnabled: boolean; defaultCeremonySelectionEnabled: boolean;
   savePresentation: (data: WeddingDocument) => boolean; onDraftChange?: (draft: WeddingDraft) => void; onNavigate: SectionNavigator;
 }) {
   const [error, setError] = useState("");
@@ -36,6 +36,12 @@ export function ContentVisibilitySettings({ draft, lastSaved, save, presentation
   }
   return <fieldset className="utilities-group content-visibility-settings"><legend><T text={"Nội dung hiển thị"} /></legend>
     <div className="section-checkboxes">{(Object.keys(sectionLabels) as WeddingSection[]).map((section) => <label className="checkbox-label" key={section}><input type="checkbox" checked={draft.visibleSections.includes(section) && (section !== "countdown" || resolved.calendarSettings.countdown) && (section !== "gift" || resolved.giftSettings.enabled) && (section !== "guestbook" || resolved.liveWishes.guestbookEnabled) && (section !== "rsvp" || (draft.rsvpEnabled ?? defaultRsvpEnabled))} onChange={(event) => updateSection(section, event.target.checked)} /><span className="information-section-name"><T text={sectionLabels[section]} /></span>{section === "rsvp" && <FeatureEntitlementLabel feature="rsvp" decorative />}{section === "gift" && <FeatureEntitlementLabel feature="weddingGiftQr" decorative />}</label>)}</div>
+    <label className="checkbox-label"><input type="checkbox" checked={presentation.rsvpCeremonySelectionEnabled ?? defaultCeremonySelectionEnabled} onChange={(event) => {
+      const next = { ...presentation, rsvpCeremonySelectionEnabled: event.target.checked };
+      if (!savePresentation(next)) { setError("Không lưu được thiết lập hiển thị. Hãy kiểm tra bộ nhớ trình duyệt."); return; }
+      setError("");
+      onNavigate("rsvp", { after: { presentation: JSON.stringify(weddingPresentationSchema.parse(next)) } });
+    }} /><span className="information-section-name"><T text="Cho khách chọn buổi lễ tham dự" /></span></label>
     {error && <p className="form-error" role="alert"><T text={error} /></p>}
   </fieldset>;
 }

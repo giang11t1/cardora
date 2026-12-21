@@ -13,12 +13,13 @@ import { createClient } from "@supabase/supabase-js";
 import { PayOS } from "@payos/node";
 
 // Requires a disposable local Supabase stack with this project's migrations; test payment records are retained.
-test("fresh Basic checkout publishes the protected snapshot exactly once", { timeout: 240_000 }, async () => {
+test("legacy and two independent paid publications remain isolated through the browser and local backend", { timeout: 240_000 }, async () => {
   const url = process.env.CARDORA_E2E_SUPABASE_URL;
   const anonKey = process.env.CARDORA_E2E_SUPABASE_ANON_KEY;
   const serviceKey = process.env.CARDORA_E2E_SUPABASE_SERVICE_KEY;
   assert.equal(process.env.CARDORA_E2E_ISOLATED, "yes", "Explicit isolated-stack opt-in is required");
-  assert.equal(url, "http://127.0.0.1:54321", "Only the isolated local Supabase endpoint is allowed");
+  assert.ok(["http://127.0.0.1:54321", "http://127.0.0.1:55321"].includes(url),
+    "Only explicitly supported isolated local Supabase endpoints are allowed");
   assert.ok(anonKey && serviceKey, "Local Supabase credentials are required");
 
   const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
@@ -46,7 +47,7 @@ test("fresh Basic checkout publishes the protected snapshot exactly once", { tim
         let body = "";
         for await (const chunk of req) body += chunk;
         const request = JSON.parse(body);
-        assert.equal(request.amount, 129000);
+        assert.ok([129000, 249000, 349000].includes(request.amount));
         createCount++;
         link = { orderCode: request.orderCode, amount: request.amount, currency: "VND", status: "PENDING",
           paymentLinkId: `isolated-${randomUUID()}`, checkoutUrl: "https://example.test/checkout", qrCode: "mock-qr",
@@ -54,8 +55,8 @@ test("fresh Basic checkout publishes the protected snapshot exactly once", { tim
         data = link;
       } else if (req.method === "GET" && link && req.url === `/v2/payment-requests/${link.orderCode}`) {
         data = { id: link.paymentLinkId, orderCode: link.orderCode, amount: link.amount,
-          amountPaid: paid ? 129000 : 0, amountRemaining: paid ? 0 : 129000,
-          status: paid ? "PAID" : "PENDING", transactions: paid ? [{ reference: "isolated-reference", amount: 129000 }] : [] };
+          amountPaid: paid ? link.amount : 0, amountRemaining: paid ? 0 : link.amount,
+          status: paid ? "PAID" : "PENDING", transactions: paid ? [{ reference: `isolated-${link.orderCode}`, amount: link.amount }] : [] };
       } else {
         res.writeHead(404).end();
         return;
@@ -108,9 +109,18 @@ test("fresh Basic checkout publishes the protected snapshot exactly once", { tim
     const cookie = `base64-${Buffer.from(JSON.stringify(login.data.session)).toString("base64url")}`;
     await context.addCookies([{ name: "sb-127-auth-token", value: cookie, url: base }]);
     const page = await context.newPage();
+    const browserErrors = [];
+    page.on("pageerror", (error) => browserErrors.push(error.stack ?? error.message));
+    page.on("console", (message) => { if (message.type() === "error") browserErrors.push(message.text()); });
+    await context.request.get(`${base}/api/invitations/00000000-0000-4000-8000-000000000000/publication`);
+    await context.request.get(`${base}/api/music-library`);
     await page.goto(`${base}/editor/hy-su`);
     await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
-    await page.getByText("Đã lưu vào tài khoản.", { exact: false }).waitFor({ timeout: 30000 });
+    try {
+      await page.getByText("Đã lưu vào tài khoản.", { exact: false }).waitFor({ timeout: 30000 });
+    } catch (error) {
+      throw new Error(`${error.message}\nURL: ${page.url()}\nStatus: ${await page.locator(".editor-save-hint").allTextContents()}\nNotices: ${await page.locator(".editor-notice").allTextContents()}\nBrowser errors: ${browserErrors.join("\n")}\n${logs}`, { cause: error });
+    }
     const savedResult = await admin.from("invitations").select("*").eq("owner_id", userId).single();
     assert.ifError(savedResult.error);
     const saved = savedResult.data;
@@ -145,7 +155,7 @@ test("fresh Basic checkout publishes the protected snapshot exactly once", { tim
 
     paid = true;
     const data = { orderCode: checkout.orderCode, amount: 129000, description: "Cardora", accountNumber: "123",
-      reference: "isolated-reference", transactionDateTime: "2026-12-14 12:00:00", currency: "VND",
+      reference: `isolated-${checkout.orderCode}`, transactionDateTime: "2026-12-14 12:00:00", currency: "VND",
       paymentLinkId: link.paymentLinkId, code: "00", desc: "OK" };
     const confirmation = { code: "00", desc: "success", success: true, data,
       signature: await sdk.crypto.createSignatureFromObj(data, checksum) };
@@ -227,13 +237,14 @@ test("fresh Basic checkout publishes the protected snapshot exactly once", { tim
     assert.ok(!(await expiredPage.locator("body").innerText()).includes(protectedName));
     const publicLookup = await anonClient.rpc("get_published_invitation", { candidate: slug });
     assert.ifError(publicLookup.error);
-    assert.deepEqual(publicLookup.data, { status: "expired" });
+    assert.equal(publicLookup.data.status, "expired");
+    assert.equal(publicLookup.data.publication_id, order.data.publication_id);
+    assert.equal(publicLookup.data.legacy, true);
     assert.equal((await fetch(assetUrl)).status, 404);
     await guest.close();
 
     await page.goto(`${base}/editor/cloud/${saved.id}`);
     await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();
-    await page.getByRole("button", { name: "Chọn mẫu & cá nhân hóa" }).click();
     await page.getByLabel("Tên cô dâu").fill("Owner Edited Expired Draft");
     await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
     await page.getByText("Đã lưu vào tài khoản.", { exact: false }).waitFor({ timeout: 30000 });
@@ -246,7 +257,66 @@ test("fresh Basic checkout publishes the protected snapshot exactly once", { tim
     assert.ifError(preservedOrder.error);
     assert.deepEqual(preservedOrder.data, order.data);
     assert.equal((await admin.storage.from("invitation-assets").download(assetPath)).error, null);
-    console.log(`Published ${status.publicPath}; Basic 129000 VND; 90 days; duplicate confirmation was idempotent.`);
+
+    const publishIndependent = async (brideName, groomName, expectedSlug) => {
+      paid = false;
+      const notice = page.getByRole("button", { name: "Đóng thông báo" });
+      if (await notice.isVisible()) await notice.click();
+      await page.getByLabel("Tên cô dâu", { exact: true }).fill(brideName);
+      await page.getByLabel("Tên chú rể", { exact: true }).fill(groomName);
+      await page.getByRole("button", { name: "Xuất bản", exact: true }).click();
+      const dialog = page.locator(".publishing-dialog");
+      await dialog.getByRole("button", { name: "Xuất bản thiệp mới" }).click();
+      assert.equal(await dialog.getByLabel("Đường dẫn thiệp cưới").inputValue(), expectedSlug);
+      const button = dialog.getByRole("button", { name: "Thanh toán & Xuất bản" });
+      await button.waitFor({ state: "visible" });
+      await page.waitForFunction(() => {
+        const element = document.querySelector(".publishing-summary button");
+        return element && !element.disabled;
+      }, null, { timeout: 30000 });
+      await button.click();
+      const confirm = dialog.getByRole("button", { name: "Xác nhận chọn gói" });
+      if (await confirm.isVisible()) {
+        await confirm.click();
+        await button.click();
+      }
+      await dialog.getByRole("heading", { name: "Thanh toán thiệp cưới" }).waitFor({ timeout: 30000 });
+      paid = true;
+      await dialog.getByRole("heading", { name: "Thiệp cưới đã sẵn sàng!" }).waitFor({ timeout: 60000 });
+      const { data: publication, error } = await admin.from("invitation_publications").select("*")
+        .eq("invitation_id", saved.id).eq("slug", expectedSlug).single();
+      assert.ifError(error);
+      assert.equal(publication.owner_id, userId);
+      await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
+      return publication;
+    };
+    const suffix = randomUUID().slice(0, 8);
+    const first = await publishIndependent(`Anh ${suffix}`, "Nam", `anh-${suffix}-nam`);
+    const firstSnapshot = structuredClone(first.published_snapshot);
+    const second = await publishIndependent(`Binh ${suffix}`, "Hai", `binh-${suffix}-hai`);
+    assert.notEqual(first.id, second.id);
+    assert.notEqual(first.slug, second.slug);
+    const { data: reloadedFirst, error: firstError } = await admin.from("invitation_publications").select("*").eq("id", first.id).single();
+    assert.ifError(firstError);
+    assert.deepEqual(reloadedFirst.published_snapshot, firstSnapshot);
+    const { data: independentOrders, error: ordersError } = await admin.from("payment_orders")
+      .select("id,publication_id,status,fulfillment_status").in("publication_id", [first.id, second.id]);
+    assert.ifError(ordersError);
+    assert.equal(independentOrders.length, 2);
+    assert.ok(independentOrders.every((item) => item.status === "paid" && item.fulfillment_status === "completed"));
+    const { data: sourceRows, error: sourceError } = await admin.from("invitations").select("id").eq("owner_id", userId);
+    assert.ifError(sourceError);
+    assert.equal(sourceRows.length, 1);
+    for (const [publication, name] of [[first, `Anh ${suffix}`], [second, `Binh ${suffix}`]]) {
+      const guestContext = await browser.newContext();
+      const weddingPage = await guestContext.newPage();
+      const response = await weddingPage.goto(`${base}/w/${publication.slug}`);
+      assert.equal(response.status(), 200);
+      await weddingPage.getByRole("button", { name: "Mở thiệp cưới" }).click();
+      assert.ok((await weddingPage.locator("body").innerText()).includes(name));
+      await guestContext.close();
+    }
+    console.log(`Legacy ${status.publicPath}; independent /w/${first.slug} and /w/${second.slug}; two paid orders.`);
   } finally {
     await browser?.close();
     if (app && app.exitCode === null) {

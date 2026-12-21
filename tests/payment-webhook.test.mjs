@@ -73,7 +73,8 @@ function harness(options = {}) {
       if (running) return { status: "processing" };
       running = true;
       if (options.fulfillmentFailure) { order.fulfillment_status = "failed"; running = false; throw new Error("publishing failed"); }
-      await Promise.resolve();
+      if (options.fulfillmentDelay) await new Promise((resolve) => setTimeout(resolve, options.fulfillmentDelay));
+      else await Promise.resolve();
       order.fulfillment_status = "completed";
       order.fulfilled_at = "2026-12-11T00:00:00Z";
       publications++;
@@ -115,6 +116,17 @@ test("valid signed payment verifies provider status and acknowledges durable pro
   assert.equal(h.fulfillments.length, 1);
   assert.equal(h.publications, 1);
   assert.deepEqual([...h.events.values()].sort(), ["payment.verified", "payment.webhook"]);
+});
+
+test("concurrent duplicate success webhooks fulfill only one publication", async () => {
+  const h = harness({ fulfillmentDelay: 20 });
+  const payload = await signed();
+  const results = await Promise.all([h.post(request(payload)), h.post(request(payload))]);
+  assert.deepEqual(results.map((result) => result.status).sort(), [200, 503]);
+  assert.match(JSON.stringify(await Promise.all(results.map((result) => result.clone().json()))), /Fulfillment is pending/);
+  assert.equal(h.publications, 1);
+  assert.equal(h.fulfillments.length, 2);
+  assert.equal(h.writes.every((write) => write.eventKey === h.writes[0].eventKey), true);
 });
 
 test("invalid signatures and malformed payloads never query or write orders", async () => {

@@ -3,7 +3,7 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
 const viewports = [
   { name: "desktop", width: 1440, height: 960, edge: 24 },
   { name: "tablet", width: 820, height: 1024, edge: 24 },
-  { name: "mobile", width: 390, height: 844, edge: 16 },
+  { name: "mobile", width: 390, height: 844, edge: 12 },
 ] as const;
 
 async function expectCentered(dialog: Locator, page: Page, viewport: (typeof viewports)[number]) {
@@ -47,7 +47,21 @@ async function expectCentered(dialog: Locator, page: Page, viewport: (typeof vie
   }
 }
 
-test("Editor publishing opens, centers, closes and reopens without stale scroll locks", async ({ page }) => {
+test("Editor publishing opens, centers, closes and reopens without stale scroll locks", async ({ page, context, baseURL }) => {
+  test.skip(process.env.NEXT_PUBLIC_SUPABASE_URL !== "http://127.0.0.1:3197", "Requires the isolated local mock Supabase configuration.");
+  const owner = "11111111-1111-4111-8111-111111111111";
+  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const user = { id: owner, aud: "authenticated", role: "authenticated", user_metadata: {}, app_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
+  const token = `${encode({ alg: "HS256" })}.${encode({ sub: owner, exp: Math.floor(Date.now() / 1000) + 3600, role: "authenticated" })}.signature`;
+  const session = { access_token: token, refresh_token: "mock", expires_at: Math.floor(Date.now() / 1000) + 3600, token_type: "bearer", user };
+  await context.addCookies([{ name: "sb-127-auth-token", value: `base64-${encode(session)}`, url: baseURL }]);
+  await context.route("http://127.0.0.1:3197/**", (route) => {
+    const url = new URL(route.request().url());
+    const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET, POST, PATCH, OPTIONS" };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+    const result = url.pathname === "/auth/v1/user" ? user : url.pathname === "/rest/v1/rpc/check_wedding_slug_available" ? true : [];
+    return route.fulfill({ headers, json: result });
+  });
   const browserErrors: string[] = [];
   page.on("pageerror", (error) => browserErrors.push(error.message));
   page.on("console", (message) => {

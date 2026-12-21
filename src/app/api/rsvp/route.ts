@@ -25,11 +25,30 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Dịch vụ phản hồi chưa sẵn sàng." }, { status: 503 });
   }
   if (!allowed) return NextResponse.json({ error: "Bạn gửi quá nhanh. Vui lòng thử lại sau." }, { status: 429 });
-  const { error: submissionError } = await admin.rpc("submit_public_wedding_rsvp", {
-    p_slug: parsed.data.slug, p_full_name: parsed.data.fullName,
-    p_attending: parsed.data.attending, p_attendee_count: parsed.data.attendeeCount,
-    p_guest_side: parsed.data.guestSide, p_submission_key: parsed.data.submissionKey,
-  });
+  const { publicationId, eventResponses, ...legacyResponse } = parsed.data;
+  const { error: submissionError } = publicationId
+    ? await admin.rpc("submit_publication_wedding_rsvp", {
+      p_publication_id: publicationId,
+      p_slug: parsed.data.slug,
+      p_full_name: parsed.data.fullName,
+      p_attending: parsed.data.attending,
+      p_attendee_count: parsed.data.attendeeCount,
+      p_guest_side: parsed.data.guestSide,
+      p_submission_key: parsed.data.submissionKey,
+      p_event_responses: eventResponses ?? [],
+    })
+    : eventResponses !== undefined
+    ? await admin.rpc("submit_legacy_wedding_rsvp_with_ceremonies", {
+      p_slug: legacyResponse.slug, p_full_name: legacyResponse.fullName,
+      p_attending: legacyResponse.attending, p_attendee_count: legacyResponse.attendeeCount,
+      p_guest_side: legacyResponse.guestSide, p_submission_key: legacyResponse.submissionKey,
+      p_event_responses: eventResponses,
+    })
+    : await admin.rpc("submit_public_wedding_rsvp", {
+      p_slug: legacyResponse.slug, p_full_name: legacyResponse.fullName,
+      p_attending: legacyResponse.attending, p_attendee_count: legacyResponse.attendeeCount,
+      p_guest_side: legacyResponse.guestSide, p_submission_key: legacyResponse.submissionKey,
+    });
   if (submissionError) logRpcFailure("submission", submissionError.code);
   if (submissionError?.code === "P0002") return NextResponse.json({ error: "Thiệp chưa được xuất bản hoặc không còn khả dụng." }, { status: 404 });
   if (submissionError?.code === "22023") return NextResponse.json({ error: "Phản hồi không hợp lệ hoặc RSVP đã đóng." }, { status: 400 });

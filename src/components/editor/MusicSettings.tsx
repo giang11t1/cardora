@@ -85,7 +85,7 @@ export function MusicSettings({ value, onChange }: MusicSettingsProps) {
     try {
       const track = await localMusicRepository.upload(file, rights, replacement.current);
       if (!mounted.current) return;
-      setUploads((previous) => [...previous.filter((item) => item.id !== track.id), track]);
+      setUploads((previous) => [...previous.filter((item) => item.id !== replacement.current), track]);
       update({ trackId: track.id, enabled: true });
       setRights(false);
       setNotice("Đã lưu nhạc trên thiết bị này. Nhạc sẽ được tải lên khi bạn xuất bản thiệp.");

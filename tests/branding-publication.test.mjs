@@ -13,7 +13,7 @@ function harness(plan, removeBranding) {
   const row = { id: invitation, owner_id: owner, theme_configuration: { removeBranding } };
   let published = false;
   const chain = (result) => {
-    const query = { select: () => query, eq: () => query, gt: () => query, limit: async () => result, maybeSingle: async () => result };
+    const query = { select: () => query, eq: () => query, is: () => query, gt: () => query, limit: async () => result, maybeSingle: async () => result };
     return query;
   };
   const session = {
@@ -27,7 +27,7 @@ function harness(plan, removeBranding) {
   };
   const source = readFileSync(new URL("../src/app/api/invitations/[invitationId]/publish/route.ts", import.meta.url), "utf8");
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} };
+  const testModule = { exports: {} };
   const dependencies = {
     "next/server": { NextResponse: { json: (body, options) => ({ body, status: options?.status ?? 200 }) } },
     "next/cache": { revalidatePath: () => {} },
@@ -44,8 +44,8 @@ function harness(plan, removeBranding) {
   vm.runInThisContext(`(function(require,module,exports){${compiled}\n})`)((name) => {
     if (Object.hasOwn(dependencies, name)) return dependencies[name];
     throw new Error(`Unknown import ${name}`);
-  }, module, module.exports);
-  return { post: module.exports.POST, get published() { return published; } };
+  }, testModule, testModule.exports);
+  return { post: testModule.exports.POST, get published() { return published; } };
 }
 
 test("paid invitations cannot bypass fulfillment and republication using the development publisher", async () => {

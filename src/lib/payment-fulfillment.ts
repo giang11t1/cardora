@@ -8,6 +8,7 @@ import { getPaymentPlan } from "@/lib/payment-plans";
 import { createPublicInvitationSnapshot } from "@/lib/publication-snapshot";
 import { publishingValidationError } from "@/lib/publishing-validation";
 import { countInvitationImages, validateInvitationPlan } from "@/lib/invitation-requirements";
+import { fulfillPendingPaidPublication } from "@/lib/pending-publication-fulfillment";
 
 const uuid = z.string().uuid();
 const claimSchema = z.discriminatedUnion("status", [
@@ -44,6 +45,73 @@ export async function fulfillPayment(orderId: string): Promise<PaymentFulfillmen
   if (!uuid.safeParse(orderId).success) throw new PaymentFulfillmentError("not_found");
   const admin = adminSupabase();
   if (!admin) throw new PaymentFulfillmentError("unavailable");
+
+  const { data: rawOrder, error: orderError } = await admin.from("payment_orders")
+    .select("id, user_id, invitation_id, publication_id, plan_key, wedding_slug, upgrade_from_plan")
+    .eq("id", orderId).maybeSingle();
+  if (orderError) throw new PaymentFulfillmentError("unavailable");
+  const persistedOrder = z.object({
+    id: uuid, user_id: uuid, invitation_id: uuid, publication_id: uuid.nullable(),
+    plan_key: z.enum(["basic", "premium", "luxury"]), wedding_slug: z.string(),
+    upgrade_from_plan: z.enum(["basic", "premium", "luxury"]).nullable(),
+  }).safeParse(rawOrder);
+  if (!persistedOrder.success) throw new PaymentFulfillmentError("not_found");
+  const orderIdentity = persistedOrder.data;
+
+  if (orderIdentity.upgrade_from_plan) {
+    if (!orderIdentity.publication_id) throw new PaymentFulfillmentError("ineligible");
+    const { data, error } = await admin.rpc("fulfill_publication_upgrade", {
+      p_publication_id: orderIdentity.publication_id,
+      p_owner_id: orderIdentity.user_id,
+      p_order_id: orderIdentity.id,
+    });
+    if (error) {
+      if (error.code === "P0002") throw new PaymentFulfillmentError("not_found");
+      if (error.code === "23514") throw new PaymentFulfillmentError("ineligible");
+      throw new PaymentFulfillmentError("unavailable");
+    }
+    const outcome = z.object({
+      status: z.enum(["fulfilled", "already_fulfilled", "reconciliation_required"]),
+      publication_id: uuid,
+      payment_order_id: uuid,
+    }).safeParse(data);
+    if (!outcome.success || outcome.data.payment_order_id !== orderIdentity.id
+      || outcome.data.publication_id !== orderIdentity.publication_id
+      || outcome.data.status === "reconciliation_required") {
+      throw new PaymentFulfillmentError("ineligible");
+    }
+    return { orderId, status: "completed", slug: orderIdentity.wedding_slug };
+  }
+
+  const { data: rawOperation, error: operationError } = await admin.from("pending_publication_operations")
+    .select("id, owner_id, invitation_id, slug, plan_key, publication_id, status")
+    .eq("payment_order_id", orderId).maybeSingle();
+  if (operationError) throw new PaymentFulfillmentError("unavailable");
+  if (rawOperation) {
+    const operation = z.object({
+      id: uuid, owner_id: uuid, invitation_id: uuid, slug: z.string(),
+      plan_key: z.enum(["basic", "premium", "luxury"]),
+      publication_id: uuid.nullable(), status: z.enum(["reserved", "expired", "released", "consumed"]),
+    }).safeParse(rawOperation);
+    if (!operation.success || operation.data.owner_id !== orderIdentity.user_id
+      || operation.data.invitation_id !== orderIdentity.invitation_id
+      || operation.data.slug !== orderIdentity.wedding_slug
+      || operation.data.plan_key !== orderIdentity.plan_key
+      || (orderIdentity.publication_id !== null && (operation.data.status !== "consumed"
+        || operation.data.publication_id !== orderIdentity.publication_id))) {
+      throw new PaymentFulfillmentError("ineligible");
+    }
+    try {
+      const result = await fulfillPendingPaidPublication(operation.data.id, orderId);
+      if (orderIdentity.publication_id && result.publication_id !== orderIdentity.publication_id) {
+        throw new PaymentFulfillmentError("ineligible");
+      }
+      return { orderId, status: "completed", slug: result.slug };
+    } catch (error) {
+      if (error instanceof PaymentFulfillmentError) throw error;
+      throw new PaymentFulfillmentError("unavailable");
+    }
+  }
 
   const confirmedCompletion = async (): Promise<PaymentFulfillmentResult | null> => {
     const { data, error } = await admin.from("payment_orders").select("user_id").eq("id", orderId).maybeSingle();

@@ -21,7 +21,7 @@ export const weddingDataSchema = z.object({
   gallery: z.array(z.object({ src: z.string(), alt: z.string() })),
   theme: z.object({ accent: z.string().regex(/^#[\da-f]{6}$/i), background: z.string(), text: z.string() }),
   music: z.object({ enabled: z.boolean(), title: z.string(), source: z.string() }),
-  rsvp: z.object({ enabled: z.boolean(), maxGuests: z.number(), deadline: z.string().datetime({ offset: true }) }),
+  rsvp: z.object({ enabled: z.boolean(), maxGuests: z.number(), deadline: z.string().datetime({ offset: true }), ceremonySelectionEnabled: z.boolean().optional() }),
   guestbook: z.object({ enabled: z.boolean(), entries: z.array(z.object({ id: z.string(), name: z.string(), message: z.string() })) }),
   gift: z.object({ enabled: z.boolean(), message: z.string(), qrPayload: z.string(), demo: z.boolean(), recipients: giftRecipientsSchema.optional() }),
   sections: visibility,

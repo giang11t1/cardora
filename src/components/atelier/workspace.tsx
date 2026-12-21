@@ -19,7 +19,7 @@ import { Logo } from "../logo";
 import { QuickImages } from "./quick-images";
 import { PublishingDialog } from "./publishing-dialog";
 import { RepublishingDialog } from "./republishing-dialog";
-import { editorPublicationLabel, publicationStateSchema, republicationResultSchema, type InvitationPublicationState, type RepublicationResult } from "@/lib/invitation-publication";
+import { publicationStateSchema, republicationResultSchema, type InvitationPublicationState, type RepublicationResult } from "@/lib/invitation-publication";
 import { scrollToGalleryImage, useGallerySelection } from "./gallery-selection";
 import { invitationImageKey, invitationImageOverridesSchema, invitationImages } from "@/lib/invitation-images";
 import { localizeDefaultDocument, localizeDefaultWedding } from "@/lib/i18n/default-wedding";
@@ -49,7 +49,7 @@ import { EditorAccountMenu } from "../auth/EditorAccountMenu";
 import { MinimumPlanIndicator, useMinimumPlan } from "./MinimumPlanIndicator";
 import { giftPublicationError } from "@/lib/invitation-requirements";
 import { useInitialEditorState } from "./use-initial-editor-state";
-import { beginCheckout, type CheckoutStage } from "@/lib/payment-checkout-browser";
+import { beginPublicationCheckout, type CheckoutStage } from "@/lib/payment-checkout-browser";
 import type { PaymentPlanKey } from "@/lib/payment-plans";
 import type { WeddingDraft } from "@/lib/wedding-draft-schema";
 import { publishLoginUrl, publishSession } from "@/lib/publish-auth";
@@ -60,6 +60,7 @@ import { ImageAdjustment, imageAdjustmentTarget, type ImageAdjustmentTarget } fr
 import type { ImageTouchPoint } from "@/lib/image-touch-gestures";
 import { usePanelViewport } from "./use-panel-viewport";
 import { uploadInvitationImage } from "@/lib/image-storage-upload";
+import { uploadInvitationMusic } from "@/lib/music-storage-upload";
 
 const MOBILE_VIEWPORT_WIDTH = 390;
 const MOBILE_PREVIEW_WIDTH = 460;
@@ -131,6 +132,8 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
   const dragStart = useRef<number | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [hasPublications, setHasPublications] = useState(false);
+  const [legacyUpdate, setLegacyUpdate] = useState(false);
   const [publishingInvitationId, setPublishingInvitationId] = useState<string | undefined>();
   const [publication, setPublication] = useState<InvitationPublicationState | null>(null);
   const [publicationLoading, setPublicationLoading] = useState(!!cloud);
@@ -551,20 +554,6 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     try { return await pending; }
     finally { if (activeSave.current === pending) activeSave.current = null; }
   };
-  const publishInvitation = async (slug: string) => {
-    if (publishingInFlight.current) throw new Error("Thiệp đang được xuất bản.");
-    publishingInFlight.current = true;
-    setSaveStatus("publishing");
-    try {
-      if (!(await saveInvitation(true))) throw new Error("Không thể lưu bản nháp trước khi xuất bản. Hãy thử lại.");
-      await publishSavedInvitation(slug);
-    } catch (failure) {
-      setSaveStatus(syncedVersion.current === changeVersion.current ? "saved" : "unsynced");
-      throw failure;
-    } finally { publishingInFlight.current = false; }
-    suspendAllMusic();
-    router.push("/thiep-cua-toi");
-  };
   const uploadSavedInvitationAssets = async (expectedUpdatedAt?: string) => {
     const identityValue = identity.current;
     const client = browserSupabase();
@@ -593,12 +582,6 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     if (error || !row) throw new Error("Không đọc được bản nháp đã lưu. Hãy lưu lại rồi thử xuất bản.");
     if (expectedUpdatedAt && row.updated_at !== expectedUpdatedAt) throw new Error("Thiệp đã thay đổi ở nơi khác. Hãy mở lại và lưu trước khi thanh toán.");
     const pathMap: Record<string, string> = {};
-    const upload = async (blob: Blob, ext: string, contentType: string, metadata?: Record<string, string>) => {
-      const path = `${identityValue.ownerId}/${identityValue.id}/${crypto.randomUUID()}.${ext}`;
-      const result = await client.storage.from("invitation-assets").upload(path, blob, { contentType, upsert: false, ...(metadata ? { metadata } : {}) });
-      if (result.error) throw new Error("Không đồng bộ được ảnh hoặc nhạc. Hãy thử lại.");
-      return path;
-    };
     const localAssets = new Set<string>();
     const findAssets = (value: unknown) => {
       if (typeof value === "string" && /^(?:local-image|local):[0-9a-f-]{36}$/.test(value)) localAssets.add(value);
@@ -617,31 +600,10 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
         const local = await localMusicRepository.get(assetId);
         if (!local) throw new Error("Không tìm thấy nhạc tải lên trên thiết bị này.");
         if (local.track.rightsConfirmed !== true && local.track.license !== "Người tải lên xác nhận có quyền sử dụng") throw new Error("Hãy xác nhận quyền sử dụng và tải lại tệp nhạc.");
-        pathMap[assetId] = await upload(local.blob, local.blob.type === "audio/wav" ? "wav" : local.blob.type === "audio/ogg" ? "ogg" : local.blob.type === "audio/mp4" ? "m4a" : "mp3", local.blob.type, { rights_confirmed: "true" });
+        pathMap[assetId] = await uploadInvitationMusic(client, identityValue.ownerId, identityValue.id, assetId, local.blob);
       }
     }
     return { invitationId: identityValue.id, assetMap: pathMap };
-  };
-  const publishSavedInvitation = async (slug: string) => {
-    const giftError = giftPublicationError({ template_id: template.slug, content: { wedding: legacyData }, theme_configuration: presentation.value });
-    if (giftError) throw new Error(giftError);
-    const { invitationId, assetMap } = await uploadSavedInvitationAssets();
-    let response: Response;
-    try {
-      response = await fetch(`/api/invitations/${invitationId}/publish`, {
-        method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug, assetMap }),
-      });
-    } catch {
-      throw new Error("Không kết nối được với dịch vụ xuất bản. Bản nháp đã lưu vẫn được giữ nguyên.");
-    }
-    if (!response.ok) {
-      if (response.status === 409) throw new Error("Đường dẫn này vừa được sử dụng. Hãy chọn đường dẫn khác.");
-      if (response.status === 400 || response.status === 422) throw new Error("Thiệp chưa đủ điều kiện xuất bản. Hãy kiểm tra nội dung và các tệp đã tải lên.");
-      if (response.status === 401 || response.status === 403) throw new Error("Tài khoản chưa được cấp quyền xuất bản thiệp này.");
-      if (response.status === 404) throw new Error("Không tìm thấy bản nháp thuộc tài khoản của bạn.");
-      throw new Error("Máy chủ chưa thể xuất bản thiệp. Dữ liệu đã lưu vẫn được giữ nguyên; hãy thử lại sau.");
-    }
-    invalidateInvitationDashboard(identity.current?.ownerId);
   };
   const checkoutInvitation = async (plan: PaymentPlanKey, slug: string, onStage: (stage: CheckoutStage) => void, resumeOnly = false, bilingual = false) => {
     if (!resumeOnly) {
@@ -661,7 +623,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     };
     publishingInFlight.current = true;
     try {
-      return await beginCheckout({
+      return await beginPublicationCheckout({
         invitationId: identity.current.id, plan, slug, expectedUpdatedAt, resumeOnly, bilingual,
         onStage: (stage) => { if (!resumeOnly && (stage === "preparing" || stage === "creating")) assertUnchanged(); onStage(stage); },
         uploadAssets: async () => { assertUnchanged(); const assets = await uploadSavedInvitationAssets(expectedUpdatedAt); assertUnchanged(); return assets.assetMap; },
@@ -745,8 +707,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (!beforeNavigate()) event.preventDefault();
   };
-  const openPublish = (state = publication) => {
-    if (state?.expired) { setNotice("Thiệp mời đã hết thời hạn hiển thị"); return; }
+  const openPublish = () => {
     if (!saveName()) return;
     if (!flushLocalDraft()) { chooseTool("details"); setNotice("Thông tin chưa hợp lệ hoặc không lưu được trên thiết bị."); return; }
     const error = publishingValidationError(draft.value, [draft.error, artwork.error, presentation.error, projectName.error], name);
@@ -755,10 +716,22 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
       return;
     }
     setPublishingInvitationId(identity.current?.id ?? cloud?.id);
+    setLegacyUpdate(false);
     setPublishing(true);
   };
   const publishClickInFlight = useRef(false);
   const resumeStarted = useRef(false);
+  const loadPublicationChoices = async () => {
+    const state = await refreshPublication();
+    const invitationId = identity.current?.id ?? cloud?.id;
+    if (!invitationId) { setHasPublications(false); return; }
+    const response = await fetch(`/api/invitations/${invitationId}/publications`, { cache: "no-store" });
+    if (!response.ok) throw new Error("Không tải được các thiệp đã xuất bản.");
+    const result: unknown = await response.json();
+    if (!result || typeof result !== "object" || !("invitationId" in result) || result.invitationId !== invitationId
+      || !("publications" in result) || !Array.isArray(result.publications)) throw new Error("Không tải được các thiệp đã xuất bản.");
+    setHasPublications(result.publications.length > 0 || state?.status === "published");
+  };
   useEffect(() => {
     if (!cloud || !storageId) return;
     try {
@@ -769,9 +742,9 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     }
   }, [cloud, storageId, saveStatus]);
   const resumePublish = useRef<() => Promise<void>>(async () => {});
-  const resumeActions = useRef({ save: () => saveInvitation(true), open: openPublish });
+  const resumeActions = useRef({ save: () => saveInvitation(true), load: loadPublicationChoices, open: openPublish });
   useLayoutEffect(() => {
-    resumeActions.current = { save: () => saveInvitation(true), open: openPublish };
+    resumeActions.current = { save: () => saveInvitation(true), load: loadPublicationChoices, open: openPublish };
     resumePublish.current = async () => {
       for (let attempt = 0; ; attempt++) {
         try {
@@ -786,6 +759,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
       url.searchParams.delete("publish");
       url.searchParams.delete("localDraft");
       window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+      await resumeActions.current.load();
       resumeActions.current.open();
     };
   });
@@ -829,7 +803,10 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
         suspendAllMusic();
         router.push(publishLoginUrl(`${editor.pathname}${editor.search}${editor.hash}`));
       } else {
-        try { openPublish(await refreshPublication() ?? publication); }
+        try {
+          await loadPublicationChoices();
+          openPublish();
+        }
         catch (error) { setNotice(error instanceof Error ? error.message : "Không tải được trạng thái xuất bản."); }
       }
     } finally { publishClickInFlight.current = false; }
@@ -845,21 +822,17 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
         <HeaderLanguageSwitcher editor />
         <div className="editor-secondary-actions">
           <button type="button" className="editor-plain-button" aria-label={t("Lưu bản nháp")} disabled={saveStatus === "saving" || saveStatus === "publishing"} onClick={() => void saveInvitation()}><T text={"Lưu bản nháp"} /></button>
-          {publication?.status === "published" && publication.paid && !publication.expired && <button type="button" className="editor-plain-button editor-republication-button" aria-label={t("Cập nhật đường dẫn")}
-            disabled={saveStatus === "publishing"} onClick={() => void requestPublish()}><T text={"Cập nhật đường dẫn"} /></button>}
+          {publication?.status === "published" && publication.paid && !publication.expired && <button type="button" className="editor-plain-button editor-republication-button" aria-label={t("Cập nhật thiệp cưới")}
+            disabled={saveStatus === "publishing"} onClick={() => void requestPublish()}><T text={"Cập nhật thiệp cưới"} /></button>}
           <EditorAccountMenu returnTo={returnTo} beforeNavigate={beforeNavigate} />
         </div>
         <Link href={demoHref} target="_blank" aria-label={t("Xem trước")} className="editor-preview-button" onClick={(event) => { if (!flushLocalDraft()) { event.preventDefault(); chooseTool("details"); setNotice("Thông tin chưa hợp lệ hoặc không lưu được trên thiết bị."); } }}><Eye size={17} /> <span><T text={"Xem trước"} /></span></Link>
         <MinimumPlanIndicator result={minimumPlan} />
-        <button type="button" className="editor-publish-button" disabled={publicationLoading || saveStatus === "publishing" || publication?.expired}
-          onClick={() => {
-            if (editorPublicationLabel(publication, hasLocalChanges, false) === "Xem thiệp cưới" && publication?.slug) {
-              window.open(`/w/${publication.slug}`, "_blank", "noopener,noreferrer");
-            } else void requestPublish();
-          }}>{t(editorPublicationLabel(publication, hasLocalChanges, saveStatus === "publishing"))}</button>
+        <button type="button" className="editor-publish-button" title={hasLocalChanges ? t("Có thay đổi mới chưa lưu vào tài khoản. Bản nháp vẫn được giữ trên thiết bị.") : undefined} disabled={publicationLoading || saveStatus === "publishing"}
+          onClick={() => void requestPublish()}>{t(saveStatus === "publishing" ? "Đang xuất bản..." : "Xuất bản")}</button>
         <details className="editor-mobile-more" onKeyDown={(event) => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}><summary aria-label={t("Thao tác khác")}><MoreHorizontal size={20} /></summary><div>
           <button type="button" disabled={saveStatus === "saving" || saveStatus === "publishing"} onClick={(event) => { event.currentTarget.closest("details")!.open = false; void saveInvitation(); }}><T text={"Lưu bản nháp"} /></button>
-          {publication?.status === "published" && publication.paid && !publication.expired && <button type="button" disabled={saveStatus === "publishing"} onClick={(event) => { event.currentTarget.closest("details")!.open = false; void requestPublish(); }}><T text={"Cập nhật đường dẫn"} /></button>}
+          {publication?.status === "published" && publication.paid && !publication.expired && <button type="button" disabled={saveStatus === "publishing"} onClick={(event) => { event.currentTarget.closest("details")!.open = false; void requestPublish(); }}><T text={"Cập nhật thiệp cưới"} /></button>}
           <EditorAccountMenu returnTo={returnTo} beforeNavigate={beforeNavigate} />
         </div></details>
       </div>
@@ -912,10 +885,13 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
         return replaceCurrent.current(id, src);
       });
     }} />
-    {publishing && (publication?.status === "published" && publication.paid
+    {publishing && (legacyUpdate && publication?.status === "published" && publication.paid
       ? <RepublishingDialog publication={publication} onPublish={republishInvitation} onClose={() => setPublishing(false)} />
-      : <PublishingDialog requirements={minimumPlan} brideName={data.couple.bride.name} groomName={data.couple.groom.name} invitationId={publishingInvitationId} localDraftKey={storageId ?? template.slug} onPublish={publishInvitation} onCheckout={checkoutInvitation}
-        onPublished={() => { invalidateInvitationDashboard(identity.current?.ownerId); void refreshPublication(undefined, true).catch((error) => setNotice(error instanceof Error ? error.message : "Không tải được trạng thái xuất bản.")); }}
+      : <PublishingDialog independent hasPublications={hasPublications} onLegacyUpdate={publication?.status === "published" && publication.paid && !publication.expired ? () => setLegacyUpdate(true) : undefined}
+        requirements={minimumPlan} brideName={data.couple.bride.name} groomName={data.couple.groom.name} invitationId={publishingInvitationId} localDraftKey={storageId ?? template.slug} onCheckout={checkoutInvitation}
+        onPublished={() => { invalidateInvitationDashboard(identity.current?.ownerId); setHasPublications(true);
+          window.dispatchEvent(new CustomEvent("cardora:publications-updated", { detail: identity.current?.id }));
+          void refreshPublication(undefined, true).catch((error) => setNotice(error instanceof Error ? error.message : "Không tải được trạng thái xuất bản.")); }}
         onClose={() => setPublishing(false)} />)}
   </main>;
 }

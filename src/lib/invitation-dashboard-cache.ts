@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { browserSupabase } from "@/lib/supabase/browser";
 import { lifecycleSchema, type InvitationLifecycle } from "@/lib/invitation-lifecycle";
+import { dashboardPublicationSchema, type DashboardPublication } from "@/lib/invitation-dashboard-publications";
 
 export const invitationDashboardSchema = z.object({
   id: z.string().uuid(), title: z.string(), template_id: z.string(),
@@ -18,7 +19,7 @@ export const invitationDashboardSchema = z.object({
 });
 
 export type DashboardInvitation = z.infer<typeof invitationDashboardSchema>;
-type DashboardData = { items: DashboardInvitation[]; lifecycle: InvitationLifecycle[]; serverTime: number; receivedAt: number };
+type DashboardData = { items: DashboardInvitation[]; lifecycle: InvitationLifecycle[]; publications: DashboardPublication[]; serverTime: number; receivedAt: number };
 type DashboardView = { filter: "all" | "draft" | "published" | "expired"; search: string; sort: "updated" | "created" | "name"; scrollY: number };
 type Cache = { ownerId: string; data: DashboardData | null; view: DashboardView; dirty: boolean; revision: number; request: Promise<void> | null };
 let cache: Cache | null = null;
@@ -50,6 +51,7 @@ export function updateDashboardInvitation(ownerId: string, id: string, change: {
       ? entry.data.items.map((item) => item.id === id ? { ...item, title: change.title, updated_at: change.updatedAt } : item)
       : entry.data.items.filter((item) => item.id !== id),
     lifecycle: change ? entry.data.lifecycle : entry.data.lifecycle.filter((item) => item.invitationId !== id),
+    publications: change ? entry.data.publications : entry.data.publications.filter((item) => item.invitation_id !== id),
   };
   invalidateInvitationDashboard(ownerId);
 }
@@ -91,15 +93,16 @@ export async function refreshInvitationDashboard(entry: Cache): Promise<void> {
       const parsed = z.array(invitationDashboardSchema).safeParse(data);
       if (!parsed.success) throw new Error("Dữ liệu thiệp không hợp lệ. Hãy liên hệ hỗ trợ.");
       if (!entry.data && cache === entry && revision === entry.revision) {
-        entry.data = { items: parsed.data, lifecycle: [], serverTime: Date.now(), receivedAt: performance.now() };
+        entry.data = { items: parsed.data, lifecycle: [], publications: [], serverTime: Date.now(), receivedAt: performance.now() };
         notify();
       }
       const response = await fetch("/api/invitations/lifecycle", { cache: "no-store" });
       if (!response.ok) throw new Error("Không tải được thông tin gói thiệp. Hãy thử lại.");
-      const lifecycle = z.object({ serverTime: z.number().finite(), invitations: z.array(lifecycleSchema) }).safeParse(await response.json());
-      if (!lifecycle.success || parsed.data.some((item) => !lifecycle.data.invitations.some((itemLifecycle) => itemLifecycle.invitationId === item.id))) throw new Error("Thông tin gói thiệp không hợp lệ. Hãy tải lại.");
+      const lifecycle = z.object({ serverTime: z.number().finite(), invitations: z.array(lifecycleSchema), publications: z.array(dashboardPublicationSchema) }).safeParse(await response.json());
+      if (!lifecycle.success || parsed.data.some((item) => !lifecycle.data.invitations.some((itemLifecycle) => itemLifecycle.invitationId === item.id))
+        || lifecycle.data.publications.some((item) => !parsed.data.some((invitation) => invitation.id === item.invitation_id))) throw new Error("Thông tin gói thiệp không hợp lệ. Hãy tải lại.");
       if (cache === entry && revision === entry.revision) {
-        entry.data = { items: parsed.data, lifecycle: lifecycle.data.invitations, serverTime: lifecycle.data.serverTime, receivedAt: performance.now() };
+        entry.data = { items: parsed.data, lifecycle: lifecycle.data.invitations, publications: lifecycle.data.publications, serverTime: lifecycle.data.serverTime, receivedAt: performance.now() };
         entry.dirty = false;
         notify();
       }

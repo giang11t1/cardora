@@ -2,7 +2,11 @@ import { z } from "zod";
 import { authorizePayment } from "@/lib/payment-authorization";
 import { createPreparedCheckout, PaymentCheckoutError } from "@/lib/payment-checkout";
 
-const schema = z.object({ preparationId: z.string().uuid() }).strict();
+const schema = z.union([
+  z.object({ preparationId: z.string().uuid() }).strict(),
+  z.object({ operationId: z.string().uuid() }).strict(),
+  z.object({ orderId: z.string().uuid() }).strict(),
+]);
 const headers = { "Cache-Control": "no-store" };
 
 export async function POST(request: Request) {
@@ -25,7 +29,9 @@ export async function POST(request: Request) {
   const parsed = schema.safeParse(body);
   if (!parsed.success) return Response.json({ error: "Invalid request." }, { status: 400, headers });
   try {
-    const result = await createPreparedCheckout(parsed.data.preparationId, authorization.user.id);
+    const checkoutId = "preparationId" in parsed.data ? parsed.data.preparationId
+      : "operationId" in parsed.data ? parsed.data.operationId : parsed.data.orderId;
+    const result = await createPreparedCheckout(checkoutId, authorization.user.id);
     return Response.json(result, { headers });
   } catch (error) {
     if (error instanceof PaymentCheckoutError) {

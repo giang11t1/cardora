@@ -27,7 +27,7 @@ export interface WeddingData {
   gallery: { src: string; alt: string }[];
   theme: { accent: string; background: string; text: string };
   music: { enabled: boolean; title: string; source: "original-demo" | string };
-  rsvp: { enabled: boolean; maxGuests: number; deadline: string };
+  rsvp: { enabled: boolean; maxGuests: number; deadline: string; ceremonySelectionEnabled?: boolean };
   guestbook: { enabled: boolean; entries: { id: string; name: string; message: string }[] };
   gift: { enabled: boolean; message: string; qrPayload: string; demo: boolean; recipients?: { bride: GiftRecipient; groom: GiftRecipient } };
   sections: Record<WeddingSection, boolean>;

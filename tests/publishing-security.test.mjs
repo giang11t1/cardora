@@ -46,6 +46,33 @@ test("public snapshots use the wedding allowlist, disable guest flows, and prese
   assert.equal(serialized.includes(imagePathA), true);
 });
 
+test("independent publication snapshots preserve only configured guestbook features and never source entries", () => {
+  const wedding = projectPublicWedding({
+    couple: { bride: {}, groom: {} }, events: [], loveStory: [], gallery: [], theme: {}, music: {},
+    rsvp: { enabled: true, maxGuests: 4, deadline: "2027-01-01T00:00:00Z" },
+    guestbook: { enabled: true, entries: [{ id: "private", name: "Private", message: "Must not publish" }] },
+    gift: {}, sections: { rsvp: true, guestbook: true },
+  }, "publication-a", true);
+  const presentation = projectPublicPresentation({
+    effects: { guestbook: true },
+    liveWishes: { guestbookEnabled: true, enabled: true, allowSubmissions: true },
+  }, true);
+  assert.deepEqual(wedding.guestbook, { enabled: true, entries: [] });
+  assert.equal(wedding.sections.guestbook, true);
+  assert.equal(presentation.effects.guestbook, true);
+  assert.deepEqual(presentation.liveWishes, { guestbookEnabled: true, enabled: true, allowSubmissions: true });
+  assert.equal(JSON.stringify({ wedding, presentation }).includes("Must not publish"), false);
+});
+
+test("public projections preserve explicit RSVP ceremony settings without inventing legacy defaults", () => {
+  const source = { couple: { bride: {}, groom: {} }, rsvp: { enabled: true, maxGuests: 4, deadline: "2099-01-01T00:00:00Z", ceremonySelectionEnabled: true } };
+  assert.equal(projectPublicWedding(source, "id", true).rsvp.ceremonySelectionEnabled, true);
+  assert.equal(projectPublicWedding(source, "id", false).rsvp.ceremonySelectionEnabled, undefined);
+  assert.equal(projectPublicWedding({ ...source, rsvp: { enabled: true } }, "id", true).rsvp.ceremonySelectionEnabled, undefined);
+  assert.equal(projectPublicPresentation({ rsvpCeremonySelectionEnabled: false }, true).rsvpCeremonySelectionEnabled, false);
+  assert.equal(projectPublicPresentation({ rsvpCeremonySelectionEnabled: true }, true).rsvpCeremonySelectionEnabled, true);
+  assert.equal(projectPublicPresentation({ textFields: { "rsvp:deadline": "2099-01-01T00:00:00Z" } }, true).textFields["rsvp:deadline"], "2099-01-01T00:00:00Z");
+});
 test("Account A cannot map Account B's invitation asset into a publication", () => {
   assert.throws(() => validateAssetMap({ "local-image:eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee": imagePathB }, ownerA, invitationA));
   assert.throws(() => validateAssetMap({ "local-image:eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee": imagePathA }, ownerA, invitationB));

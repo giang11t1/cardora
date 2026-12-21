@@ -8,19 +8,26 @@ import { z } from "zod";
 class PaymentPreparationError extends Error {
   constructor(code, message, options, details) { super(message); this.code = code; this.details = details; }
 }
+class PublicationPaymentPreparationError extends Error {
+  constructor(code, details) { super(code); this.code = code; this.details = details; }
+}
 
-function route(preparePayment) {
+function route(preparePayment, preparePublicationPayment = async () => { throw new Error("Unexpected publication preparation"); },
+  preparePublicationUpgrade = async () => { throw new Error("Unexpected upgrade preparation"); }) {
   const source = readFileSync(new URL("../src/app/api/payments/prepare/route.ts", import.meta.url), "utf8");
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} };
+  const testModule = { exports: {} };
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`)(
     (name) => {
       if (name === "zod") return { z };
       if (name === "@/lib/payment-preparation") return { preparePayment, PaymentPreparationError };
+      if (name === "@/lib/payment-publication-preparation") {
+        return { preparePublicationPayment, preparePublicationUpgrade, PublicationPaymentPreparationError };
+      }
       throw new Error(`Unexpected dependency ${name}`);
-    }, module, module.exports,
+    }, testModule, testModule.exports,
   );
-  return module.exports.POST;
+  return testModule.exports.POST;
 }
 
 const input = { invitationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", plan: "basic", slug: "our-wedding", assetMap: { "local-image:test": "private-path" }, expectedUpdatedAt: "2026-01-01T00:00:00Z" };
@@ -31,6 +38,55 @@ function request(body, options = {}) {
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
+
+test("prepares independent publications using the explicit operation type", async () => {
+  let received;
+  const post = route(async () => { throw new Error("legacy path used"); }, async (value) => {
+    received = value;
+    return { id: "operation-id", plan: "premium", amount: 249000, currency: "VND", slug: "second-day", expiresAt: "tomorrow" };
+  });
+  const result = await post(request({ ...input, operationType: "publication" }));
+  assert.equal(result.status, 201);
+  assert.deepEqual(received, input);
+  assert.deepEqual(await result.json(), {
+    operationId: "operation-id", operationType: "publication", planKey: "premium",
+    amount: 249000, currency: "VND", weddingSlug: "second-day", expiresAt: "tomorrow",
+  });
+});
+
+test("prepares upgrades with publication identity and server-authorized amount", async () => {
+  let received;
+  const publicationId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const post = route(async () => { throw new Error("legacy path used"); }, undefined, async (value) => {
+    received = value;
+    return { id: "order-id", plan: "luxury", amount: 100000, currency: "VND", slug: "first-day", expiresAt: "tomorrow" };
+  });
+  const result = await post(request({ operationType: "upgrade", publicationId, targetPlan: "luxury" }));
+  assert.equal(result.status, 201);
+  assert.deepEqual(received, { publicationId, targetPlan: "luxury" });
+  assert.deepEqual(await result.json(), {
+    orderId: "order-id", operationType: "upgrade", planKey: "luxury",
+    amount: 100000, currency: "VND", weddingSlug: "first-day", expiresAt: "tomorrow",
+  });
+});
+
+test("bilingual publication preparation requires Luxury before creating an operation", async () => {
+  const details = {
+    selectedPlan: "basic", minimumPlan: "luxury", requiredAmount: 349000, imageCount: 0,
+    upgradeReasons: [{ kind: "module", id: "bilingualInvitation", minimumPlan: "luxury" }],
+  };
+  let calls = 0;
+  const post = route(async () => {}, async () => {
+    calls++;
+    throw new PublicationPaymentPreparationError("plan_upgrade_required", details);
+  });
+  const result = await post(request({ ...input, operationType: "publication", bilingual: true }));
+  assert.equal(result.status, 422);
+  assert.equal(calls, 1);
+  assert.deepEqual(await result.json(), {
+    code: "PLAN_UPGRADE_REQUIRED", error: "Bilingual publishing requires Luxury.", ...details,
+  });
+});
 
 test("returns only public preparation fields from the authenticated service", async () => {
   let received;

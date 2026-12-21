@@ -6,6 +6,8 @@ const owner = "11111111-1111-4111-8111-111111111111";
 const other = "22222222-2222-4222-8222-222222222222";
 const invitation = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const otherInvitation = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+const publication = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const sibling = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const user = { id: owner, aud: "authenticated", role: "authenticated", email: "mai@example.test", user_metadata: {}, app_metadata: {}, created_at: "2026-01-01T00:00:00Z" };
 const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
 const token = `${encode({ alg: "HS256", typ: "JWT" })}.${encode({ sub: owner, exp: Math.floor(Date.now() / 1000) + 3600, role: "authenticated" })}.signature`;
@@ -17,8 +19,12 @@ test.describe("customer payment history", () => {
   let fail = false;
   let invitationStatus = "published";
   let cover: string | null = "/images/couple.jpg";
+  let publicationExpiry = "2099-02-01T00:00:00Z";
   let names: { groomName: string; brideName: string } | undefined;
   const orders = Array.from({ length: 12 }, (_, index) => ({
+    id: `00000000-0000-4000-8000-${String(index + 1).padStart(12, "0")}`,
+    publication_id: index === 1 ? publication : null as string | null,
+    wedding_slug: index === 1 ? "mai-wedding" : `wedding-${index}`,
     user_id: owner, invitation_id: invitation, provider_order_code: 1000 + index,
     plan_key: index === 1 ? "premium" : "basic", amount: index === 1 ? 199000 : 99000,
     created_at: `2026-01-${String(index + 1).padStart(2, "0")}T00:00:00Z`,
@@ -54,13 +60,34 @@ test.describe("customer payment history", () => {
         response.end(JSON.stringify(rows.filter((item) => ownerFilter === `eq.${item.owner_id}`)));
         return;
       }
+      if (url.pathname === "/rest/v1/invitation_publications") {
+        const ownerFilter = url.searchParams.get("owner_id");
+        filters.push(ownerFilter ?? "");
+        const rows = [publication, sibling].map((id, index) => ({
+          id, invitation_id: invitation, owner_id: owner, slug: index ? "sibling-wedding" : "mai-wedding",
+          legacy: false, status: "published", template_id: "hy-su", published_at: "2026-02-01T00:00:00Z",
+          expires_at: index ? "2099-02-01T00:00:00Z" : publicationExpiry,
+          published_snapshot: { title: index ? "Sibling title" : "Thiệp Mai", content: { images: cover ? { hero: cover } : {}, draft: names }, theme_configuration: {} },
+        }));
+        const ids = url.searchParams.get("id") ?? "";
+        response.end(JSON.stringify(rows.filter((item) => ownerFilter === `eq.${item.owner_id}` && ids.includes(item.id))));
+        return;
+      }
+      if (url.pathname === "/rest/v1/invitation_publication_entitlements") {
+        const ownerFilter = url.searchParams.get("owner_id");
+        filters.push(ownerFilter ?? "");
+        response.end(JSON.stringify(ownerFilter === `eq.${owner}` ? [publication, sibling].map((id) => ({
+          invitation_id: invitation, publication_id: id, status: "active", expires_at: "2099-02-01T00:00:00Z", source: "payment",
+        })) : []));
+        return;
+      }
       response.writeHead(404).end("{}");
     });
     await new Promise<void>((resolve, reject) => { server.once("error", reject); server.listen(3197, "127.0.0.1", resolve); });
   });
   test.afterAll(async () => { if (server) await new Promise<void>((resolve) => server.close(() => resolve())); });
   test.beforeEach(async ({ context, baseURL }) => {
-    fail = false; filters = []; invitationStatus = "published"; cover = "/images/couple.jpg"; names = undefined;
+    fail = false; filters = []; invitationStatus = "published"; cover = "/images/couple.jpg"; publicationExpiry = "2099-02-01T00:00:00Z"; names = undefined;
     await context.addCookies([{ name: "sb-127-auth-token", value: `base64-${encode(session)}`, url: baseURL }]);
   });
 
@@ -90,6 +117,27 @@ test.describe("customer payment history", () => {
     expect((await page.request.get("/api/payment-history?status=unknown")).status()).toBe(400);
     await context.clearCookies();
     expect((await page.request.get("/api/payment-history")).status()).toBe(401);
+  });
+
+  test("resolves each order through its own publication, never the source draft or a sibling", async ({ page }) => {
+    const original = { ...orders[0] };
+    try {
+      invitationStatus = "draft";
+      Object.assign(orders[0], { publication_id: sibling, wedding_slug: "sibling-wedding", plan_key: "luxury", fulfillment_status: "completed" });
+      const body = await (await page.request.get("/api/payment-history?status=paid")).json();
+      const first = body.items.find((item: { orderCode: number }) => item.orderCode === 1000);
+      const second = body.items.find((item: { orderCode: number }) => item.orderCode === 1001);
+      expect(first).toMatchObject({ plan: "luxury", invitationTitle: "Sibling title", publicationStatus: "published", publicPath: "/w/sibling-wedding" });
+      expect(second).toMatchObject({ plan: "premium", invitationTitle: "Thiệp Mai", publicationStatus: "published", publicPath: "/w/mai-wedding" });
+      orders[0].wedding_slug = "wrong-slug";
+      const mismatch = await (await page.request.get("/api/payment-history?status=paid")).json();
+      expect(mismatch.items.find((item: { orderCode: number }) => item.orderCode === 1000))
+        .toMatchObject({ publicationStatus: "unknown", publicPath: null });
+      publicationExpiry = "2020-02-01T00:00:00Z";
+      const expired = await (await page.request.get("/api/payment-history?status=paid")).json();
+      expect(expired.items.find((item: { orderCode: number }) => item.orderCode === 1001))
+        .toMatchObject({ publicationStatus: "expired", publicPath: null });
+    } finally { Object.assign(orders[0], original); }
   });
 
   test("searches, filters, paginates, and distinguishes payment from publication", async ({ page }) => {
@@ -163,10 +211,10 @@ test.describe("customer payment history", () => {
     for (const [code, payment, tone, publication] of [
       ["1000", "Đã thanh toán", "success", "Xuất bản thất bại"],
       ["1001", "Đã thanh toán", "success", "Đã xuất bản"],
-      ["1002", "Đã hủy", "error", "Chưa bắt đầu"],
-      ["1003", "Đã hết hạn", "error", "Chưa bắt đầu"],
-      ["1004", "Thanh toán thất bại", "error", "Chưa bắt đầu"],
-      ["1005", "Chờ thanh toán", "pending", "Chưa bắt đầu"],
+      ["1002", "Đã hủy", "error", "Chờ thanh toán"],
+      ["1003", "Đã hết hạn", "error", "Chờ thanh toán"],
+      ["1004", "Thanh toán thất bại", "error", "Chờ thanh toán"],
+      ["1005", "Chờ thanh toán", "pending", "Chờ thanh toán"],
     ]) {
       await page.getByLabel("Tìm mã đơn hoặc tên thiệp").fill(code);
       await page.getByRole("button", { name: "Tìm kiếm" }).click();
@@ -179,7 +227,7 @@ test.describe("customer payment history", () => {
     }
   });
 
-  test("uses the template fallback and does not label an unpublished invitation as published", async ({ page }) => {
+  test("uses the linked publication even when its source invitation is a draft", async ({ page }) => {
     invitationStatus = "draft";
     cover = "https://invalid.example/photo.jpg";
     await page.goto("/lich-su-thanh-toan");
@@ -188,7 +236,42 @@ test.describe("customer payment history", () => {
     await page.getByRole("button", { name: "Chi tiết giao dịch 1001" }).click();
     const dialog = page.getByRole("dialog", { name: "Chi tiết giao dịch" });
     await expect(dialog.getByRole("img", { name: "Ảnh bìa Thiệp Mai" })).toHaveAttribute("src", /\/images\/flowers\.jpg$/);
-    await expect(dialog.locator(".payment-details-status.is-neutral")).toHaveText("Chưa xuất bản");
+    await expect(dialog.locator(".payment-details-status.is-success")).toHaveCount(2);
+    await expect(dialog.getByRole("link", { name: "Xem thiệp" })).toHaveAttribute("href", "/w/mai-wedding");
+  });
+
+  test("shows publication details in English on mobile", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.addInitScript(() => localStorage.setItem("cardora:application-locale", "en"));
+    await page.goto("/lich-su-thanh-toan");
+    await page.getByLabel("Search order ID or invitation name").fill("1001");
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+    await page.getByRole("button", { name: "Transaction details 1001" }).click();
+    const dialog = page.getByRole("dialog", { name: "Transaction details" });
+    await expect(dialog).toContainText("Paid");
+    await expect(dialog).toContainText("Published");
+    await expect(dialog).toContainText("/w/mai-wedding");
+    await expect(dialog.getByRole("link", { name: "View invitation" })).toHaveAttribute("href", "/w/mai-wedding");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+
+  test("failed fulfillment retries the same order without starting a new checkout", async ({ page }) => {
+    let orderId = "";
+    let createdCheckout = false;
+    await page.route("**/api/payments/status", async (route) => {
+      orderId = route.request().postDataJSON().orderId;
+      await route.fulfill({ status: 409, contentType: "application/json", body: "{}" });
+    });
+    await page.route("**/api/payments/create", async (route) => { createdCheckout = true; await route.abort(); });
+    await page.goto("/lich-su-thanh-toan");
+    await page.getByLabel("Tìm mã đơn hoặc tên thiệp").fill("1000");
+    await page.getByRole("button", { name: "Tìm kiếm" }).click();
+    await page.getByRole("button", { name: "Chi tiết giao dịch 1000" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "Thử xuất bản lại" }).click();
+    await expect(dialog.getByRole("alert")).toContainText("Không tạo đơn thanh toán mới");
+    expect(orderId).toBe(orders[0].id);
+    expect(createdCheckout).toBe(false);
   });
 
   test("includes orders beyond the database response batch in totals", async ({ page }) => {

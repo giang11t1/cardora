@@ -7,11 +7,11 @@ import { createPortal } from "react-dom";
 import { CheckCircle2, X } from "lucide-react";
 import { publishingPackages } from "@/config/publishing-packages";
 import { currency } from "@/lib/catalog";
-import { isValidWeddingSlug, weddingSlugFromNames } from "@/lib/wedding-slug";
+import { isValidWeddingSlug, suggestWeddingSlug, weddingSlugFromNames } from "@/lib/wedding-slug";
 import { browserSupabase } from "@/lib/supabase/browser";
 import { QRCodeSVG } from "qrcode.react";
 import { getPaymentPlan, planOrder, type PaymentPlanKey } from "@/lib/payment-plans";
-import { cancelCheckout, ExistingCheckoutError, PlanUpgradeRequiredError, findActiveCheckout, refreshReleasedCheckout, type CheckoutDetails, type CheckoutStage } from "@/lib/payment-checkout-browser";
+import { cancelCheckout, ExistingCheckoutError, PlanUpgradeRequiredError, PublicationSlugConflictError, findActiveCheckout, findActivePublicationCheckout, refreshReleasedCheckout, type CheckoutDetails, type CheckoutStage } from "@/lib/payment-checkout-browser";
 import { reasonLabel, type useMinimumPlan } from "./MinimumPlanIndicator";
 import { startPaymentStatusPolling, type PaymentStatus } from "@/lib/payment-status-polling";
 import { publishedInvitationUrl, sharePublishedInvitation } from "@/lib/payment-publication";
@@ -22,7 +22,7 @@ function T({ text }: { text: string }) {
   return <>{t(text)}</>;
 }
 
-export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = "chú rể", invitationId, localDraftKey, onPublish, onCheckout, onPublished, requirements, editorHref }: { onClose: () => void; brideName?: string; groomName?: string; invitationId?: string; localDraftKey?: string; onPublish?: (slug: string) => Promise<void>; onCheckout?: (plan: PaymentPlanKey, slug: string, onStage: (stage: CheckoutStage) => void, resumeOnly?: boolean, bilingual?: boolean) => Promise<CheckoutDetails>; onPublished?: () => void; requirements?: ReturnType<typeof useMinimumPlan>; editorHref?: string }) {
+export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = "chú rể", invitationId, localDraftKey, onPublish, onCheckout, onPublished, requirements, editorHref, independent = false, hasPublications = false, onLegacyUpdate }: { onClose: () => void; brideName?: string; groomName?: string; invitationId?: string; localDraftKey?: string; onPublish?: (slug: string) => Promise<void>; onCheckout?: (plan: PaymentPlanKey, slug: string, onStage: (stage: CheckoutStage) => void, resumeOnly?: boolean, bilingual?: boolean) => Promise<CheckoutDetails>; onPublished?: () => void; requirements?: ReturnType<typeof useMinimumPlan>; editorHref?: string; independent?: boolean; hasPublications?: boolean; onLegacyUpdate?: () => void }) {
   const { t, locale } = useAppLocale();
   const errorText = (message: string) => {
     const upgrade = message.match(/^Thiệp này cần gói (BASIC|PREMIUM|LUXURY) hoặc cao hơn\. Hãy quay lại chọn gói phù hợp\.(.*)$/);
@@ -41,16 +41,18 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
   const [pendingUpgrade, setPendingUpgrade] = useState<PaymentPlanKey | null>(null);
   const [upgradeFrom, setUpgradeFrom] = useState<PaymentPlanKey | null>(null);
   const [confirmedPlan, setConfirmedPlan] = useState<PaymentPlanKey | null>(null);
-  const [slug, setSlug] = useState(() => weddingSlugFromNames(brideName, groomName));
+  const [customSlug, setCustomSlug] = useState<string | null>(null);
+  const slug = customSlug ?? weddingSlugFromNames(brideName, groomName);
   const [origin, setOrigin] = useState("");
-  const [availability, setAvailability] = useState<"checking" | "available" | "taken" | "error">("checking");
+  const [slugCheck, setSlugCheck] = useState<{ slug: string; version: number; status: "available" | "taken" | "error"; suggestion?: string; suggestionError?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [publishError, setPublishError] = useState("");
   const [checkout, setCheckout] = useState<CheckoutDetails | null>(null);
   const [stage, setStage] = useState<CheckoutStage>("saving");
   const [copyStatus, setCopyStatus] = useState("");
   const [timer, setTimer] = useState<{ expiresAt: string; seconds: number } | null>(null);
-  const [existing, setExisting] = useState<{ orderId: string; plan: PaymentPlanKey } | null>(null);
+  const [existing, setExisting] = useState<{ orderId: string | null; plan: PaymentPlanKey } | null>(null);
+  const [choosing, setChoosing] = useState(hasPublications);
   const [verified, setVerified] = useState<PaymentStatus | null>(null);
   const [pollMessage, setPollMessage] = useState("");
   const [reconciliation, setReconciliation] = useState(false);
@@ -59,6 +61,7 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
   const [restoreFailed, setRestoreFailed] = useState(false);
   const [confirmation, setConfirmation] = useState<"change" | "cancel" | null>(null);
   const [availabilityVersion, setAvailabilityVersion] = useState(0);
+  const availability = slugCheck?.slug === slug && slugCheck.version === availabilityVersion ? slugCheck.status : "checking";
   const [pollVersion, setPollVersion] = useState(0);
   const [pollPaused, setPollPaused] = useState(false);
   const confirmButton = useRef<HTMLButtonElement>(null);
@@ -96,15 +99,41 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
   useEffect(() => { const timer = window.setTimeout(() => setOrigin(window.location.origin), 0); return () => window.clearTimeout(timer); }, []);
   useEffect(() => {
     let cancelled = false;
-    if (!isValidWeddingSlug(slug)) { const timer = window.setTimeout(() => setAvailability("error"), 0); return () => window.clearTimeout(timer); }
+    if (!isValidWeddingSlug(slug)) return;
     const timer = window.setTimeout(async () => {
       const client = browserSupabase();
-      if (!client) { if (!cancelled) setAvailability("error"); return; }
-      const { data, error } = await client.rpc("check_wedding_slug_available", { candidate: slug, target_id: invitationId ?? null });
-      if (!cancelled) setAvailability(error ? "error" : data ? "available" : "taken");
+      if (!client) { if (!cancelled) setSlugCheck({ slug, version: availabilityVersion, status: "error" }); return; }
+      let data: unknown;
+      try {
+        const result = await client.rpc("check_wedding_slug_available", { candidate: slug, target_id: independent ? null : invitationId ?? null });
+        if (result.error) throw result.error;
+        data = result.data;
+      } catch {
+        if (!cancelled) setSlugCheck({ slug, version: availabilityVersion, status: "error" });
+        return;
+      }
+      if (cancelled) return;
+      if (typeof data !== "boolean") {
+        setSlugCheck({ slug, version: availabilityVersion, status: "error" });
+      } else if (data) {
+        setSlugCheck({ slug, version: availabilityVersion, status: "available" });
+      } else {
+        setSlugCheck({ slug, version: availabilityVersion, status: "taken" });
+        try {
+          const suggestion = await suggestWeddingSlug(slug, async (candidate) => {
+            if (cancelled) throw new Error("Slug check cancelled.");
+            const result = await client.rpc("check_wedding_slug_available", { candidate, target_id: null });
+            if (result.error || typeof result.data !== "boolean") throw new Error("Slug check failed.");
+            return result.data;
+          });
+          if (!cancelled) setSlugCheck({ slug, version: availabilityVersion, status: "taken", suggestion: suggestion ?? undefined, suggestionError: !suggestion });
+        } catch {
+          if (!cancelled) setSlugCheck({ slug, version: availabilityVersion, status: "taken", suggestionError: true });
+        }
+      }
     }, 350);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [slug, invitationId, availabilityVersion]);
+  }, [slug, invitationId, availabilityVersion, independent]);
   useEffect(() => { if (confirmation || pendingUpgrade) confirmButton.current?.focus(); }, [confirmation, pendingUpgrade]);
   useEffect(() => {
     if (!paymentEnabled || (!invitationId && !localDraftKey)) return;
@@ -127,7 +156,7 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
           id = mapping.id;
         }
         if (!id) return null;
-        const order = await findActiveCheckout(id);
+        const order = independent ? await findActivePublicationCheckout(id) : await findActiveCheckout(id);
         if (active) setRestoredInvitationId(id);
         return order;
       })().then((order) => {
@@ -137,7 +166,7 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
       }).finally(() => { if (active) setRestoring(false); });
     }, 0);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [paymentEnabled, invitationId, localDraftKey]);
+  }, [paymentEnabled, invitationId, localDraftKey, independent]);
   const activeOrderId = checkout?.orderId ?? existing?.orderId;
   const activePlan = checkout?.plan ?? existing?.plan;
   useEffect(() => {
@@ -203,6 +232,7 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
     }
     catch (failure) {
       if (failure instanceof ExistingCheckoutError) setExisting({ orderId: failure.orderId, plan: failure.plan });
+      if (failure instanceof PublicationSlugConflictError) setAvailabilityVersion((version) => version + 1);
       if (failure instanceof PlanUpgradeRequiredError) {
         if (!failure.reasons.length || failure.reasons.some((reason) => reason.kind !== "module" || reason.id !== "bilingualInvitation")) {
           setServerMinimum((previous) => previous && planOrder.indexOf(previous) > planOrder.indexOf(failure.minimumPlan) ? previous : failure.minimumPlan);
@@ -263,7 +293,7 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
     setBusy(true);
     setPublishError("");
     try {
-      await cancelCheckout(orderId);
+      await cancelCheckout(orderId, independent);
       setCheckout(null);
       setExisting(null);
       setVerified(null);
@@ -273,7 +303,6 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
       setPollMessage("");
       setConfirmation(null);
       setCopyStatus("");
-      setAvailability("checking");
       setAvailabilityVersion((version) => version + 1);
     } catch (failure) {
       setPublishError(failure instanceof Error ? failure.message : "Chưa xác nhận được việc hủy. Không tạo đơn khác.");
@@ -284,9 +313,9 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
     inFlight.current = true;
     setBusy(true);
     try {
-      await refreshReleasedCheckout(verified.orderId, verified.status);
+      await refreshReleasedCheckout(verified.orderId, verified.status, independent);
       setCheckout(null); setExisting(null); setVerified(null); verifiedRef.current = null; setPollPaused(false); setReconciliation(false); setPollMessage("");
-      setAvailability("checking"); setAvailabilityVersion((version) => version + 1);
+      setAvailabilityVersion((version) => version + 1);
       setPublishError("Đơn trước đã kết thúc. Bạn có thể chọn gói mới.");
     } catch (failure) {
       setPollMessage(failure instanceof Error ? failure.message : "Chưa kiểm tra được trạng thái đường dẫn.");
@@ -301,7 +330,14 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
   return createPortal(<dialog ref={dialog} className="publishing-dialog" lang={locale} onClose={() => { stopPolling.current?.(); onClose(); }} onCancel={(event) => { if (inFlight.current) event.preventDefault(); }} onClick={(event) => { if (event.target === dialog.current && !inFlight.current) dialog.current?.close(); }}>
     <div className={`publishing-dialog-surface${checkout || verified ? " publishing-dialog-surface-payment" : ""}`}>
     <button className="publishing-close" aria-label={t("Đóng")} disabled={busy} onClick={() => dialog.current?.close()}><X size={20} /></button>
-    {pendingUpgrade ? <div className="payment-confirmation" role="alertdialog" aria-modal="true" aria-labelledby="upgrade-plan-title" aria-describedby="upgrade-plan-description">
+    {choosing ? <div>
+      <h2>{t("Chọn cách xuất bản")}</h2>
+      <p>{t("Xuất bản thiệp mới sẽ giữ nguyên tất cả thiệp đã xuất bản trước đó.")}</p>
+      <div className="payment-actions">
+        <button type="button" className="button" onClick={() => setChoosing(false)}>{t("Xuất bản thiệp mới")}</button>
+        {onLegacyUpdate && <button type="button" className="button button-outline" onClick={onLegacyUpdate}>{t("Cập nhật thiệp cưới trước đây")}</button>}
+      </div>
+    </div> : pendingUpgrade ? <div className="payment-confirmation" role="alertdialog" aria-modal="true" aria-labelledby="upgrade-plan-title" aria-describedby="upgrade-plan-description">
       <h2 id="upgrade-plan-title">{t(upgradeFrom ? "Xác nhận chọn gói cao hơn?" : "Xác nhận gói thanh toán?")}</h2>
       <p id="upgrade-plan-description">{upgradeFrom ? `${t("Chuyển từ")} ${publishingPackages.find((item) => item.id === upgradeFrom)?.name} (${currency(getPaymentPlan(upgradeFrom).amount, locale)}) ${t("sang")} ` : `${t("Bạn chọn gói")} `}{publishingPackages.find((item) => item.id === pendingUpgrade)?.name} ({currency(getPaymentPlan(pendingUpgrade).amount, locale)}). {t("Chưa có đơn thanh toán nào được tạo.")}</p>
       <div className="payment-actions">
@@ -329,7 +365,7 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
             <button type="button" className="button button-outline" onClick={() => void copy(publishedUrl)}><T text={"Sao chép đường dẫn"} /></button>
             <a className="button" href={publishedUrl} target="_blank" rel="noopener noreferrer"><T text={"Xem thiệp cưới"} /></a>
             <button type="button" className="button button-outline" onClick={() => void share(publishedUrl)}><T text={"Chia sẻ thiệp cưới"} /></button>
-            {managementInvitationId && <a className="button button-outline" href={`/thiep-cua-toi/${encodeURIComponent(managementInvitationId)}/khach-moi`}><T text={"Quản lý khách mời"} /></a>}
+            {managementInvitationId && !independent && <a className="button button-outline" href={`/thiep-cua-toi/${encodeURIComponent(managementInvitationId)}/khach-moi`}><T text={"Quản lý khách mời"} /></a>}
           </div>
           {copyStatus && <p role="status">{t(copyStatus)}</p>}
         </> : verified.fulfillmentStatus === "failed" ? <>
@@ -371,11 +407,14 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
       {publishError && <p className="form-error" role="alert">{errorText(publishError)}</p>}
       {pollMessage && <p className="form-error" role="alert">{t(pollMessage)}</p>}
       {verified?.status === "partially_paid" && <p><T text={"Đã nhận một phần thanh toán. Giao dịch cần được đối soát."} /></p>}
-      <div className="payment-actions"><button className="button button-outline" type="button" disabled={busy || reconciliation || verified?.status === "partially_paid"} onClick={() => void publish(true)}>{t(busy ? progress[stage] : "Xem đơn hiện có")}</button>{!reconciliation && verified?.status !== "partially_paid" && <><button className="button button-outline" type="button" disabled={busy} onClick={() => confirmCancellation("change")}><T text={"Đổi gói dịch vụ"} /></button><button className="button button-outline" type="button" disabled={busy} onClick={() => confirmCancellation("cancel")}><T text={"Hủy thanh toán"} /></button></>}</div>
+      <div className="payment-actions"><button className="button button-outline" type="button" disabled={busy || reconciliation || verified?.status === "partially_paid"} onClick={() => void publish(true)}>{t(busy ? progress[stage] : "Xem đơn hiện có")}</button>{existing.orderId && !reconciliation && verified?.status !== "partially_paid" && <><button className="button button-outline" type="button" disabled={busy} onClick={() => confirmCancellation("change")}><T text={"Đổi gói dịch vụ"} /></button><button className="button button-outline" type="button" disabled={busy} onClick={() => confirmCancellation("cancel")}><T text={"Hủy thanh toán"} /></button></>}</div>
     </section> : <>
     {paymentEnabled && <button className="text-link" type="button" disabled={busy || restoring || restoreFailed} onClick={() => void publish(true)}><T text={"Kiểm tra đơn thanh toán hiện có"} /></button>}
-    <label className="publishing-slug"><T text={"Đường dẫn thiệp cưới"} /><input value={slug} disabled={busy} onChange={(event) => { setAvailability("checking"); setSlug(event.target.value); }} maxLength={60} aria-invalid={!isValidWeddingSlug(slug)} aria-describedby="publishing-slug-help" /></label>
+    <label className="publishing-slug"><T text={"Đường dẫn thiệp cưới"} /><input value={slug} disabled={busy} onChange={(event) => setCustomSlug(event.target.value)} maxLength={60} aria-invalid={!isValidWeddingSlug(slug)} aria-describedby="publishing-slug-help" /></label>
     <p id="publishing-slug-help" role="status">{!isValidWeddingSlug(slug) ? t("Dùng 3–60 chữ thường không dấu, số và dấu gạch nối; không dùng đường dẫn dành riêng.") : availability === "checking" ? t("Đang kiểm tra đường dẫn…") : availability === "available" ? `${origin}/w/${slug} · ${t("Đường dẫn khả dụng")}` : t(availability === "taken" ? "Đường dẫn này đã được sử dụng." : "Không thể kiểm tra đường dẫn. Hãy thử lại.")}</p>
+    {availability === "taken" && slugCheck?.suggestion && <p><T text={"Đường dẫn gợi ý:"} />{" "}
+      <button type="button" className="text-link" disabled={busy} onClick={() => setCustomSlug(slugCheck.suggestion!)}>{slugCheck.suggestion}</button></p>}
+    {availability === "taken" && slugCheck?.suggestionError && <p role="status"><T text={"Không thể tìm đường dẫn gợi ý. Hãy thử đường dẫn khác."} /></p>}
     <label className="publishing-bilingual"><input type="checkbox" checked={requestBilingual} disabled={busy} onChange={(event) => { const checked = event.target.checked; setRequestBilingual(checked); setLanguageNotice(""); if (checked && selected !== "luxury") { setSelected("luxury"); setConfirmedPlan(null); } if (!reservationPending) setPublishError(""); }} /><span>{t("Tôi muốn xuất bản thiệp song ngữ (cần gói Luxury)")}</span><span className="publishing-bilingual-badge" aria-hidden="true">Luxury</span></label>
     {languageNotice && <p role="status">{t(languageNotice)}</p>}
     <p>{t("Basic và Premium xuất bản bằng tiếng Việt; Luxury bao gồm chuyển đổi tiếng Việt và tiếng Anh.")}</p>

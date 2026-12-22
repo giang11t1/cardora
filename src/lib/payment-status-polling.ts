@@ -25,7 +25,7 @@ export type PollUpdate = { kind: "status"; data: PaymentStatus } | { kind: "reco
 const localCooldowns = new Map<string, number>();
 
 export function startPaymentStatusPolling(orderId: string, onUpdate: (update: PollUpdate) => void): () => void {
-  let stopped = false, running = false, failures = 0;
+  let stopped = false, running = false, failures = 0, interrupted = false;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let controller: AbortController | undefined;
   let nextAttempt = 0;
@@ -38,6 +38,7 @@ export function startPaymentStatusPolling(orderId: string, onUpdate: (update: Po
   const tick = async () => {
     if (stopped || document.hidden || running) return;
     running = true;
+    interrupted = false;
     controller = new AbortController();
     const signal = controller.signal;
     let delay = 8000;
@@ -104,7 +105,7 @@ export function startPaymentStatusPolling(orderId: string, onUpdate: (update: Po
         await execute();
       }
     } catch {
-      if (!stopped && !document.hidden) {
+      if (!stopped && !document.hidden && !interrupted) {
         failures++;
         delay = Math.min(60000, 8000 * 2 ** Math.min(failures, 3));
         nextAttempt = Date.now() + delay;
@@ -117,11 +118,11 @@ export function startPaymentStatusPolling(orderId: string, onUpdate: (update: Po
     } finally {
       running = false;
       controller = undefined;
-      if (!stopped && !document.hidden) schedule(Math.max(delay, nextAttempt - Date.now()));
+      if (!stopped && !document.hidden) schedule(Math.max(interrupted ? 0 : delay, nextAttempt - Date.now()));
     }
   };
   const visibility = () => {
-    if (document.hidden) { clearTimeout(timer); controller?.abort(); }
+    if (document.hidden) { clearTimeout(timer); if (running) interrupted = true; controller?.abort(); }
     else if (!running) schedule(Math.max(0, nextAttempt - Date.now()));
   };
   document.addEventListener("visibilitychange", visibility);

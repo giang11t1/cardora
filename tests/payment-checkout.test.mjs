@@ -6,11 +6,18 @@ import ts from "typescript";
 import { z } from "zod";
 import { randomInt } from "node:crypto";
 import { getPaymentPlan } from "../src/lib/payment-plans.ts";
+import { vietQrAccountNumber } from "../src/lib/payment-vietqr.ts";
+import { paymentTransferDetailsSchema } from "../src/lib/payment-transfer-details.ts";
 
 const user = "11111111-1111-4111-8111-111111111111";
 const prep = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const orderId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const operationId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+const field = (id, value) => `${id}${String(Buffer.byteLength(value)).padStart(2, "0")}${value}`;
+const account = "001234567890";
+const vietQr = field("00", "01") + field("38", field("00", "A000000727")
+  + field("01", field("00", "970422") + field("01", account)) + field("02", "QRIBFTTA"))
+  + field("62", field("08", "Thanh toán"));
 function load(path, imports) {
   const code = ts.transpileModule(readFileSync(new URL(path, import.meta.url), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -45,7 +52,8 @@ function harness(options = {}) {
     status: "pending", fulfillment_status: "pending", publication_id: null, upgrade_from_plan: null,
     upgrade_expected_amount: null, wedding_slug: "our-wedding",
     expires_at: expiresAt, provider_payment_link_id: null, checkout_url: null, ...options.checkoutOrder };
-  let created = options.existingLink ?? false, qr = options.existingLink ? "legacy-qr" : null, creates = 0, gets = 0, rpcCalls = 0;
+  let created = options.existingLink ?? false, qr = options.existingLink ? options.qrCode ?? "legacy-qr" : null, creates = 0, gets = 0, rpcCalls = 0;
+  let transferDetails = options.transferDetails ?? null;
   if (options.existingLink) {
     order.provider_payment_link_id = "legacy-link";
     order.checkout_url = "https://pay.payos.vn/legacy-link";
@@ -58,8 +66,9 @@ function harness(options = {}) {
       assert.equal(request.returnUrl, new URL("/", process.env.APP_BASE_URL).toString());
       assert.equal(request.cancelUrl, request.returnUrl);
       if (options.timeout) throw new Error("timeout");
-      return { paymentLinkId: "link", checkoutUrl: "https://pay.payos.vn/link", qrCode: "qr", amount: expectedAmount,
-        orderCode: order.provider_order_code, currency: "VND", status: "PENDING", expiredAt: request.expiredAt };
+      return { paymentLinkId: "link", checkoutUrl: "https://pay.payos.vn/link", qrCode: options.qrCode ?? "qr", accountNumber: options.accountNumber, amount: expectedAmount,
+        orderCode: order.provider_order_code, currency: "VND", status: "PENDING", expiredAt: request.expiredAt,
+        bin: options.bin, accountName: options.accountName, description: options.description };
     },
     get: async () => {
       gets++;
@@ -87,6 +96,7 @@ function harness(options = {}) {
     order.provider_payment_link_id = args.p_link_id;
     order.checkout_url = args.p_checkout_url;
     qr = args.p_qr_code;
+    transferDetails = args.p_transfer_details;
     return { error: null };
   } };
   const session = {
@@ -100,7 +110,7 @@ function harness(options = {}) {
     } }),
   };
   admin.from = () => ({ select: () => {
-    const query = { eq: () => query, maybeSingle: async () => ({ data: { provider_qr_code: qr }, error: null }) };
+    const query = { eq: () => query, maybeSingle: async () => ({ data: { provider_qr_code: qr, provider_transfer_details: transferDetails }, error: null }) };
     return query;
   } });
   const service = load("../src/lib/payment-checkout.ts", {
@@ -117,9 +127,80 @@ function harness(options = {}) {
         ? { status: "upgrade_required", details: { selectedPlan: "basic", minimumPlan: "premium" } }
         : { status: "valid", minimumPlan: "basic", imageCount: 0 }),
     },
+    "@/lib/payment-vietqr": { vietQrAccountNumber },
+    "@/lib/payment-transfer-details": { paymentTransferDetailsSchema },
+    "@/lib/payment-bank": { paymentBankName: async (bin) => options.bankUnavailable ? null : `Bank for ${bin}` },
   });
+
   return { ...service, get creates() { return creates; }, get gets() { return gets; }, get rpcCalls() { return rpcCalls; } };
 }
+test("copies the PayOS recipient account on creation and restores it from the saved VietQR", async () => {
+  const h = harness({ qrCode: vietQr, accountNumber: account });
+  assert.equal((await h.createPreparedCheckout(prep, user)).accountNumber, account);
+  assert.equal((await h.createPreparedCheckout(prep, user)).accountNumber, account);
+  assert.equal(h.creates, 1);
+  const mismatch = harness({ qrCode: vietQr, accountNumber: "998877" });
+  assert.equal((await mismatch.createPreparedCheckout(prep, user)).accountNumber, "998877", "structured PayOS response is authoritative");
+});
+
+test("PayOS virtual accounts remain strings on creation and restoration for every plan", async () => {
+  const virtualAccount = "00CARD1234567890";
+  const virtualQr = field("00", "01") + field("38", field("00", "A000000727")
+    + field("01", field("00", "970422") + field("01", virtualAccount)) + field("02", "QRIBFTTA"));
+  for (const plan of ["basic", "premium", "luxury"]) {
+    const created = harness({ plan, qrCode: virtualQr, accountNumber: virtualAccount });
+    assert.equal((await created.createPreparedCheckout(prep, user)).accountNumber, virtualAccount);
+    assert.equal((await created.createPreparedCheckout(prep, user)).accountNumber, virtualAccount);
+    assert.equal(created.creates, 1);
+    const restored = harness({ plan, qrCode: virtualQr, existingLink: true });
+    assert.equal((await restored.createPreparedCheckout(prep, user)).accountNumber, virtualAccount);
+    assert.equal(restored.creates, 0);
+  }
+});
+
+test("missing structured account uses the original payment payload, never the order code", async () => {
+  assert.equal((await harness({ qrCode: vietQr }).createPreparedCheckout(prep, user)).accountNumber, account);
+  assert.equal((await harness({ accountNumber: 123456 }).createPreparedCheckout(prep, user)).accountNumber, null);
+  assert.equal((await harness({ accountNumber: "invalid account!" }).createPreparedCheckout(prep, user)).accountNumber, null);
+});
+
+test("persists exact provider transfer details and restores only those belonging to the current order", async () => {
+  for (const plan of ["basic", "premium", "luxury"]) {
+    const options = { plan, accountNumber: `00${plan}123`, accountName: `Provider holder ${plan}`,
+      bin: "970422", description: `Exact ${plan} transfer description` };
+    const h = harness(options);
+    const result = await h.createPreparedCheckout(prep, user);
+    assert.equal(result.bankName, "Bank for 970422");
+    assert.equal(result.bin, options.bin);
+    assert.equal(result.accountName, options.accountName);
+    assert.equal(result.accountNumber, options.accountNumber);
+    assert.equal(result.description, options.description);
+    assert.equal(result.amount, getPaymentPlan(plan).amount);
+    assert.deepEqual(await h.createPreparedCheckout(prep, user), result);
+    assert.equal(h.creates, 1);
+    const wrong = harness({ existingLink: true, transferDetails: {
+      orderCode: 99, paymentLinkId: "legacy-link", amount: 129000,
+      bin: "970422", accountName: "Other holder", accountNumber: "00OTHER", description: "Other order",
+    } });
+    await assert.rejects(wrong.createPreparedCheckout(prep, user), { code: "conflict" });
+  }
+});
+
+test("bank directory outages do not invalidate a prepared checkout or its transfer details", async () => {
+  const h = harness({ bankUnavailable: true, accountNumber: "00CARD123", accountName: "Provider holder", bin: "970422", description: "Exact description" });
+  const result = await h.createPreparedCheckout(prep, user);
+  assert.equal(result.bankName, null);
+  assert.equal(result.description, "Exact description");
+  assert.equal(h.creates, 1);
+});
+
+test("only recognizes a valid VietQR recipient account, including leading zeroes", () => {
+  assert.equal(vietQrAccountNumber(vietQr), account);
+  assert.equal(vietQrAccountNumber(vietQr.replace("QRIBFTTA", "QRIBFTTC")), null);
+  assert.equal(vietQrAccountNumber(vietQr.replace("A000000727", "A000000728")), null);
+  assert.equal(vietQrAccountNumber(vietQr.slice(0, -1)), null);
+  assert.equal(vietQrAccountNumber("12345678901234"), null);
+});
 test("checkout rejects Basic branding removal but preserves legacy protected preparations", async () => {
   const snapshot = {
     id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc", owner_id: user, template_id: "example",

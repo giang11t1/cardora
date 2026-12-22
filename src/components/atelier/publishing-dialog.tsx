@@ -4,18 +4,20 @@
 import { useAppLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { CheckCircle2, X } from "lucide-react";
+import { Check, CheckCircle2, Copy, Download, X } from "lucide-react";
 import { publishingPackages } from "@/config/publishing-packages";
 import { currency } from "@/lib/catalog";
 import { isValidWeddingSlug, suggestWeddingSlug, weddingSlugFromNames } from "@/lib/wedding-slug";
 import { browserSupabase } from "@/lib/supabase/browser";
-import { QRCodeSVG } from "qrcode.react";
+import { QRCodeCanvas, QRCodeSVG } from "qrcode.react";
 import { getPaymentPlan, planOrder, type PaymentPlanKey } from "@/lib/payment-plans";
 import { cancelCheckout, ExistingCheckoutError, PlanUpgradeRequiredError, PublicationSlugConflictError, findActiveCheckout, findActivePublicationCheckout, refreshReleasedCheckout, type CheckoutDetails, type CheckoutStage } from "@/lib/payment-checkout-browser";
 import { reasonLabel, type useMinimumPlan } from "./MinimumPlanIndicator";
 import { startPaymentStatusPolling, type PaymentStatus } from "@/lib/payment-status-polling";
 import { publishedInvitationUrl, sharePublishedInvitation } from "@/lib/payment-publication";
 import { isDraftId } from "@/lib/wedding-drafts";
+import { copyPaymentAccount, savePaymentQr } from "@/lib/payment-qr-actions";
+import { PaymentTransferDetails } from "./payment-transfer-details";
 
 function T({ text }: { text: string }) {
   const { t } = useAppLocale();
@@ -50,6 +52,12 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
   const [checkout, setCheckout] = useState<CheckoutDetails | null>(null);
   const [stage, setStage] = useState<CheckoutStage>("saving");
   const [copyStatus, setCopyStatus] = useState("");
+  const [accountFeedback, setAccountFeedback] = useState<"success" | "error" | null>(null);
+  const [qrPreview, setQrPreview] = useState<string | null>(null);
+  const [qrError, setQrError] = useState(false);
+  const qrCanvas = useRef<HTMLCanvasElement>(null);
+  const accountFeedbackTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const accountCopySequence = useRef(0);
   const [timer, setTimer] = useState<{ expiresAt: string; seconds: number } | null>(null);
   const [existing, setExisting] = useState<{ orderId: string | null; plan: PaymentPlanKey } | null>(null);
   const [choosing, setChoosing] = useState(hasPublications);
@@ -66,9 +74,14 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
   const [pollPaused, setPollPaused] = useState(false);
   const confirmButton = useRef<HTMLButtonElement>(null);
   const inFlight = useRef(false);
+  const checkoutIntent = useRef(false);
   const stopPolling = useRef<(() => void) | null>(null);
   const verifiedRef = useRef<PaymentStatus | null>(null);
   const notifiedPublication = useRef<string | null>(null);
+  useEffect(() => () => {
+    accountCopySequence.current++;
+    if (accountFeedbackTimer.current) clearTimeout(accountFeedbackTimer.current);
+  }, []);
   useEffect(() => {
     if (verified?.status === "paid" && verified.fulfillmentStatus === "completed" && notifiedPublication.current !== verified.orderId) {
       notifiedPublication.current = verified.orderId;
@@ -209,11 +222,27 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
     const interval = window.setInterval(update, 1000);
     return () => { window.clearTimeout(initial); window.clearInterval(interval); };
   }, [checkout]);
-  const publish = async (resumeOnly = false) => {
-    if ((!resumeOnly && (availability !== "available" || !eligible)) || inFlight.current) return;
-    if (!resumeOnly && paymentEnabled && getPaymentPlan(selected).amount > getPaymentPlan("basic").amount && confirmedPlan !== selected) {
+  const resetQrActions = () => {
+    accountCopySequence.current++;
+    if (accountFeedbackTimer.current) clearTimeout(accountFeedbackTimer.current);
+    setAccountFeedback(null);
+    setQrPreview(null);
+    setQrError(false);
+  };
+  const publish = async (resumeOnly = false, explicitlyConfirmedPlan?: PaymentPlanKey) => {
+    if (inFlight.current) return;
+    const checkoutPlan = explicitlyConfirmedPlan ?? selected;
+    if (!resumeOnly && (availability !== "available" || !isValidWeddingSlug(slug) || !eligibleForPlan(checkoutPlan)
+      || restoring || restoreFailed || existing || reconciliation)) {
+      if (explicitlyConfirmedPlan) setPublishError(blocker || "Không thể tiếp tục thanh toán. Hãy kiểm tra gói và đơn hiện có.");
+      return;
+    }
+    if (!resumeOnly && paymentEnabled && getPaymentPlan(checkoutPlan).amount > getPaymentPlan("basic").amount
+      && confirmedPlan !== checkoutPlan && !explicitlyConfirmedPlan) {
+      checkoutIntent.current = true;
       setUpgradeFrom(null);
-      setPendingUpgrade(selected);
+      setPublishError("");
+      setPendingUpgrade(checkoutPlan);
       return;
     }
     stopPolling.current?.();
@@ -221,7 +250,11 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
     setBusy(true); setPublishError("");
     try {
       if (paymentEnabled && onCheckout) {
-        setCheckout(await onCheckout(selected, slug, setStage, resumeOnly, requestBilingual));
+        const nextCheckout = await onCheckout(checkoutPlan, slug, setStage, resumeOnly, requestBilingual);
+        resetQrActions();
+        setCheckout(nextCheckout);
+        setSelected(checkoutPlan);
+        setPendingUpgrade(null);
         verifiedRef.current = null;
         setVerified(null);
         setPollPaused(false);
@@ -231,14 +264,15 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
       else if (developmentPublishing && onPublish) { await onPublish(slug); dialog.current?.close(); }
     }
     catch (failure) {
-      if (failure instanceof ExistingCheckoutError) setExisting({ orderId: failure.orderId, plan: failure.plan });
-      if (failure instanceof PublicationSlugConflictError) setAvailabilityVersion((version) => version + 1);
+      if (failure instanceof ExistingCheckoutError) { setExisting({ orderId: failure.orderId, plan: failure.plan }); setPendingUpgrade(null); }
+      if (failure instanceof PublicationSlugConflictError) { setAvailabilityVersion((version) => version + 1); setPendingUpgrade(null); }
       if (failure instanceof PlanUpgradeRequiredError) {
         if (!failure.reasons.length || failure.reasons.some((reason) => reason.kind !== "module" || reason.id !== "bilingualInvitation")) {
           setServerMinimum((previous) => previous && planOrder.indexOf(previous) > planOrder.indexOf(failure.minimumPlan) ? previous : failure.minimumPlan);
           setServerReasons(failure.reasons);
         }
         setReservationPending(failure.reservationPending);
+        setPendingUpgrade(null);
       }
       setPublishError(failure instanceof PlanUpgradeRequiredError
         ? `Thiệp này cần gói ${failure.minimumPlan.toUpperCase()} hoặc cao hơn. Hãy quay lại chọn gói phù hợp.${failure.reservationPending ? " Bản chuẩn bị cũ vẫn giữ đường dẫn; hãy đợi hết hạn trước khi thử lại." : ""}`
@@ -250,7 +284,9 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
   const clientMinimum = requirements?.validationIssues.length ? null : requirements?.minimumPlan;
   const contentMinimum = serverMinimum && (!clientMinimum || planOrder.indexOf(serverMinimum) > planOrder.indexOf(clientMinimum)) ? serverMinimum : clientMinimum;
   const minimum = requestBilingual && contentMinimum ? "luxury" : contentMinimum;
-  const eligible = !reservationPending && (!requestBilingual || selected === "luxury") && (requirements === undefined ? !onCheckout : !!minimum && !!clientMinimum && planOrder.indexOf(selected) >= planOrder.indexOf(minimum));
+  const eligibleForPlan = (candidate: PaymentPlanKey) => !reservationPending && (!requestBilingual || candidate === "luxury")
+    && (requirements === undefined ? !onCheckout : !!minimum && !!clientMinimum && planOrder.indexOf(candidate) >= planOrder.indexOf(minimum));
+  const eligible = eligibleForPlan(selected);
   const imageCount = requirements?.requirements.imageCount;
   const tooManyImages = imageCount !== undefined && imageCount > getPaymentPlan("luxury").imageLimit;
   const blocker = !paymentEnabled && !developmentPublishing ? (editorHref ? "Hãy quay lại trình chỉnh sửa để thanh toán và xuất bản." : "Thanh toán chưa được cấu hình. Vui lòng liên hệ hỗ trợ.")
@@ -263,6 +299,17 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
     : availability === "checking" ? "Đang kiểm tra đường dẫn…"
     : availability === "error" ? "Không thể kiểm tra đường dẫn. Hãy thử lại."
     : "";
+  const confirmPlan = () => {
+    if (!pendingUpgrade || inFlight.current) return;
+    if (paymentEnabled && checkoutIntent.current) {
+      return publish(false, pendingUpgrade);
+    } else {
+      setSelected(pendingUpgrade);
+      setConfirmedPlan(pendingUpgrade);
+      setPendingUpgrade(null);
+      if (!reservationPending) setPublishError("");
+    }
+  };
   const checkoutPlan = checkout && publishingPackages.find((item) => item.id === checkout.plan);
   const verifiedPlan = verified && publishingPackages.find((item) => item.id === verified.plan);
   const managementInvitationId = invitationId ?? restoredInvitationId;
@@ -279,6 +326,31 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
     try { await navigator.clipboard.writeText(value); setCopyStatus("Đã sao chép."); }
     catch { setCopyStatus("Không thể sao chép; hãy chọn và sao chép thông tin bên dưới."); }
   };
+  const copyAccount = async () => {
+    if (!checkout?.accountNumber) return;
+    const sequence = ++accountCopySequence.current;
+    if (accountFeedbackTimer.current) clearTimeout(accountFeedbackTimer.current);
+    try {
+      await copyPaymentAccount(checkout.accountNumber);
+      if (sequence === accountCopySequence.current) setAccountFeedback("success");
+    } catch {
+      if (sequence === accountCopySequence.current) setAccountFeedback("error");
+    }
+    if (sequence === accountCopySequence.current) {
+      accountFeedbackTimer.current = setTimeout(() => setAccountFeedback(null), 2500);
+    }
+  };
+  const downloadQr = async () => {
+    const sequence = accountCopySequence.current;
+    try {
+      if (!qrCanvas.current) throw new Error("QR image unavailable");
+      setQrError(false);
+      const preview = await savePaymentQr(qrCanvas.current);
+      if (sequence === accountCopySequence.current) setQrPreview(preview);
+    } catch {
+      if (sequence === accountCopySequence.current) setQrError(true);
+    }
+  };
   const share = async (url: string) => {
     try { setCopyStatus(await sharePublishedInvitation(url) === "copied" ? "Đã sao chép đường dẫn." : "Đã chia sẻ thiệp cưới."); }
     catch (error) {
@@ -294,6 +366,7 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
     setPublishError("");
     try {
       await cancelCheckout(orderId, independent);
+      resetQrActions();
       setCheckout(null);
       setExisting(null);
       setVerified(null);
@@ -314,6 +387,7 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
     setBusy(true);
     try {
       await refreshReleasedCheckout(verified.orderId, verified.status, independent);
+      resetQrActions();
       setCheckout(null); setExisting(null); setVerified(null); verifiedRef.current = null; setPollPaused(false); setReconciliation(false); setPollMessage("");
       setAvailabilityVersion((version) => version + 1);
       setPublishError("Đơn trước đã kết thúc. Bạn có thể chọn gói mới.");
@@ -339,10 +413,11 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
       </div>
     </div> : pendingUpgrade ? <div className="payment-confirmation" role="alertdialog" aria-modal="true" aria-labelledby="upgrade-plan-title" aria-describedby="upgrade-plan-description">
       <h2 id="upgrade-plan-title">{t(upgradeFrom ? "Xác nhận chọn gói cao hơn?" : "Xác nhận gói thanh toán?")}</h2>
-      <p id="upgrade-plan-description">{upgradeFrom ? `${t("Chuyển từ")} ${publishingPackages.find((item) => item.id === upgradeFrom)?.name} (${currency(getPaymentPlan(upgradeFrom).amount, locale)}) ${t("sang")} ` : `${t("Bạn chọn gói")} `}{publishingPackages.find((item) => item.id === pendingUpgrade)?.name} ({currency(getPaymentPlan(pendingUpgrade).amount, locale)}). {t("Chưa có đơn thanh toán nào được tạo.")}</p>
+      <p id="upgrade-plan-description">{upgradeFrom ? `${t("Chuyển từ")} ${publishingPackages.find((item) => item.id === upgradeFrom)?.name} (${currency(getPaymentPlan(upgradeFrom).amount, locale)}) ${t("sang")} ` : `${t("Bạn chọn gói")} `}{publishingPackages.find((item) => item.id === pendingUpgrade)?.name} ({currency(getPaymentPlan(pendingUpgrade).amount, locale)}). {t(busy ? "Đang tạo đơn thanh toán..." : "Chưa có đơn thanh toán nào được tạo.")}</p>
+      {publishError && <p className="form-error" role="alert">{errorText(publishError)}</p>}
       <div className="payment-actions">
-        <button ref={confirmButton} type="button" className="button button-outline" onClick={() => setPendingUpgrade(null)}><T text={"Giữ gói hiện tại"} /></button>
-        <button type="button" className="button" onClick={() => { setSelected(pendingUpgrade); setConfirmedPlan(pendingUpgrade); setPendingUpgrade(null); if (!reservationPending) setPublishError(""); }}><T text={"Xác nhận chọn gói"} /></button>
+        <button ref={confirmButton} type="button" className="button button-outline" disabled={busy} onClick={() => { checkoutIntent.current = false; setPendingUpgrade(null); setPublishError(""); }}><T text={"Giữ gói hiện tại"} /></button>
+        <button type="button" className="button" disabled={busy} onClick={confirmPlan}>{t(busy ? "Đang tạo đơn thanh toán..." : "Xác nhận chọn gói")}</button>
       </div>
     </div> : confirmation ? <div className="payment-confirmation" role="alertdialog" aria-modal="true" aria-labelledby="cancel-payment-title" aria-describedby="cancel-payment-description">
       <h2 id="cancel-payment-title"><T text={"Xác nhận hủy thanh toán?"} /></h2>
@@ -389,6 +464,18 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
       {developmentPayment && <p className="payment-warning"><T text={"Chế độ phát triển – giao dịch thật. Không chuyển tiền."} /></p>}
       <div className="payment-checkout-summary"><p><T text={"Gói"} /> {checkoutPlan?.name}</p><strong>{currency(checkout.amount, locale)}</strong></div>
       <div className="payment-checkout-qr"><QRCodeSVG value={checkout.qrCode} size={220} marginSize={2} title={t(developmentPayment ? "Mã QR payOS thật, không chuyển tiền" : "Mã QR thanh toán payOS")} /></div>
+      <QRCodeCanvas ref={qrCanvas} className="payment-qr-export" value={checkout.qrCode} size={1024} marginSize={2} bgColor="#ffffff" fgColor="#000000" aria-hidden="true" />
+      <div className="payment-qr-actions">
+        <button type="button" className="button payment-qr-download" onClick={() => void downloadQr()}><Download size={16} aria-hidden="true" /><T text="Tải hình ảnh" /></button>
+        <div className="payment-qr-copy">
+          <button type="button" className="button button-outline" disabled={!checkout.accountNumber} onClick={() => void copyAccount()}>{accountFeedback === "success" ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}<T text="Sao chép STK" /></button>
+          {accountFeedback && <span className={`payment-qr-toast${accountFeedback === "error" ? " is-error" : ""}`} role={accountFeedback === "error" ? "alert" : "status"}>{t(accountFeedback === "success" ? "Đã sao chép STK" : "Không thể sao chép số tài khoản. Hãy thử lại.")}</span>}
+        </div>
+      </div>
+      <PaymentTransferDetails key={checkout.orderId} checkout={checkout} />
+      {!checkout.accountNumber && <p className="payment-qr-help" role="status"><T text="Không thể xác định số tài khoản từ mã thanh toán. Hãy quét mã QR." /></p>}
+      {qrError && <p className="form-error" role="alert"><T text="Không thể tạo hình ảnh QR. Hãy thử lại." /></p>}
+      {qrPreview && <div className="payment-qr-preview"><p><T text="Nếu ảnh chưa được tải, nhấn giữ ảnh bên dưới để lưu." /></p>{/* Native long-press is needed in in-app browsers. */}<img src={qrPreview} alt={t("Mã QR thanh toán payOS")} width={220} height={220} /></div>}
       <p className="payment-instruction"><T text={"Quét mã QR bằng ứng dụng ngân hàng để thanh toán"} /></p>
       <p className="payment-countdown"><T text={"Thời gian còn lại (ước tính):"} /> <strong>{countdown}</strong></p>
       {remainingSeconds === 0 && <p className="payment-countdown"><T text={"Đồng hồ đã về 00:00; trạng thái chưa được xác minh."} /></p>}
@@ -428,13 +515,13 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
               {serverReasons.length > 0 && <ul>{serverReasons.map((reason) => <li key={`${reason.kind}:${reason.id}`}>{reasonLabel(reason, locale, t)}</li>)}</ul>}</>}</>}
       <button type="button" className="text-link" onClick={() => dialog.current?.close()}><T text={"Quay lại chỉnh sửa thiệp"} /></button>
     </div>}
-    <div className="publishing-plans">{publishingPackages.map((item) => <button type="button" key={item.id} disabled={busy || (requirements !== undefined && (!clientMinimum || !contentMinimum || planOrder.indexOf(item.id) < planOrder.indexOf(contentMinimum)))} className={`publishing-plan${selected === item.id ? " selected" : ""}`} aria-pressed={selected === item.id} onClick={() => { if (item.price > plan.price) { setUpgradeFrom(selected); setPendingUpgrade(item.id); } else if (item.id !== selected) { setSelected(item.id); setConfirmedPlan(null); if (requestBilingual && item.id !== "luxury") { setRequestBilingual(false); setLanguageNotice("Đã tắt song ngữ vì gói đã chọn chỉ hỗ trợ tiếng Việt."); } else setLanguageNotice(""); if (!reservationPending) setPublishError(""); } }}>
+    <div className="publishing-plans">{publishingPackages.map((item) => <button type="button" key={item.id} disabled={busy || (requirements !== undefined && (!clientMinimum || !contentMinimum || planOrder.indexOf(item.id) < planOrder.indexOf(contentMinimum)))} className={`publishing-plan${selected === item.id ? " selected" : ""}`} aria-pressed={selected === item.id} onClick={() => { if (item.price > plan.price) { checkoutIntent.current = false; setUpgradeFrom(selected); setPublishError(""); setPendingUpgrade(item.id); } else if (item.id !== selected) { setSelected(item.id); setConfirmedPlan(null); if (requestBilingual && item.id !== "luxury") { setRequestBilingual(false); setLanguageNotice("Đã tắt song ngữ vì gói đã chọn chỉ hỗ trợ tiếng Việt."); } else setLanguageNotice(""); if (!reservationPending) setPublishError(""); } }}>
       {item.id === minimum && <span className="plan-recommended"><T text={"Được đề xuất"} /></span>}
       {contentMinimum && planOrder.indexOf(item.id) < planOrder.indexOf(contentMinimum) && <span className="plan-unavailable"><T text={"Chưa đủ tính năng"} /></span>}
       <strong>{item.name}</strong><span className="plan-price">{currency(item.price, locale)}</span><small><T text={"Một lần ·"} /> {t(item.validity)} <T text={"· tối đa"} /> {item.photoLimit} <T text={"ảnh"} /></small>
       <ul>{item.features.map((feature) => <li key={feature}>{t(feature)}</li>)}</ul>
     </button>)}</div>
-    <div className="publishing-summary"><span>{plan.name} <T text={"· Tổng"} /> {paymentEnabled ? "" : `${t("dự kiến")} `}<strong>{currency(plan.price, locale)}</strong></span><button className="button" disabled={!!blocker || busy} aria-describedby={blocker ? "publishing-blocker" : undefined} onClick={() => void publish()}>{t(busy ? paymentEnabled ? progress[stage] : "Đang xuất bản…" : paymentEnabled ? "Thanh toán & Xuất bản" : developmentPublishing ? "Xuất bản thử nghiệm" : "Thanh toán chưa khả dụng")}</button></div>
+    <div className="publishing-summary"><span>{plan.name} <T text={"· Tổng"} /> {paymentEnabled ? "" : `${t("dự kiến")} `}<strong>{currency(plan.price, locale)}</strong></span><button className="button" disabled={!!blocker || busy} aria-describedby={blocker ? "publishing-blocker" : undefined} onClick={() => void publish()}>{t(busy ? paymentEnabled ? "Đang tạo đơn thanh toán..." : "Đang xuất bản…" : paymentEnabled ? "Thanh toán & Xuất bản" : developmentPublishing ? "Xuất bản thử nghiệm" : "Thanh toán chưa khả dụng")}</button></div>
     {blocker && <p id="publishing-blocker" role="status">{t(blocker)} {editorHref && !paymentEnabled && !developmentPublishing && <a href={editorHref}>{t("Về trình chỉnh sửa")}</a>}</p>}
     </>}
     </>}

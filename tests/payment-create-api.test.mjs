@@ -95,6 +95,15 @@ test("accepts pending-publication operation IDs and publication-upgrade order ID
   assert.equal((await post(request({ orderId: upgradeOrderId }))).status, 200);
   assert.deepEqual(received, [[operationId, "owner"], [upgradeOrderId, "owner"]]);
 });
+
+test("returns the PayOS account string unchanged for each checkout entry point", async () => {
+  for (const key of ["preparationId", "operationId", "orderId"]) {
+    const details = { accountNumber: "00CARD1234567890", bin: "970422", bankName: "Provider bank", accountName: "Provider holder", description: "Exact provider description", amount: 129000 };
+    const post = route({ checkout: async () => ({ orderId: "order", qrCode: "qr", ...details }) });
+    const response = await post(request({ [key]: preparationId }));
+    assert.deepEqual(await response.json(), { orderId: "order", qrCode: "qr", ...details });
+  }
+});
 test("rejects unauthorized requests and sanitizes service failures", async () => {
   assert.equal((await route({ authorization: { error: Response.json({}, { status: 401 }) } })(request({ preparationId }))).status, 401);
   for (const [code, status] of Object.entries({ not_found: 404, conflict: 409, unavailable: 503 })) {

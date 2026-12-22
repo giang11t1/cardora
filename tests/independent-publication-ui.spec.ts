@@ -94,7 +94,6 @@ test("publishes two independent snapshots from one source with controlled paymen
   await dialog.getByRole("button", { name: "Thanh toán & Xuất bản" }).click();
   if (await dialog.getByRole("button", { name: "Xác nhận chọn gói" }).isVisible()) {
     await dialog.getByRole("button", { name: "Xác nhận chọn gói" }).click();
-    await dialog.getByRole("button", { name: "Thanh toán & Xuất bản" }).click();
   }
   await expect(dialog.getByRole("heading", { name: "Thiệp cưới đã sẵn sàng!" })).toBeVisible({ timeout: 20000 });
   await expect(dialog).toContainText(`/w/${firstSlug}`);
@@ -120,7 +119,6 @@ test("publishes two independent snapshots from one source with controlled paymen
   await expect(dialog.getByRole("button", { name: "Thanh toán & Xuất bản" })).toBeEnabled();
   await dialog.getByRole("button", { name: "Thanh toán & Xuất bản" }).click();
   await dialog.getByRole("button", { name: "Xác nhận chọn gói" }).click();
-  await dialog.getByRole("button", { name: "Thanh toán & Xuất bản" }).click();
   await expect(dialog).toContainText("Đường dẫn có thể đang được sử dụng hoặc bản nháp đã thay đổi.");
   await slugInput.fill("custom-second");
   await expect(slugInput).toHaveValue("custom-second");

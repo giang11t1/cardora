@@ -9,6 +9,9 @@ import { serverSupabase } from "@/lib/supabase/server";
 import { cloudRowSchema } from "@/lib/cloud-invitation";
 import { publishingValidationError } from "@/lib/publishing-validation";
 import { validateInvitationPlan, type PlanUpgradeDetails } from "@/lib/invitation-requirements";
+import { vietQrAccountNumber } from "@/lib/payment-vietqr";
+import { paymentTransferDetailsSchema } from "@/lib/payment-transfer-details";
+import { paymentBankName } from "@/lib/payment-bank";
 
 const claimSchema = z.object({
   order_id: z.string().uuid(),
@@ -73,8 +76,19 @@ async function checkoutForOrder(
       if (current.orderCode !== order.provider_order_code || current.amount !== order.amount) throw new PaymentCheckoutError("conflict");
       if (!order.provider_payment_link_id || !order.checkout_url || !claim.qr_code) throw new PaymentCheckoutError("unavailable");
       if (current.id !== order.provider_payment_link_id || current.status !== "PENDING") throw new PaymentCheckoutError("conflict");
+      const { data: saved, error } = await admin.from("payment_orders").select("provider_transfer_details")
+        .eq("id", order.id).eq("user_id", userId).maybeSingle();
+      if (error || !saved) throw new PaymentCheckoutError("unavailable");
+      const raw = z.object({ provider_transfer_details: z.unknown().optional() }).parse(saved).provider_transfer_details;
+      const details = raw == null ? null : paymentTransferDetailsSchema.parse(raw);
+      if (details && (details.orderCode !== order.provider_order_code || details.paymentLinkId !== current.id
+        || details.amount !== order.amount)) throw new PaymentCheckoutError("conflict");
       return { orderId: order.id, orderCode: order.provider_order_code, amount: order.amount, currency: order.currency,
-        checkoutUrl: order.checkout_url, qrCode: claim.qr_code, expiresAt: order.expires_at, status: order.status };
+        checkoutUrl: order.checkout_url, qrCode: claim.qr_code,
+        accountNumber: details?.accountNumber ?? vietQrAccountNumber(claim.qr_code),
+        bin: details?.bin ?? null, bankName: details ? await paymentBankName(details.bin) : null,
+        accountName: details?.accountName ?? null, description: details?.description ?? null,
+        expiresAt: order.expires_at, status: order.status };
     } catch (error) {
       if (error instanceof PaymentCheckoutError) throw error;
       throw new PaymentCheckoutError("unavailable");
@@ -90,13 +104,25 @@ async function checkoutForOrder(
       || link.status !== "PENDING" || !link.paymentLinkId || !link.qrCode || !link.checkoutUrl
       || (link.expiredAt !== undefined && link.expiredAt !== expiresAt)
       || new URL(link.checkoutUrl).protocol !== "https:") throw new Error("Invalid payment link.");
-    const { error } = await admin.rpc("store_prepared_payment_link", {
+    const parsedDetails = paymentTransferDetailsSchema.safeParse({
+      orderCode: link.orderCode, paymentLinkId: link.paymentLinkId, amount: link.amount,
+      bin: link.bin, accountName: link.accountName, accountNumber: link.accountNumber, description: link.description,
+    });
+    if (!parsedDetails.success) console.warn("[payment checkout] Provider transfer details unavailable");
+    const details = parsedDetails.success ? parsedDetails.data : null;
+    const { error } = await admin.rpc("store_prepared_payment_link_details", {
       p_order_id: order.id, p_user_id: userId, p_link_id: link.paymentLinkId, p_checkout_url: link.checkoutUrl,
       p_qr_code: link.qrCode, p_expires_at: order.expires_at,
+      p_transfer_details: details,
     });
     if (error) throw new Error("Could not save payment link.", { cause: error });
+    const accountNumber = typeof link.accountNumber === "string" && /^[a-z0-9]{1,32}$/i.test(link.accountNumber)
+      ? link.accountNumber : vietQrAccountNumber(link.qrCode);
     return { orderId: order.id, orderCode: order.provider_order_code, amount: order.amount, currency: order.currency,
-      checkoutUrl: link.checkoutUrl, qrCode: link.qrCode, expiresAt: order.expires_at, status: order.status };
+      checkoutUrl: link.checkoutUrl, qrCode: link.qrCode, accountNumber,
+      bin: details?.bin ?? null, bankName: details ? await paymentBankName(details.bin) : null,
+      accountName: details?.accountName ?? null, description: details?.description ?? null,
+      expiresAt: order.expires_at, status: order.status };
   } catch {
     let current: Awaited<ReturnType<typeof provider.paymentRequests.get>>;
     try {

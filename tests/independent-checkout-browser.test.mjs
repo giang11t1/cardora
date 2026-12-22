@@ -11,7 +11,7 @@ const operationId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const orderId = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const expiresAt = "2099-01-01T00:00:00Z";
 const checkout = { orderId, orderCode: 12345678901234, amount: 129000, currency: "VND",
-  checkoutUrl: "https://example.test/checkout", qrCode: "mock", expiresAt, status: "pending" };
+  checkoutUrl: "https://example.test/checkout", qrCode: "mock", accountNumber: "00CARD1234567890", expiresAt, status: "pending" };
 
 function harness({ operations = [], prepareStatus = 201, createStatus = 200, released = true } = {}) {
   const calls = [];
@@ -66,6 +66,7 @@ test("independent checkout prepares only after upload and creates by operation I
   const result = await h.beginPublicationCheckout(options({ onStage: (stage) => stages.push(stage),
     uploadAssets: async () => { stages.push("verified"); return { asset: "path" }; } }));
   assert.equal(result.orderId, orderId);
+  assert.equal(result.accountNumber, checkout.accountNumber);
   assert.deepEqual(stages, ["checking", "uploading", "verified", "preparing", "creating"]);
   const prepare = h.calls.find((call) => call.url === "/api/payments/prepare");
   assert.equal(prepare.body.operationType, "publication");
@@ -79,6 +80,7 @@ test("an existing reserved operation resumes without uploading or preparing anot
   await assert.rejects(h.beginPublicationCheckout(options()), (error) => error.orderId === orderId);
   const result = await h.beginPublicationCheckout(options({ resumeOnly: true, uploadAssets: () => { throw new Error("must not upload"); } }));
   assert.equal(result.orderId, orderId);
+  assert.equal(result.accountNumber, checkout.accountNumber);
   assert.equal(h.calls.filter((call) => call.url === "/api/payments/prepare").length, 0);
   assert.equal(h.calls.filter((call) => call.url === "/api/payments/create").length, 1);
 });

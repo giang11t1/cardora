@@ -11,7 +11,6 @@ async function startCheckout(dialog: Locator, confirm = true) {
   await dialog.getByRole("button", { name: "Thanh toán & Xuất bản" }).click();
   if (confirm) {
     await dialog.getByRole("button", { name: "Xác nhận chọn gói" }).click();
-    await dialog.getByRole("button", { name: "Thanh toán & Xuất bản" }).click();
   }
 }
 async function enableRsvp(page: Page) {
@@ -34,6 +33,19 @@ test.beforeEach(async ({ context }) => {
 test("development checkout shows the real-provider payload and resumes without another preparation", async ({ page, context, baseURL }) => {
   let saved: Record<string, unknown> | null = null;
   let linked = false, prepares = 0, creates = 0;
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (value: string) => { (window as unknown as { copiedAccount: string }).copiedAccount = value; } } });
+    Object.defineProperty(navigator, "canShare", { configurable: true, value: () => true });
+    Object.defineProperty(navigator, "share", { configurable: true, value: async ({ files }: { files: File[] }) => {
+      const image = await createImageBitmap(files[0]);
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width; canvas.height = image.height;
+      const context = canvas.getContext("2d")!;
+      context.drawImage(image, 0, 0);
+      (window as unknown as { sharedQr: object }).sharedQr = { name: files[0].name, type: files[0].type,
+        width: image.width, height: image.height, corner: Array.from(context.getImageData(0, 0, 1, 1).data) };
+    } });
+  });
   await context.addCookies([{ name: "sb-127-auth-token", value: `base64-${encode(session)}`, url: baseURL }]);
   await page.route("http://127.0.0.1:3197/**", async (route) => {
     const request = route.request();
@@ -63,7 +75,9 @@ test("development checkout shows the real-provider payload and resumes without a
     linked = true;
     await new Promise((resolve) => setTimeout(resolve, 300));
     await route.fulfill({ json: { orderId: order, orderCode: 12345678901234, amount: 249000, currency: "VND",
-      checkoutUrl: "https://pay.payos.vn/mock", qrCode: "actual-test-payos-qr", expiresAt: new Date(Date.now() + 6000).toISOString(), status: "pending" } });
+      checkoutUrl: "https://pay.payos.vn/mock", qrCode: "actual-test-payos-qr", accountNumber: "00CARD1234567890",
+      bin: "970422", bankName: "Provider bank", accountName: "Provider holder", description: "Exact provider description",
+      expiresAt: new Date(Date.now() + 6000).toISOString(), status: "pending" } });
   });
   await page.goto("/editor/hy-su");
   await enableRsvp(page);
@@ -103,6 +117,31 @@ test("development checkout shows the real-provider payload and resumes without a
   expect(Math.abs(desktop!.x + desktop!.width / 2 - 720)).toBeLessThan(2);
   expect(Math.abs(desktop!.y + desktop!.height / 2 - 500)).toBeLessThan(2);
   const qr = await dialog.getByRole("img", { name: "Mã QR payOS thật, không chuyển tiền" }).boundingBox();
+  const download = dialog.getByRole("button", { name: "Tải hình ảnh" });
+  const copyAccount = dialog.getByRole("button", { name: "Sao chép STK" });
+  const downloadBounds = await download.boundingBox();
+  const copyBounds = await copyAccount.boundingBox();
+  expect(downloadBounds!.y).toBeGreaterThanOrEqual(qr!.y + qr!.height);
+  expect(Math.abs(downloadBounds!.width - copyBounds!.width)).toBeLessThan(1);
+  expect(downloadBounds!.y).toBe(copyBounds!.y);
+  const transfer = dialog.locator(".payment-transfer-details");
+  await expect(transfer).not.toHaveAttribute("open", "");
+  await transfer.locator("summary").click();
+  await expect(transfer).toContainText("Provider bank");
+  await expect(transfer).toContainText("Provider holder");
+  await expect(transfer).toContainText("Exact provider description");
+  await transfer.getByRole("button", { name: "Sao chép số tiền", exact: true }).click();
+  expect(await page.evaluate(() => (window as unknown as { copiedAccount: string }).copiedAccount)).toBe("249000");
+  await transfer.locator("summary").click();
+  await copyAccount.click();
+  expect(await page.evaluate(() => (window as unknown as { copiedAccount: string }).copiedAccount)).toBe("00CARD1234567890");
+  await expect(dialog.locator(".payment-qr-copy .payment-qr-toast")).toHaveText("Đã sao chép STK");
+  await expect(dialog.locator(".payment-qr-help")).toHaveCount(0);
+  await expect(copyAccount.locator("svg.lucide-check")).toBeVisible();
+  await download.click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { sharedQr: object }).sharedQr)).toEqual({
+    name: "cardora-payos-qr.png", type: "image/png", width: 1024, height: 1024, corner: [255, 255, 255, 255],
+  });
   const summary = await dialog.locator(".payment-checkout-summary").boundingBox();
   expect(qr!.width).toBeGreaterThanOrEqual(200);
   expect(summary!.y + summary!.height).toBeLessThan(qr!.y);
@@ -119,6 +158,9 @@ test("development checkout shows the real-provider payload and resumes without a
   expect(Math.abs(bounds!.y + bounds!.height / 2 - 422)).toBeLessThan(2);
   const mobileQr = await dialog.getByRole("img", { name: "Mã QR payOS thật, không chuyển tiền" }).boundingBox();
   expect(Math.abs(mobileQr!.x + mobileQr!.width / 2 - 195)).toBeLessThan(2);
+  expect(mobileQr!.width).toBe(qr!.width);
+  await page.setViewportSize({ width: 390, height: 600 });
+  expect(await dialog.locator(".publishing-dialog-surface").evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
   await dialog.getByRole("button", { name: "Đóng", exact: true }).click();
   await page.getByRole("button", { name: "Xuất bản", exact: true }).click();
   const resume = dialog.getByRole("button", { name: "Xem đơn hiện có" });
@@ -127,6 +169,7 @@ test("development checkout shows the real-provider payload and resumes without a
   if (await resume.isVisible()) await resume.click();
   else await check.click();
   await expect(dialog.getByRole("heading", { name: "Thanh toán thiệp cưới" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Sao chép STK" })).toBeEnabled();
   expect(prepares).toBe(1);
   expect(creates).toBe(2);
 });

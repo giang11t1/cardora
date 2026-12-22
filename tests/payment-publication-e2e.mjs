@@ -278,7 +278,6 @@ test("legacy and two independent paid publications remain isolated through the b
       const confirm = dialog.getByRole("button", { name: "Xác nhận chọn gói" });
       if (await confirm.isVisible()) {
         await confirm.click();
-        await button.click();
       }
       await dialog.getByRole("heading", { name: "Thanh toán thiệp cưới" }).waitFor({ timeout: 30000 });
       paid = true;

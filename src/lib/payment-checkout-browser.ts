@@ -10,6 +10,11 @@ const checkoutSchema = z.object({
   amount: z.number().int().positive(), currency: z.literal("VND"),
   checkoutUrl: z.url().refine((value) => new URL(value).protocol === "https:"),
   qrCode: z.string().min(1), expiresAt: z.string().datetime({ offset: true }), status: z.literal("pending"),
+  accountNumber: z.string().regex(/^[a-z0-9]{1,32}$/i).nullable().optional(),
+  bin: z.string().regex(/^\d{6}$/).nullable().optional(),
+  bankName: z.string().min(1).nullable().optional(),
+  accountName: z.string().min(1).nullable().optional(),
+  description: z.string().min(1).nullable().optional(),
 });
 async function planUpgradeMessage(response: Response, reservationPending = false) {
   const body = await response.json().catch(() => null);

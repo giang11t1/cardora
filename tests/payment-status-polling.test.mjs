@@ -168,6 +168,22 @@ test("hidden tab does not poll and resumes when visible", async () => {
   stop();
 });
 
+test("returning while an aborted request is settling refreshes the same order after its cooldown", async () => {
+  let rejectRequest;
+  const h = harness([() => new Promise((_resolve, reject) => { rejectRequest = reject; }), { body: status }]);
+  const stop = h.start();
+  await h.advance(0);
+  h.visibility(true);
+  await h.advance(9000);
+  h.visibility(false);
+  rejectRequest(new Error("aborted"));
+  await h.advance(0);
+  await h.advance(0);
+  assert.equal(h.calls, 2);
+  assert.deepEqual(h.updates.map((update) => update.kind), ["status"]);
+  stop();
+});
+
 test("cooperating tabs share the per-user cooldown with web locks", async () => {
   const h = harness([{ body: status }, { body: status }, { body: status }], true);
   const first = h.start(), second = h.start();

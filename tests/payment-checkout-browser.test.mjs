@@ -71,6 +71,34 @@ test("uploads, prepares, then creates the payOS order", async () => {
   assert.equal(h.uploaded, 1);
 });
 
+test("preserves numeric and virtual account strings for new and resumed checkouts", async () => {
+  for (const accountNumber of ["001234567890", "00CARD1234567890"]) {
+    const fresh = harness({ responses: [{ body: { preparationId: prep } }, { body: { ...checkout, accountNumber } }] });
+    assert.equal((await fresh.run()).accountNumber, accountNumber);
+    const resumed = harness({
+      records: [{ id: prep, plan_key: "premium", payment_order_id: id, status: "active" }],
+      responses: [{ body: { ...checkout, accountNumber } }],
+    });
+
+    assert.equal((await resumed.run({ resumeOnly: true })).accountNumber, accountNumber);
+    assert.equal(resumed.calls.length, 1);
+    assert.equal(resumed.uploaded, 0);
+  }
+});
+
+test("preserves receiving bank, holder and exact description in new and restored checkout state", async () => {
+  const details = { accountNumber: "00CARD123", bin: "970422", bankName: "Provider bank",
+    accountName: "Provider holder", description: "Exact provider description" };
+  for (const resume of [false, true]) {
+    const h = harness({
+      records: resume ? [{ id: prep, plan_key: "premium", payment_order_id: id, status: "active" }] : [],
+      responses: [...(resume ? [] : [{ body: { preparationId: prep } }]), { body: { ...checkout, ...details } }],
+    });
+    const result = await h.run({ resumeOnly: resume });
+    for (const [key, value] of Object.entries(details)) assert.equal(result[key], value);
+  }
+});
+
 test("surfaces the required plan from structured entitlement rejection", async () => {
   const h = harness({ responses: [{
     status: 422,

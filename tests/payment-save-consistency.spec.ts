@@ -10,7 +10,6 @@ async function startCheckout(dialog: Locator) {
   await dialog.getByRole("button", { name: "Thanh toán & Xuất bản" }).click();
   await expect(dialog.getByRole("alertdialog", { name: "Xác nhận gói thanh toán?" })).toBeVisible();
   await dialog.getByRole("button", { name: "Xác nhận chọn gói" }).click();
-  await dialog.getByRole("button", { name: "Thanh toán & Xuất bản" }).click();
 }
 async function enableRsvp(page: Page) {
   await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích", exact: true }).click();

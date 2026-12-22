@@ -5,6 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
+import { randomUUID } from "node:crypto";
 
 const execFileAsync = promisify(execFile);
 const userA = "11111111-1111-4111-8111-111111111111";
@@ -672,4 +673,29 @@ test("server pricing preserves legacy orders, verifies recorded amounts and prot
       join public.invitation_publication_entitlements e on e.invitation_id=i.id where o.id='${created.order_id}'`),
     `completed|published|${plan}|active`);
   }
+});
+
+test("transfer details are stored atomically with their owner-bound provider link", (t) => {
+  if (!pg) return t.skip("PostgreSQL server tools are unavailable.");
+  execFileSync(pg.psql, ["-X", "-v", "ON_ERROR_STOP=1", "-h", pg.socket, "-p", String(pg.port), "-U", "postgres", "-d", "postgres", "-f",
+    new URL("../supabase/migrations/20261225100000_payment_transfer_details.sql", import.meta.url).pathname], { stdio: "pipe" });
+  const invitation = randomUUID(), order = randomUUID(), code = 999900;
+  sql(`insert into public.invitations(id,owner_id) values ('${invitation}','${userA}');
+    insert into public.payment_orders(id,user_id,invitation_id,plan_key,wedding_slug,amount,provider_order_code,expires_at)
+    values ('${order}','${userA}','${invitation}','basic','transfer-details-test',129000,${code},now()+interval '1 hour')`);
+  const details = { orderCode: code, paymentLinkId: "transfer-link", amount: 129000,
+    bin: "970422", accountName: "Provider holder", accountNumber: "00CARD123", description: "Exact provider description" };
+  const call = (owner, value) => `select public.store_prepared_payment_link_details('${order}','${owner}',
+    'transfer-link','https://example.test','qr',(select expires_at from public.payment_orders where id='${order}'),
+    '${JSON.stringify(value)}'::jsonb)`;
+  assert.throws(() => sql(`set role authenticated; ${call(userA, details)}`));
+  assert.throws(() => service(call(userB, details)));
+  for (const invalid of [{ ...details, orderCode: code + 1 }, { ...details, amount: 1 }, { ...details, paymentLinkId: "wrong-link" },
+    { ...details, accountName: null }, { ...details, accountNumber: 123 }, { ...details, description: null }]) {
+    assert.throws(() => service(call(userA, invalid)));
+    assert.equal(sql(`select provider_payment_link_id is null from public.payment_orders where id='${order}'`), "t");
+  }
+  service(call(userA, details));
+  assert.deepEqual(JSON.parse(sql(`select provider_transfer_details from public.payment_orders where id='${order}'`)), details);
+  assert.throws(() => service(call(userA, { ...details, accountNumber: "00OTHER" })), "cannot replace an existing link or its transfer details");
 });

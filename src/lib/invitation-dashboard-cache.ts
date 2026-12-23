@@ -92,19 +92,27 @@ export async function refreshInvitationDashboard(entry: Cache): Promise<void> {
       const client = browserSupabase();
       if (!client) throw new Error("Dịch vụ tài khoản chưa được cấu hình.");
       const { data: { user }, error: authError } = await client.auth.getUser();
-      if (user && user.id !== entry.ownerId && cache === entry) { cache = null; notify(); }
+      if (cache === entry && (user && user.id !== entry.ownerId || !user && (!authError || authError.name === "AuthSessionMissingError" || authError.status === 401 || authError.status === 403))) {
+        cache = null;
+        notify();
+      }
       if (authError || user?.id !== entry.ownerId) throw new Error("Phiên đăng nhập đã thay đổi. Hãy đăng nhập lại.");
-      const { data, error } = await client.from("invitations")
-        .select("id, title, template_id, status, wedding_slug, explicitly_saved, updated_at, created_at, content, theme_configuration, partner_invitations(invitation_id)")
-        .eq("owner_id", entry.ownerId).order("updated_at", { ascending: false });
+      const [{ data, error }, response] = await Promise.all([
+        client.from("invitations")
+          .select("id, title, template_id, status, wedding_slug, explicitly_saved, updated_at, created_at, content, theme_configuration, partner_invitations(invitation_id)")
+          .eq("owner_id", entry.ownerId).order("updated_at", { ascending: false }),
+        fetch("/api/invitations/lifecycle", { cache: "no-store" }),
+      ]);
       if (error) throw new Error("Không tải được danh sách thiệp. Hãy thử lại.");
       const parsed = z.array(invitationDashboardSchema).safeParse(data);
       if (!parsed.success) {
         console.error("[invitation dashboard] invalid records", parsed.error.issues.map(({ path, code }) => ({ path, code })));
         throw new Error("Dữ liệu thiệp không hợp lệ. Hãy liên hệ hỗ trợ.");
       }
-      const response = await fetch("/api/invitations/lifecycle", { cache: "no-store" });
-      if (!response.ok) throw new Error("Không tải được thông tin gói thiệp. Hãy thử lại.");
+      if (!response.ok) {
+        if ((response.status === 401 || response.status === 403) && cache === entry) { cache = null; notify(); }
+        throw new Error("Không tải được thông tin gói thiệp. Hãy thử lại.");
+      }
       const lifecycle = z.object({ serverTime: z.number().finite(), invitations: z.array(lifecycleSchema), publications: z.array(dashboardPublicationSchema) }).safeParse(await response.json());
       if (!lifecycle.success || parsed.data.some((item) => !lifecycle.data.invitations.some((itemLifecycle) => itemLifecycle.invitationId === item.id))
         || lifecycle.data.publications.some((item) => !parsed.data.some((invitation) => invitation.id === item.invitation_id))) throw new Error("Thông tin gói thiệp không hợp lệ. Hãy tải lại.");

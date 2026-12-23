@@ -1,25 +1,38 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { io } from "next/cache";
-import { serverSupabase } from "@/lib/supabase/server";
 import { PublicWeddingInvitation } from "@/components/wedding/PublicWeddingInvitation";
-import { z } from "zod";
-import { cloudContentSchema } from "@/lib/cloud-invitation";
-import { weddingPresentationSchema } from "@/lib/wedding-document";
 import { InvitationLoading, InvitationUnavailable } from "@/components/i18n/InvitationUnavailable";
+import { siteOrigin } from "@/lib/site-metadata";
+import { hydrateSnapshot, publicShareData, publishedRow, snapshotSchema } from "@/lib/public-invitation-sharing";
+
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params;
+  const { data, error } = await publishedRow(slug);
+  const share = error ? null : publicShareData(data);
+  if (!share) return {};
+  const title = share.title.includes(share.names) ? share.title : `${share.title} — ${share.names}`;
+  const description = `${share.names} — ${share.date}. ${share.bilingual ? "Trân trọng kính mời bạn chung vui. You are warmly invited to celebrate with us." : "Trân trọng kính mời bạn chung vui."}`;
+  const url = new URL(`/w/${encodeURIComponent(slug)}`, siteOrigin).href;
+  const image = new URL(`/w/${encodeURIComponent(slug)}/social-image?v=${share.version}`, siteOrigin).href;
+  return {
+    title,
+    description,
+    openGraph: { type: "website", siteName: "Cardora", url, title, description, images: [{ url: image, width: 1200, height: 630, alt: title }] },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
+  };
+}
 
 async function PublishedWeddingInvitation({ params }: { params: Promise<{ slug: string }> }) {
-  await io();
   const { slug } = await params;
-  const client = await serverSupabase();
-    if (!client) {
+  const { data, error, unavailable } = await publishedRow(slug);
+    if (unavailable) {
         console.error("[PublicInvitation] Supabase client unavailable", {
             slug,
         });
 
         notFound();
     }
-  const { data, error } = await client.rpc("get_published_invitation", { candidate: slug });
     if (error || !data || typeof data !== "object") {
         console.error("[PublicInvitation] RPC failed", {
             slug,
@@ -52,26 +65,8 @@ async function PublishedWeddingInvitation({ params }: { params: Promise<{ slug: 
 
         notFound();
     }
-  const storagePaths = new Set<string>();
-  const findPaths = (value: unknown) => {
-    if (typeof value === "string" && value.startsWith("storage://")) storagePaths.add(value.slice(10));
-    else if (Array.isArray(value)) value.forEach(findPaths);
-    else if (value && typeof value === "object") Object.values(value).forEach(findPaths);
-  };
-  findPaths(snapshot);
   if (row.legacy === false && typeof row.publication_id !== "string") notFound();
-  const assets = new Map([...storagePaths].map((path) => {
-    const query = new URLSearchParams({ path });
-    if (typeof row.publication_id === "string") query.set("publication_id", row.publication_id);
-    return [path, `/api/public-invitation-asset?${query}`];
-  }));
-  const hydrate = (value: unknown): unknown => {
-    if (typeof value === "string" && value.startsWith("storage://")) return assets.get(value.slice(10)) ?? "";
-    if (Array.isArray(value)) return value.map(hydrate);
-    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, hydrate(child)]));
-    return value;
-  };
-  const parsed = z.object({ version: z.literal(1), title: z.string().max(200), content: cloudContentSchema, theme_configuration: weddingPresentationSchema }).safeParse(hydrate(snapshot));
+  const parsed = snapshotSchema.safeParse(hydrateSnapshot(snapshot, row.publication_id));
     if (!parsed.success) {
         console.error(
             "[PublicInvitation] Snapshot validation failed",

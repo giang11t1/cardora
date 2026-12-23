@@ -7,6 +7,7 @@ import { serverSupabase } from "@/lib/supabase/server";
 import "./admin.css";
 import { T } from "@/components/i18n/LocaleProvider";
 import { HeaderLanguageSwitcher } from "@/components/i18n/HeaderLanguageSwitcher";
+import { PageSkeleton } from "@/components/PageSkeleton";
 
 async function AdminShell({ children }: { children: ReactNode }) {
   await connection();
@@ -27,5 +28,5 @@ async function AdminShell({ children }: { children: ReactNode }) {
 }
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<main className="admin-denied" role="status">Đang kiểm tra quyền truy cập…</main>}><AdminShell>{children}</AdminShell></Suspense>;
+  return <Suspense fallback={<PageSkeleton label="Đang kiểm tra quyền truy cập…" />}><AdminShell>{children}</AdminShell></Suspense>;
 }

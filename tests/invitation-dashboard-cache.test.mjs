@@ -50,6 +50,22 @@ test("an owner with no invitations receives a valid empty dashboard", async () =
   assert.equal(entry.dirty, false);
 });
 
+test("revoked lifecycle access clears previously cached private dashboard data", async () => {
+  const owner = "11111111-1111-4111-8111-111111111111";
+  let forbidden = false;
+  const api = loadCache({
+    auth: { getUser: async () => ({ data: { user: { id: owner } }, error: null }) },
+    from: () => ({ select: () => ({ eq: () => ({ order: async () => ({ data: [], error: null }) }) }) }),
+  }, async () => forbidden ? { ok: false, status: 403 } : { ok: true, json: async () => ({ serverTime: Date.now(), invitations: [], publications: [] }) });
+  const entry = api.dashboardCache(owner);
+  await api.refreshInvitationDashboard(entry);
+  assert.ok(entry.data);
+  forbidden = true;
+  api.invalidateInvitationDashboard(owner);
+  await assert.rejects(api.refreshInvitationDashboard(entry));
+  assert.equal(api.currentDashboardCache(owner), null);
+});
+
 test("dashboard refresh adds completed publications while preserving draft and business identity", async () => {
   const owner = "11111111-1111-4111-8111-111111111111";
   const id = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";

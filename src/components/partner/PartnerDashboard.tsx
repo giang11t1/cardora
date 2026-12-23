@@ -22,16 +22,22 @@ export function PartnerDashboard({ partner, settings = false, section = "overvie
 }) {
   const { t, locale } = useAppLocale();
   const router = useRouter();
+  const lastForegroundRefresh = useRef(0);
   useEffect(() => {
+    lastForegroundRefresh.current = Date.now();
     const refresh = () => router.refresh();
-    const visible = () => { if (document.visibilityState === "visible") refresh(); };
-    window.addEventListener("focus", refresh);
+    const foreground = () => {
+      if (document.visibilityState !== "visible" || Date.now() - lastForegroundRefresh.current < 30_000) return;
+      lastForegroundRefresh.current = Date.now();
+      refresh();
+    };
+    window.addEventListener("focus", foreground);
     window.addEventListener("cardora:publications-updated", refresh);
-    document.addEventListener("visibilitychange", visible);
+    document.addEventListener("visibilitychange", foreground);
     return () => {
-      window.removeEventListener("focus", refresh);
+      window.removeEventListener("focus", foreground);
       window.removeEventListener("cardora:publications-updated", refresh);
-      document.removeEventListener("visibilitychange", visible);
+      document.removeEventListener("visibilitychange", foreground);
     };
   }, [router]);
   const drawer = useRef<HTMLDialogElement>(null);

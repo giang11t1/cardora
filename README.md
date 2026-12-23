@@ -25,6 +25,8 @@ Demo, standalone preview, and public invitations have a separate fixed **VI / EN
 
 Central source-to-English dictionaries live in `src/lib/i18n/`; client controls use the locale hooks and server-rendered application pages use the small `<T>` client leaf. Missing entries fall back to the original text, not an automatic translation service. Add explicit entries and render them at the interface boundary when adding new static interface text; do not translate arbitrary user content or change stored validation values.
 
+Site sharing metadata uses bilingual Vietnamese/English copy and the versioned Cardora social image. Set `APP_BASE_URL` to the canonical public HTTP(S) origin before building (or `NEXT_PUBLIC_SITE_URL` if `APP_BASE_URL` is unset); otherwise the production example `https://cardora-brown.vercel.app` is used. Published invitation previews use only active public snapshots and authorized public assets; a template cover is used when a custom cover is unavailable. Their image URL changes with the published snapshot, and image requests recheck public access rather than caching beyond expiration.
+
 ### Studio Partner foundation (Task 1)
 
 Apply **`20261226100000_partner_foundation.sql`** manually after the existing migrations. It depends on Supabase Auth and `20261214150000_admin_authorization.sql`; it does not change invitation ownership, customer RLS, prices, payment verification, entitlements, or publication fulfillment. No remote migration or deployment runs automatically.

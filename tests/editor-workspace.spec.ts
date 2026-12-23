@@ -35,6 +35,16 @@ test("quick gallery replacement preserves crop and the publish dialog never clai
   await expect(dialog).toHaveCount(0);
 });
 
+test("a locally uploaded image displays a media sync warning", async ({ page }) => {
+  await page.goto("/editor/dear-love");
+  const app = page.locator(".editor-app:visible");
+  await expect(app.locator(".editor-media-warning")).toHaveCount(0);
+  await app.getByRole("button", { name: /Thay ảnh nhanh/ }).click();
+  await app.locator(".quick-image").filter({ has: page.getByRole("button", { name: "Xem ảnh 1 trong album", exact: true }) }).locator('input[type="file"]').setInputFiles("public/images/flowers.jpg");
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem("hy:presentation:dear-love:v1") ?? "null")?.galleryImages?.[0]?.src)).toMatch(/^local-image:/);
+  await expect(app.locator(".editor-media-warning")).toContainText("chưa được đồng bộ");
+});
+
 test("mobile workspace uses an expandable sheet and stays within the viewport", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 800 });
   await page.goto("/editor/dear-love");

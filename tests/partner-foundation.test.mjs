@@ -145,19 +145,26 @@ test("protected workspace and registration pages distinguish missing application
   function pageHarness(path, organizations, status = "authorized") {
     const page = load(path, {
       react: React,
+      "next/link": { default: "a" },
       "next/navigation": { redirect: (url) => { redirects.push(url); throw new Error(`redirect:${url}`); } },
       "next/server": { connection: async () => {} }, "react/jsx-runtime": jsxRuntime,
       "@/lib/supabase/server": { serverSupabase: async () => ({}) },
+      "@/lib/partner-page-session": {
+        partnerPageSession: async () => ({ status, user: { id: userId, email: "personal@example.test" }, client: {} }),
+        partnerPageOrganizations: async () => organizations,
+      },
       "@/lib/partner-authorization": {
         authorizePartnerSession: async () => ({ status, user: { id: userId, email: "personal@example.test" } }),
         readPartnerOrganizations: async () => organizations,
         authorizePartnerOwner: async () => ({ status: "inactive" }),
+        partnerOwnerFromOrganizations: () => ({ status: "inactive" }),
       },
       "@/components/partner/PartnerDashboard": { PartnerDashboard: () => null },
       "@/components/partner/PartnerWorkspace": { PartnerWorkspace: () => null },
       "@/components/partner/PartnerRegistration": { PartnerRegistration: () => null },
       "@/components/i18n/LocaleProvider": { T: ({ text }) => text },
       "@/lib/partner-commissions": { readPartnerCommissionData: async () => ({}) },
+      "@/lib/partner-inventory": { readPartnerInventory: async () => ({ counts: {} }) },
       "@/lib/partner-withdrawals": { readPartnerWithdrawalData: async () => ({}) },
       "@/lib/partner-referral": { configuredPublicBaseUrl: () => new URL("https://cardora.test") },
     });

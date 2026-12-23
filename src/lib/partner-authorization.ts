@@ -43,15 +43,19 @@ export type ActivePartnerAuthorization =
   | { status: "authorized"; partner: Partner; role: PartnerRole; user: User; client: SupabaseClient }
   | { status: "unauthenticated" | "unavailable" | "forbidden" | "inactive" };
 
+export function partnerOwnerFromOrganizations(session: Extract<PartnerSession, { status: "authorized" }>, organizations: NonNullable<Awaited<ReturnType<typeof readPartnerOrganizations>>>, requestedId?: string): ActivePartnerAuthorization {
+  const owned = organizations.filter(({ partner, role }) => role === "owner" && partner.created_by === session.user.id);
+  if (owned.length !== 1 || (requestedId !== undefined && requestedId !== owned[0].partner.id)) return { status: "forbidden" };
+  if (owned[0].partner.status !== "active") return { status: "inactive" };
+  return { status: "authorized", ...owned[0], user: session.user, client: session.client };
+}
+
 export async function authorizePartnerOwner(client: SupabaseClient | null, requestedId?: string): Promise<ActivePartnerAuthorization> {
   const session = await authorizePartnerSession(client);
   if (session.status !== "authorized") return session;
   const organizations = await readPartnerOrganizations(session);
   if (!organizations) return { status: "unavailable" };
-  const owned = organizations.filter(({ partner, role }) => role === "owner" && partner.created_by === session.user.id);
-  if (owned.length !== 1 || (requestedId !== undefined && requestedId !== owned[0].partner.id)) return { status: "forbidden" };
-  if (owned[0].partner.status !== "active") return { status: "inactive" };
-  return { status: "authorized", ...owned[0], user: session.user, client: session.client };
+  return partnerOwnerFromOrganizations(session, organizations, requestedId);
 }
 
 // Future privileged operations must also recheck active membership in their DB transaction.

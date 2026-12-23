@@ -155,11 +155,11 @@ test("server dashboard selection authorizes requested organization without silen
     const organizations = [{ partner: { ...row, status: active ? "active" : "suspended" }, role: "owner" }];
     const page = load("../src/app/partner/partner-content.tsx", {
       react: React, "react/jsx-runtime": jsxRuntime,
+      "next/link": { default: "a" },
       "next/navigation": { redirect: () => { throw new Error("redirect"); } }, "next/server": { connection: async () => {} },
-      "@/lib/supabase/server": { serverSupabase: async () => ({}) },
-      "@/lib/partner-authorization": { authorizePartnerSession: async () => ({ status: "authorized", client: {}, user: { id: userId } }),
-        readPartnerOrganizations: async () => organizations,
-        authorizePartnerOwner: async (_, selected) => { checked.push(selected); const chain = { select: () => chain, eq: () => chain,
+      "@/lib/partner-page-session": { partnerPageSession: async () => ({ status: "authorized", client: {}, user: { id: userId } }),
+        partnerPageOrganizations: async () => organizations },
+      "@/lib/partner-authorization": { partnerOwnerFromOrganizations: (_, __, selected) => { checked.push(selected); const chain = { select: () => chain, eq: () => chain,
           then: (resolve) => resolve({ count: 0, error: null }) };
           return { status: active ? authorized : "inactive", partner: row, role: "owner", client: { from: () => chain } }; } },
       "@/components/i18n/LocaleProvider": { T: () => null },

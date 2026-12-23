@@ -31,15 +31,16 @@ export function isPublicInvitationAssetUrl(value: string): boolean {
     if (!value.startsWith(prefix)) return false;
 
     try {
-        const encodedPath = value.slice(prefix.length);
+        const [encodedPath, publication] = value.slice(prefix.length).split("&");
         const path = decodeURIComponent(encodedPath);
 
         const validPath =
             /^[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp|mp3|wav|ogg|m4a)$/.test(path);
-
+        const validPublication = publication === undefined ||
+            /^publication_id=[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(publication);
         return (
-            validPath &&
-            value === `${prefix}${encodeURIComponent(path)}`
+            validPath && validPublication &&
+            value === `${prefix}${encodeURIComponent(path)}${publication ? `&${publication}` : ""}`
         );
     } catch {
         return false;

@@ -663,7 +663,8 @@ html:has(.invitation-theme[data-continuous-editor="true"]) .gallery-dialog-stage
   html:has(.invitation-theme[data-continuous-editor="true"]) .vow-spread .photo { height: 396px; }
   html:has(.invitation-theme[data-continuous-editor="true"]) .amour-photo .photo { height: 346px; }
 }
-.cloud-media-warning { padding: 10px 16px; background: #fff3e8; color: #693b30; font-size: 13px; text-align: center; }
+.editor-media-warning { flex: 0 0 auto; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 7px 12px; background: #fff3e8; color: #693b30; font-size: 12px; line-height: 1.4; }
+.editor-media-warning button { flex: none; padding: 2px 6px; border: 0; background: transparent; color: #792e3d; font-weight: 600; text-decoration: underline; cursor: pointer; }
 @media (max-width: 350px) {
   .editor-top-actions { gap: 0; }
   .editor-top-actions .editor-publish-button { flex: 0 1 66px; min-width: 0; max-width: 66px; padding-inline: 3px; }

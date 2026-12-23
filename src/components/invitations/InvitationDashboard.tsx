@@ -11,6 +11,7 @@ import { imageSourceSchema } from "@/lib/wedding-modules";
 import { localImageRepository } from "@/lib/wedding-images";
 import { invitationDisplayName } from "@/lib/invitation-display";
 import { currentDashboardCache, dashboardCache, invalidateInvitationDashboard, refreshInvitationDashboard, subscribeDashboard, updateDashboardInvitation, type DashboardInvitation } from "@/lib/invitation-dashboard-cache";
+import { PageSkeleton } from "@/components/PageSkeleton";
 import { useAppLocale } from "@/components/i18n/LocaleProvider";
 import { localeLanguage } from "@/lib/i18n/translate";
 import { publicationCover, publicationState, publicationValidity } from "@/lib/invitation-dashboard-publications";
@@ -95,6 +96,7 @@ export function InvitationDashboard({ ownerId, business }: { ownerId: string; bu
   const [search, setSearch] = useState(() => workspace ? "" : initial?.view.search ?? "");
   const [sort, setSort] = useState<"updated" | "created" | "name">(() => workspace ? "updated" : initial?.view.sort ?? "updated");
   const [menu, setMenu] = useState<string | null>(null);
+  const lastForegroundRefresh = useRef(0);
   const load = useCallback(async () => {
     const entry = currentDashboardCache(ownerId);
     if (!entry) return;
@@ -133,15 +135,20 @@ export function InvitationDashboard({ ownerId, business }: { ownerId: string; bu
     return () => window.clearInterval(timer);
   }, [data]);
   useEffect(() => {
+    lastForegroundRefresh.current = Date.now();
     const refresh = () => { invalidateInvitationDashboard(ownerId); void load(); };
-    const visible = () => { if (document.visibilityState === "visible") refresh(); };
+    const foreground = () => {
+      if (document.visibilityState !== "visible" || Date.now() - lastForegroundRefresh.current < 30_000) return;
+      lastForegroundRefresh.current = Date.now();
+      refresh();
+    };
     window.addEventListener("cardora:publications-updated", refresh);
-    window.addEventListener("focus", refresh);
-    document.addEventListener("visibilitychange", visible);
+    window.addEventListener("focus", foreground);
+    document.addEventListener("visibilitychange", foreground);
     return () => {
       window.removeEventListener("cardora:publications-updated", refresh);
-      window.removeEventListener("focus", refresh);
-      document.removeEventListener("visibilitychange", visible);
+      window.removeEventListener("focus", foreground);
+      document.removeEventListener("visibilitychange", foreground);
     };
   }, [load, ownerId]);
 
@@ -258,7 +265,7 @@ export function InvitationDashboard({ ownerId, business }: { ownerId: string; bu
         <div className="invitation-dashboard-filters"><label className="invitation-dashboard-search"><Search size={16} aria-hidden="true" /><input aria-label={t("Tìm theo tên thiệp")} placeholder={t("Tìm tên thiệp")} value={search} onChange={(event) => { dashboardCache(ownerId).view.search = event.target.value; setSearch(event.target.value); }} /></label><label><span className="sr-only">{t("Sắp xếp thiệp")}</span><select aria-label={t("Sắp xếp thiệp")} value={sort} onChange={(event) => { const value = event.target.value as typeof sort; dashboardCache(ownerId).view.sort = value; setSort(value); }}><option value="updated">{t("Cập nhật gần đây")}</option><option value="created">{t("Tạo gần đây")}</option><option value="name">{t("Tên thiệp")}</option></select></label></div>
       </div>}
       {error && <div className="account-error" role="alert">{t(error)} <button type="button" onClick={() => void load()}>{t("Tải lại")}</button></div>}
-      {loading ? <p role="status">{t("Đang tải thiệp…")}</p> : error && items.length === 0 ? null : visible.length === 0 ? <div className="invitation-dashboard-empty"><h2>{t("Chưa có thiệp trong mục này")}</h2><p>{t(search ? "Không tìm thấy thiệp phù hợp. Hãy thử tên khác." : "Các thiệp phù hợp sẽ xuất hiện tại đây.")}</p><Link href={business ? "/partner/customers" : "/templates"}>{t(business ? "Tạo thiệp cho khách hàng" : "Khám phá mẫu thiệp")}</Link></div> : <div className="invitation-dashboard-grid">
+      {loading ? <PageSkeleton compact label="Đang tải thiệp…" /> : error && items.length === 0 ? null : visible.length === 0 ? <div className="invitation-dashboard-empty"><h2>{t("Chưa có thiệp trong mục này")}</h2><p>{t(search ? "Không tìm thấy thiệp phù hợp. Hãy thử tên khác." : "Các thiệp phù hợp sẽ xuất hiện tại đây.")}</p><Link href={business ? "/partner/customers" : "/templates"}>{t(business ? "Tạo thiệp cho khách hàng" : "Khám phá mẫu thiệp")}</Link></div> : <div className="invitation-dashboard-grid">
         {visible.map((record) => {
           if (record.kind === "referral") {
             const item = record.item;

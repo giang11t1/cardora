@@ -1,12 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronDown, LogOut, UserRound } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { browserSupabase } from "@/lib/supabase/browser";
-import { supabaseConfig } from "@/lib/supabase/config";
+import { accountSnapshot, serverAccountSnapshot, subscribeAccount } from "./account-session";
 import { useAdminAccess } from "./useAdminAccess";
 import { visibleAccountNavigation } from "./account-navigation";
 import { useAppLocale } from "@/components/i18n/LocaleProvider";
@@ -21,24 +21,8 @@ export function UserAvatar({ name, url, initials, className = "account-avatar" }
     : initial}</span>;
 }
 
-export type AccountState = { status: "loading" } | { status: "guest" } | { status: "error" } | { status: "user"; user: User };
-
-/** Tracks the browser Supabase session; shared by the site header and the editor account menu. */
 export function useAccountSession() {
-  const [state, setState] = useState<AccountState>(() => ({ status: supabaseConfig() ? "loading" : "guest" }));
-  useEffect(() => {
-    const client = browserSupabase();
-    if (!client) return;
-    let active = true;
-    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
-      if (active) setState(session ? { status: "user", user: session.user } : { status: "guest" });
-    });
-    void client.auth.getUser().then(({ data, error: authError }) => {
-      if (active) setState(data.user ? { status: "user", user: data.user } : { status: authError && authError.name !== "AuthSessionMissingError" ? "error" : "guest" });
-    }).catch(() => { if (active) setState({ status: "error" }); });
-    return () => { active = false; subscription.unsubscribe(); };
-  }, []);
-  return state;
+  return useSyncExternalStore(subscribeAccount, accountSnapshot, serverAccountSnapshot);
 }
 
 export function accountProfile(user: User) {

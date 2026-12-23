@@ -1,9 +1,9 @@
 import { Suspense } from "react";
 import { PartnerContent, type PartnerPageSearch } from "../partner-content";
-import { T } from "@/components/i18n/LocaleProvider";
+import { PageSkeleton } from "@/components/PageSkeleton";
 
 export default function PartnerSettingsPage({ searchParams }: { searchParams: PartnerPageSearch }) {
-  return <Suspense fallback={<main id="main-content" className="partner-page" role="status"><T text="Đang kiểm tra đối tác…" /></main>}>
+  return <Suspense fallback={<PageSkeleton label="Đang kiểm tra đối tác…" />}>
     <PartnerContent searchParams={searchParams} settings />
   </Suspense>;
 }

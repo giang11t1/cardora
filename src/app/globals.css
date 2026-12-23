@@ -916,3 +916,12 @@ body:has(.demo-toolbar) { padding-top: 66px; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
+.page-skeleton { box-sizing: border-box; width: min(1120px, calc(100% - 48px)); min-height: 480px; margin: 40px auto; }
+.page-skeleton-compact { width: 100%; margin: 24px 0; min-height: 320px; }
+.page-skeleton-title, .page-skeleton-subtitle, .page-skeleton-cards > div, .page-skeleton-panel { background: #eee5e1; border-radius: 8px; }
+.page-skeleton-title { width: min(260px, 65%); height: 32px; }
+.page-skeleton-subtitle { width: min(380px, 80%); height: 15px; margin-top: 16px; }
+.page-skeleton-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin-top: 28px; }
+.page-skeleton-cards > div { height: 112px; }
+.page-skeleton-panel { height: 190px; margin-top: 20px; }
+@media (max-width: 700px) { .page-skeleton { width: calc(100% - 32px); margin-block: 24px; } .page-skeleton-compact { width: 100%; } .page-skeleton-cards { gap: 8px; } .page-skeleton-cards > div { height: 86px; } }

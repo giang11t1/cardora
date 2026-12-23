@@ -10,6 +10,7 @@ import { partnerCustomerSchema, partnerInvitationLinkSchema, partnerCustomerRequ
 import { useAppLocale } from "@/components/i18n/LocaleProvider";
 import { InvitationDashboard } from "@/components/invitations/InvitationDashboard";
 import { formatPartnerMoney } from "./PartnerCommissions";
+import { PageSkeleton } from "@/components/PageSkeleton";
 
 const dataSchema = partnerInventorySchema.safeExtend({
   customers: z.array(partnerCustomerSchema), links: z.array(partnerInvitationLinkSchema),
@@ -47,10 +48,12 @@ export function PartnerCustomers({ invitations = false, ownerId, newCustomerRequ
   const [template, setTemplate] = useState(templates[0].slug);
   const [busy, setBusy] = useState(false);
   const inFlight = useRef(false);
+  const lastForegroundRefresh = useRef(0);
   const operationId = useRef<string | null>(null);
   const invitationId = useRef<string | null>(null);
   const load = useCallback(async () => {
     const response = await fetch("/api/partner/customers", { cache: "no-store" });
+    if (response.status === 401 || response.status === 403) setData(null);
     if (!response.ok) throw new Error("Không tải được khách hàng. Hãy thử lại.");
     const parsed = dataSchema.safeParse(await response.json());
     if (!parsed.success) throw new Error("Không tải được khách hàng. Hãy thử lại.");
@@ -63,15 +66,20 @@ export function PartnerCustomers({ invitations = false, ownerId, newCustomerRequ
     return () => { active = false; clearTimeout(timer); };
   }, [load]);
   useEffect(() => {
+    lastForegroundRefresh.current = Date.now();
     const refresh = () => { void load().catch(() => setError("Không tải được khách hàng. Hãy thử lại.")); };
-    window.addEventListener("focus", refresh);
+    const foreground = () => {
+      if (document.visibilityState !== "visible" || Date.now() - lastForegroundRefresh.current < 30_000) return;
+      lastForegroundRefresh.current = Date.now();
+      refresh();
+    };
+    window.addEventListener("focus", foreground);
     window.addEventListener("cardora:publications-updated", refresh);
-    const visible = () => { if (document.visibilityState === "visible") refresh(); };
-    document.addEventListener("visibilitychange", visible);
+    document.addEventListener("visibilitychange", foreground);
     return () => {
-      window.removeEventListener("focus", refresh);
+      window.removeEventListener("focus", foreground);
       window.removeEventListener("cardora:publications-updated", refresh);
-      document.removeEventListener("visibilitychange", visible);
+      document.removeEventListener("visibilitychange", foreground);
     };
   }, [load]);
   useEffect(() => {
@@ -125,7 +133,7 @@ export function PartnerCustomers({ invitations = false, ownerId, newCustomerRequ
     } catch { setError("Không tạo được thiệp. Hãy thử lại cùng thao tác."); }
     finally { inFlight.current = false; setBusy(false); }
   }
-  if (!data) return <div>{error ? <p role="alert">{t(error)} <button onClick={() => { setError(""); void load().catch(() => setError("Không tải được khách hàng. Hãy thử lại.")); }}>{t("Tải lại")}</button></p> : <p role="status">{t("Đang tải khách hàng…")}</p>}</div>;
+  if (!data) return <div>{error ? <p role="alert">{t(error)} <button onClick={() => { setError(""); void load().catch(() => setError("Không tải được khách hàng. Hãy thử lại.")); }}>{t("Tải lại")}</button></p> : <PageSkeleton compact label="Đang tải khách hàng…" />}</div>;
   if (invitations) return <section className="partner-invitation-management">
     {error && <p className="partner-error" role="alert">{t(error)}</p>}
     <InvitationDashboard ownerId={ownerId} business={{ links: data.links, customers: data.customers,

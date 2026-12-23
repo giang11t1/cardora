@@ -78,6 +78,53 @@ test.describe("manual account invitation save", () => {
     await context.addCookies([{ name: "sb-127-auth-token", value: `base64-${encode(session)}`, url: baseURL }]);
   });
 
+  for (const { width, locale } of [{ width: 1440, locale: "vi" }, { width: 375, locale: "en" }]) {
+    test(`media warning follows verified assets at ${width}px in ${locale}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await page.addInitScript((value) => localStorage.setItem("cardora:application-locale", value), locale);
+      let state: "local" | "pending" | "verified" | "error" = "local";
+      const image = "local-image:11111111-1111-4111-8111-111111111111";
+      await page.route("**/rest/v1/invitation_asset_identities?*", async (route) => {
+        const headers = { "access-control-allow-origin": "*" };
+        if (state === "error") return route.fulfill({ status: 503, json: { message: "offline" }, headers });
+        const result = state === "local" ? [] : [{ asset_key: image, status: state === "verified" ? "ready" : "uploading", verified_at: state === "verified" ? "2026-01-01T00:00:00Z" : null }];
+        await route.fulfill({ status: 200, json: result, headers });
+      });
+      await page.goto("/editor/hy-su");
+      const app = page.locator(".editor-app:visible");
+      const warning = app.locator(".editor-media-warning");
+      await expect(warning).toHaveCount(0);
+      await page.evaluate((id) => localStorage.setItem("hy:invitation-images:hy-su:v1", JSON.stringify({ bride: id })), image);
+      await page.reload();
+      await expect(warning).toContainText(locale === "vi" ? "chưa được đồng bộ" : "not synced");
+      await page.evaluate(() => localStorage.removeItem("hy:invitation-images:hy-su:v1"));
+      await page.reload();
+      await expect(warning).toHaveCount(0);
+      await page.evaluate((id) => localStorage.setItem("hy:invitation-images:hy-su:v1", JSON.stringify({ bride: id })), image);
+      await page.reload();
+      await expect(warning).toContainText(locale === "vi" ? "chưa được đồng bộ" : "not synced");
+      if (width < 700) await app.locator(".editor-mobile-more summary").click();
+      await app.getByRole("button", { name: locale === "vi" ? "Lưu bản nháp" : "Save draft", exact: true }).click();
+      await expect(app.locator(".editor-save-hint")).toHaveText(locale === "vi" ? "Đã lưu vào tài khoản" : "Saved to account");
+      state = "pending";
+      await page.reload();
+      await expect(warning).toContainText(locale === "vi" ? "chưa tải lên hoàn tất" : "have not finished uploading");
+      state = "verified";
+      const verifiedResponse = page.waitForResponse((response) => response.url().includes("/rest/v1/invitation_asset_identities"));
+      await page.goto(`/editor/cloud/${rows[0].id}`);
+      await expect(page.locator(".editor-topbar")).toBeVisible();
+      await verifiedResponse;
+      await expect(warning).toHaveCount(0);
+      state = "error";
+      await page.reload();
+      await expect(warning).toContainText(locale === "vi" ? "Không kiểm tra được" : "Could not check");
+      state = "verified";
+      await warning.getByRole("button").click();
+      await expect(warning).toHaveCount(0);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    });
+  }
+
   test("album plan is saved and reflected in the publishing recommendation", async ({ page }) => {
     await page.goto("/editor/hy-su");
     await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Hình ảnh", exact: true }).click();
@@ -115,7 +162,7 @@ test.describe("manual account invitation save", () => {
     await expect(page.getByRole("link", { name: "Chỉnh sửa" })).toBeVisible();
     await page.getByRole("link", { name: "Chỉnh sửa" }).click();
     await expect(page.locator(".editor-topbar")).toBeVisible();
-    await expect(page.locator(".cloud-media-warning")).toContainText("chưa được đồng bộ");
+    await expect(page.locator(".editor-media-warning")).toHaveCount(0);
     await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Trang bìa", exact: true }).click();
     await expect(page.getByRole("group", { name: "Màu thiệp Hỷ Sự" }).getByRole("button", { name: "Vàng champagne" })).toHaveAttribute("aria-pressed", "true");
     await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();

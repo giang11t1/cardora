@@ -15,8 +15,12 @@ test("public invitation asset URLs are canonical and cannot widen image sources"
   const url = `/api/public-invitation-asset?path=${encodeURIComponent(path)}`;
   assert.equal(isPublicInvitationAssetUrl(url), true);
   assert.equal(imageSourceSchema.safeParse(url).success, true);
+  const publicationUrl = `${url}&publication_id=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`;
+  assert.equal(isPublicInvitationAssetUrl(publicationUrl), true);
+  assert.equal(imageSourceSchema.safeParse(publicationUrl).success, true);
   for (const invalid of [
     `${url}&extra=1`, `${url}#fragment`, `${url}%`, url.replace("%2F", "/"),
+    `${url}&publication_id=invalid`, `${publicationUrl}&extra=1`, `${publicationUrl}&publication_id=aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa`,
     url.replace("public-invitation-asset", "other"), `https://example.com${url}`,
     "/api/public-invitation-asset?path=../../secret.png",
   ]) {

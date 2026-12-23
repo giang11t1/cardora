@@ -44,10 +44,10 @@ test("new drafts are unique deep copies and never overwrite existing drafts", ()
   assert.equal(first.wedding.gift.demo, false);
   assert.equal(first.wedding.gift.enabled, false);
   first.wedding.couple.bride.name = "Changed locally";
-  assert.equal(second.wedding.couple.bride.name, "Thanh Hà");
+  assert.equal(second.wedding.couple.bride.name, "Khánh Linh");
   assert.equal(data.get("hy:draft:dear-love"), "existing customer data");
   assert.throws(() => createWeddingDraft(templates[2], storage, second.id), /đã tồn tại/);
-  assert.equal(JSON.parse(data.get(draftRecordKey(second.id))).wedding.couple.bride.name, "Thanh Hà");
+  assert.equal(JSON.parse(data.get(draftRecordKey(second.id))).wedding.couple.bride.name, "Khánh Linh");
   assert.throws(() => createWeddingDraft(templates[2], { getItem: () => null, setItem: () => { throw new Error("quota"); } }), /quota/);
 });
 

@@ -10,6 +10,7 @@ export interface ThemeVariant { id: string; name: string; swatch: string; tokens
 
 // Each row follows the existing swatches; the first preserves the original design.
 const palettes: Record<TemplateSlug, [string, string, string, string, string][]> = {
+  "moonlit-garden": [["original", "Ánh trăng", "#f6f1e7", "#7b6141", "#28364a"], ["mist", "Sương đêm", "#e9e2d5", "#52655a", "#273d36"]],
   "hy-su": [["original", "Son truyền thống", "#fff7e8", "#85252d", "#702329"], ["champagne", "Vàng champagne", "#fbf3e3", "#725220", "#44341e"], ["ivory", "Lụa ngà", "#f6e9d2", "#785444", "#48332a"]],
   "the-eternity": [["original", "Golden Eternity", "#faf6ef", "#77613e", "#423b31"], ["pearl", "Pearl Ivory", "#f3ece0", "#695344", "#3d3029"], ["mocha", "Nâu mocha (đã lưu)", "#eee7df", "#5e5449", "#352e29"], ["midnight", "Midnight Romance", "#202334", "#d4bd86", "#f4ead8"], ["emerald", "Emerald Luxury", "#18362e", "#d0b77d", "#f4ead8"]],
   "dear-love": [["original", "Xanh ô liu", "#f6f5f0", "#49553b", "#302f29"], ["linen", "Vải lanh", "#e5e3d9", "#5f6149", "#34352c"], ["rosewood", "Gỗ hồng", "#f5eeea", "#79564e", "#44312c"]],

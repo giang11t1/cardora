@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="1100" viewBox="0 0 800 1100">
+  <defs>
+    <linearGradient id="sky" x2="0.7" y2="1"><stop stop-color="#152842"/><stop offset="1" stop-color="#081524"/></linearGradient>
+    <radialGradient id="light"><stop stop-color="#f8ead1" stop-opacity=".6"/><stop offset="1" stop-color="#f8ead1" stop-opacity="0"/></radialGradient>
+    <g id="flower" fill="#ecddc2"><ellipse rx="9" ry="25" cy="-19"/><ellipse rx="9" ry="25" cy="-19" transform="rotate(72)"/><ellipse rx="9" ry="25" cy="-19" transform="rotate(144)"/><ellipse rx="9" ry="25" cy="-19" transform="rotate(216)"/><ellipse rx="9" ry="25" cy="-19" transform="rotate(288)"/><circle r="8" fill="#be9c62"/></g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h800v1100H0z"/>
+  <circle cx="595" cy="210" r="205" fill="url(#light)"/><circle cx="595" cy="210" r="77" fill="#f3e8cd"/>
+  <g fill="#e1cf9e" opacity=".8"><circle cx="145" cy="135" r="2"/><circle cx="356" cy="205" r="3"/><circle cx="290" cy="71" r="2"/><circle cx="460" cy="309" r="2"/><circle cx="706" cy="397" r="3"/><circle cx="188" cy="391" r="2"/><circle cx="391" cy="414" r="2"/><circle cx="681" cy="69" r="2"/><circle cx="320" cy="520" r="2"/></g>
+  <path d="M0 1000C160 790 225 870 350 818S644 790 800 980v120H0Z" fill="#273c38"/>
+  <g stroke="#a9baa1" fill="none" stroke-width="4" opacity=".8"><path d="M-20 1100C190 885 25 630 160 440S167 130 260-20M55 1030c120-38 141-115 197-195M128 740c-105-45-83-129-117-188M135 511c96-34 90-121 144-167M820 1100C640 925 798 680 667 489S653 153 557-20M750 1030c-114-34-143-115-196-195M683 740c105-45 84-129 116-188M671 511c-92-34-88-121-140-167"/></g>
+  <g fill="#748f7d" opacity=".7"><path d="M80 814c-72-45-69-92-64-120 60 17 81 63 64 120Zm78-213c-71-25-91-72-90-104 55 10 92 44 90 104Zm-17-208c-42-67-18-109 4-135 35 45 38 93-4 135Zm567 421c72-45 69-92 64-120-60 17-81 63-64 120Zm-78-213c71-25 91-72 90-104-55 10-92 44-90 104Zm17-208c42-67 18-109-4-135-35 45-38 93 4 135Z"/></g>
+  <use href="#flower" transform="translate(82 705) scale(.8)"/><use href="#flower" transform="translate(145 453) scale(.65)"/><use href="#flower" transform="translate(229 880) scale(1.05)"/><use href="#flower" transform="translate(702 721) scale(.8)"/><use href="#flower" transform="translate(650 460) scale(.65)"/><use href="#flower" transform="translate(574 902) scale(1.05)"/>
+</svg>

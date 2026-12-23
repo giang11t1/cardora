@@ -46,7 +46,7 @@ for (const slug of ["hy-su", "dear-love", "just-married"] as const) {
     await page.evaluate(({ slug, draft }) => localStorage.setItem(`hy:draft:${slug}`, JSON.stringify(draft)), { slug, draft });
     await page.locator(".detail-actions").getByRole("link", { name: "Mở demo trực tiếp" }).click();
     await expect(page).toHaveURL(demoUrl(slug, { readOnly: true, returnTo: `/templates/${slug}` }));
-    await expect(page.locator("h1:visible")).toContainText("Thanh Hà");
+    await expect(page.locator("h1:visible")).toContainText(weddingForTemplate(template).couple.bride.name);
     await expect(page.locator("h1:visible")).not.toContainText(draft.brideName);
     await expect(page.getByRole("button", { name: "Mở thiệp cưới" })).toBeVisible();
     await expect(page.locator(".editor-section, #editor-image-toolbar, [contenteditable=true]")).toHaveCount(0);

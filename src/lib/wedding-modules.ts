@@ -112,6 +112,7 @@ export const calendarSettingsSchema = z.object({
 });
 export const venueSettingsSchema = z.object({ embed: z.boolean().default(true), photos: z.boolean().default(true) });
 export const moduleProfiles: Record<TemplateSlug, { gallery: GallerySettings["layout"]; music: string; venue: string }> = {
+  "moonlit-garden": { gallery: "masonry", music: "Romantic Piano", venue: "botanical" },
   "hy-su": { gallery: "grid", music: "Traditional Wedding", venue: "traditional" },
   "love-letter": { gallery: "scrapbook", music: "Romantic Piano", venue: "postcard" },
   "dear-love": { gallery: "polaroid", music: "Acoustic Love", venue: "minimal" },

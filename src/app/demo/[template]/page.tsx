@@ -8,7 +8,8 @@ import { WeddingDemoRoute } from "@/components/wedding/WeddingDemoRoute";
 export function generateStaticParams() { return templates.map(({ slug }) => ({ template: slug })); }
 export async function generateMetadata({ params }: { params: Promise<{ template: string }> }): Promise<Metadata> {
   const template = getTemplate((await params).template);
-  return { title: template ? `Thiệp cưới demo — ${template.name}` : "Không tìm thấy thiệp", robots: { index: false, follow: false } };
+  const couple = template && weddingForTemplate(template).couple;
+  return { title: template && couple ? `Thiệp cưới demo — ${couple.groom.name} & ${couple.bride.name} | ${template.name}` : "Không tìm thấy thiệp", robots: { index: false, follow: false } };
 }
 async function DemoPageContent({ params }: { params: Promise<{ template: string }> }) {
   const template = getTemplate((await params).template);

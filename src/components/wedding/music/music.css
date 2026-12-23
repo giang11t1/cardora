@@ -21,5 +21,6 @@
 @keyframes hy-music-turn { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .wedding-music-disc.is-playing { animation: none; } }
 .music-control.music-icon-only { z-index: 80; width: 52px; height: 52px; }
-.music-control.music-icon-only .wedding-music-toggle { display: grid; place-items: center; padding: 4px; width: 52px; height: 52px; border-radius: 50%; border: 1px solid #c5cdbb; background: #fafbf7; }
+.music-control.music-icon-only .wedding-music-toggle { position: relative; display: grid; place-items: center; padding: 4px; width: 52px; height: 52px; border-radius: 50%; border: 1px solid #c5cdbb; background: #fafbf7; }
 .music-icon-only .wedding-music-disc { width: 40px; height: 40px; font-size: 15px; }
+.music-icon-only .wedding-music-toggle[aria-pressed="false"]::after { content: ""; position: absolute; width: 26px; height: 2px; background: #fff; transform: rotate(-45deg); pointer-events: none; }

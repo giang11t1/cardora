@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { templates } from "../src/lib/catalog";
+import { weddingForTemplate } from "../src/lib/wedding";
 import { defaultPresentation } from "../src/lib/wedding-document";
 import { activeCount, observeAudio } from "./wedding-music-fixture";
 
@@ -15,7 +16,8 @@ for (const template of templates) {
     await page.goto(`/demo/${template.slug}`);
     const opening = page.getByRole("region", { name: "Mở lời mời cưới" });
     await expect(opening).toBeVisible();
-    await expect(opening.getByRole("heading", { name: /Minh An.*Thanh Hà/ })).toBeVisible();
+    const { groom, bride } = weddingForTemplate(template).couple;
+    await expect(opening.getByRole("heading", { name: `${groom.name} & ${bride.name}` })).toBeVisible();
     await expect(opening).toContainText("18/12/2027");
     await expect(page.locator(".wedding-hero, #rsvp, .floating-wishes")).toHaveCount(0);
     await expect.poll(() => activeCount(page)).toBe(0);

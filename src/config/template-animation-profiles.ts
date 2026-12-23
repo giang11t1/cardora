@@ -13,6 +13,7 @@ function profile(opening: OpeningStyle, section: AnimationSettings["preset"], he
   return { opening, section: preset(section), heading: preset(heading, 1.2), photo: preset(photo, photo === "ken-burns" ? 9 : 1.1), effects: effectsSchema.parse({ opening, ...effects }) };
 }
 export const templateAnimationProfiles: Record<TemplateSlug, TemplateAnimationProfile> = {
+  "moonlit-garden": profile("illustrated-card", "fade-up", "fade-in", "zoom-in", { falling: { enabled: true, preset: "stars", density: "low", speed: "slow", size: 0.7, opacity: 0.55, loop: true }, intensity: 0.2 }),
   "hy-su": profile("traditional-doors", "zoom-in", "fade-in", "fade-up", { petals: true }),
   "the-eternity": profile("silk-curtain", "blur-reveal", "fade-down", "zoom-out", { sparkles: false, falling: { enabled: true, preset: "stars", density: "medium", speed: "slow", size: 1, opacity: 0.8, loop: true }, intensity: 0.3 }),
   "dear-love": profile("envelope", "fade-up", "fade-in", "zoom-in", { hearts: true, intensity: 0.25 }),

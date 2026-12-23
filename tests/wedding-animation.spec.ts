@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { templates } from "../src/lib/catalog";
+import { weddingForTemplate } from "../src/lib/wedding";
 
 const errors = new WeakMap<Page, string[]>();
 test.beforeEach(({ page }) => {
@@ -28,7 +29,7 @@ for (const template of templates) test(`${template.slug}: distinct real invitati
   await page.getByRole("button", { name: "Mở thiệp cưới" }).click();
   await expect(page.locator(".wedding-opening")).toHaveCount(0);
   await expect(page.locator("main")).not.toHaveAttribute("inert", "");
-  await expect(page.locator("h1:visible")).toContainText("Minh An");
+  await expect(page.locator("h1:visible")).toContainText(weddingForTemplate(template).couple.groom.name);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   for (const selector of ["#events", "#rsvp", "#guestbook", ".wedding-closing"]) {
     await page.locator(selector).scrollIntoViewIfNeeded();

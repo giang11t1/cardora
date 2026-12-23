@@ -1,4 +1,4 @@
-import type { TemplateInfo } from "./catalog";
+import type { TemplateInfo, TemplateSlug } from "./catalog";
 import type { WeddingPresentation } from "./wedding-document";
 import type { GiftRecipient } from "./wedding-gifts";
 
@@ -72,6 +72,21 @@ export const mockWedding: WeddingData = {
   sections: { hero: true, countdown: true, couple: true, story: true, gallery: true, events: true, rsvp: true, guestbook: true, gift: true, closing: true },
 };
 
+export const defaultGroomIntroduction = "Một chàng trai thích nhiếp ảnh, những tách cà phê ngon và cùng người thương đi qua mọi mùa trong đời.";
+
+const templateCouples: Record<TemplateSlug, { groom: string; bride: string }> = {
+  "hy-su": { groom: "Đức Anh", bride: "Ngọc Mai" },
+  "the-eternity": { groom: "Minh Quân", bride: "Thanh Huyền" },
+  "dear-love": { groom: "Hoàng Nam", bride: "Khánh Linh" },
+  "love-letter": { groom: "Tuấn Kiệt", bride: "Bảo Ngọc" },
+  "our-film": { groom: "Gia Huy", bride: "Phương Anh" },
+  "just-married": { groom: "Anh Duy", bride: "Thảo Vy" },
+  "the-vow": { groom: "Quang Huy", bride: "Thu Trang" },
+  "secret-garden": { groom: "Bảo Long", bride: "Mai Phương" },
+  amour: { groom: "Nhật Minh", bride: "Tú Anh" },
+  "moonlit-garden": { groom: "Thiên Phúc", bride: "Ánh Dương" },
+};
+
 export function formatWeddingDate(date: string | WeddingData, options?: Intl.DateTimeFormatOptions, locale: "vi" | "en" = "vi") {
   const instant = typeof date === "string" ? date : date.couple.date;
   const timeZone = typeof date === "string" ? "Asia/Ho_Chi_Minh" : date.presentation?.calendarSettings.timezone ?? "Asia/Ho_Chi_Minh";
@@ -83,7 +98,16 @@ export function mapUrl(address: string) {
 }
 
 export function weddingForTemplate(template: TemplateInfo): WeddingData {
-  return { ...mockWedding, theme: template.theme };
+  const { groom, bride } = templateCouples[template.slug];
+  return {
+    ...mockWedding,
+    couple: {
+      ...mockWedding.couple,
+      groom: { ...mockWedding.couple.groom, name: groom, fullName: groom, introduction: defaultGroomIntroduction },
+      bride: { ...mockWedding.couple.bride, name: bride, fullName: bride },
+    },
+    theme: template.theme,
+  };
 }
 
 export function readableAccent(hex: string) {

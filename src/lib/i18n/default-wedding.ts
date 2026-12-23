@@ -1,4 +1,4 @@
-import { mockWedding, type WeddingData } from "../wedding.ts";
+import { defaultGroomIntroduction, mockWedding, type WeddingData } from "../wedding.ts";
 import type { GalleryImage, WeddingEvent } from "../wedding-modules.ts";
 import type { ResolvedWeddingDocument } from "../wedding-document.ts";
 import type { GiftSettings } from "../wedding-gifts.ts";
@@ -85,7 +85,7 @@ export function localizeDefaultWedding(data: WeddingData, document: ResolvedWedd
       ...couple,
       headline: localizeDefaultHeadline(couple.headline, locale, customHeadline),
       bride: { ...couple.bride, introduction: fields["couple:bride:introduction"] === undefined && couple.bride.introduction === mockWedding.couple.bride.introduction ? translateDefault(couple.bride.introduction) : couple.bride.introduction },
-      groom: { ...couple.groom, introduction: fields["couple:groom:introduction"] === undefined && couple.groom.introduction === mockWedding.couple.groom.introduction ? translateDefault(couple.groom.introduction) : couple.groom.introduction },
+      groom: { ...couple.groom, introduction: fields["couple:groom:introduction"] === undefined && [mockWedding.couple.groom.introduction, defaultGroomIntroduction].includes(couple.groom.introduction) ? translateDefault(couple.groom.introduction) : couple.groom.introduction },
       closingMessage: fields.closingMessage === undefined && couple.closingMessage === mockWedding.couple.closingMessage ? translateDefault(couple.closingMessage) : couple.closingMessage,
     },
   };

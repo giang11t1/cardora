@@ -22,6 +22,7 @@ export const templatePlanMetadata: Readonly<
   "just-married": { minimumPlan: "basic" },
 
   "the-eternity": { minimumPlan: "premium" },
+  "moonlit-garden": { minimumPlan: "premium" },
   "love-letter": { minimumPlan: "premium" },
   "our-film": { minimumPlan: "premium" },
   "the-vow": { minimumPlan: "premium" },

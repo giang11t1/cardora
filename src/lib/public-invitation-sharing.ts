@@ -49,7 +49,7 @@ export function publicShareData(data: unknown) {
   }).format(new Date(theme.weddingDate ?? applyDraft(content.wedding, content.draft).couple.date));
   const colors = resolveInvitationTheme(template.slug, content.wedding.theme, theme.themeVariant).tokens;
   const cover = (theme.heroBackground?.visible !== false ? content.images["hero-background"] : undefined)
-    || content.images.cover || content.images.hero || content.artwork?.photo;
-  const version = createHash("sha256").update(JSON.stringify(["banner-v1", row.template_id, row.publication_id, row.snapshot, row.bilingual])).digest("hex").slice(0, 24);
+    || content.images.cover || content.images.hero || content.artwork?.photo || content.wedding.couple.heroImage;
+  const version = createHash("sha256").update(JSON.stringify(["photo-v2", row.template_id, row.publication_id, row.snapshot, row.bilingual])).digest("hex").slice(0, 24);
   return { title, names, date, template, colors, cover, publicationId: row.publication_id, bilingual: row.bilingual === true, version };
 }

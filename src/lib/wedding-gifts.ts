@@ -8,6 +8,7 @@ export const giftStyleLabels: Record<typeof giftStyles[number], string> = {
   car: "Xe cưới chở quà", editorial: "Đen trắng tạp chí", botanical: "Giỏ hoa", heart: "Hộp trái tim", luxury: "Champagne ánh vàng",
 };
 export const templateGiftStyles: Record<TemplateSlug, typeof giftStyles[number]> = {
+  "moonlit-garden": "botanical",
   "hy-su": "traditional", "love-letter": "letter", "dear-love": "pastel", "our-film": "cinematic",
   "just-married": "car", "the-vow": "editorial", "secret-garden": "botanical", amour: "heart", "the-eternity": "luxury",
 };

@@ -37,6 +37,7 @@ export const DEMO_MUSIC_TRACK_ID = "demo:ngay-chung-doi";
 export const DEMO_TEMPLATE_MUSIC_ENABLED = true;
 
 export const templateDefaultMusic = {
+  "moonlit-garden": DEMO_MUSIC_TRACK_ID,
   "hy-su": "demo:beautiful-in-white",
   "love-letter": "demo:i-do",
   "dear-love": "demo:cham-em-mot-doi",

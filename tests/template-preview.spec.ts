@@ -235,7 +235,7 @@ test("embed ignores customer drafts and stores RSVP, guestbook and reactions onl
   page.on("request", (request) => { if (request.method() === "POST") posts.push(request.url()); });
   const modal = await openPreview(page);
   const live = modal.frameLocator("iframe");
-  await expect(live.locator("h1")).toContainText("Thanh Hà");
+  await expect(live.locator("h1")).toContainText(weddingForTemplate(templates[2]).couple.bride.name);
   await expect(live.locator("h1")).not.toContainText(seed.brideName);
   const rsvp = live.locator("#rsvp");
   await rsvp.getByRole("textbox", { name: "Họ và tên", exact: true }).fill("Khách xem thử");

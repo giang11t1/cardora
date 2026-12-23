@@ -41,9 +41,6 @@
 }
 [data-cinematic="true"] .music-control.wedding-music .wedding-music-toggle { width: 40px; height: 40px; min-height: 40px; }
 [data-cinematic="true"] .wedding-music .wedding-music-disc { width: 30px; height: 30px; }
-[data-cinematic="true"] .wedding-music-toggle[aria-pressed="false"]::after {
-  content: ""; position: absolute; width: 26px; height: 2px; background: #fff; transform: rotate(-45deg); pointer-events: none;
-}
 [data-cinematic="true"] .floating-wishes {
   left: max(12px, env(safe-area-inset-left)); bottom: max(12px, env(safe-area-inset-bottom));
   width: calc(100% - max(12px, env(safe-area-inset-left)) - max(12px, env(safe-area-inset-right)));

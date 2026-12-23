@@ -19,7 +19,7 @@ export function localizeSampleWedding(wedding: WeddingData, locale: Locale): Wed
     couple: {
       ...wedding.couple,
       bride: { ...wedding.couple.bride, introduction: "She loves slow mornings, fresh flowers, and unplanned journeys." },
-      groom: { ...wedding.couple.groom, introduction: "He loves photography, good coffee, and sharing every season with Hà." },
+      groom: { ...wedding.couple.groom, introduction: "He loves photography, good coffee, and sharing every season with his loved one." },
       headline: "Together is home.",
       closingMessage: "Thank you for being part of our story. We look forward to seeing you on our special day.",
     },

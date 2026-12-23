@@ -1,4 +1,5 @@
 export const invitationDictionary: Record<string, string> = {
+  "Một đêm trăng, một lời hẹn": "A moonlit night, a promise",
   "Lễ vu quy": "Bride's ceremony",
   "Lễ thành hôn": "Wedding ceremony",
   "Lễ tân hôn": "Groom's ceremony",
@@ -21,6 +22,7 @@ export const invitationDictionary: Record<string, string> = {
   "Có nhau, là có nhà.": "Together is home.",
   "Một cô gái yêu những buổi sáng chậm rãi, hoa tươi và những chuyến đi không cần kế hoạch.": "She loves slow mornings, fresh flowers, and unplanned journeys.",
   "Một chàng trai thích nhiếp ảnh, những tách cà phê ngon và được cùng Hà đi qua mọi mùa trong đời.": "He loves photography, good coffee, and sharing every season with Hà.",
+  "Một chàng trai thích nhiếp ảnh, những tách cà phê ngon và cùng người thương đi qua mọi mùa trong đời.": "He loves photography, good coffee, and sharing every season with his loved one.",
   "Cảm ơn bạn đã là một phần trong câu chuyện của chúng mình. Hẹn gặp bạn trong ngày thật đặc biệt này.": "Thank you for being part of our story. We look forward to seeing you on our special day.",
   "Sự hiện diện của bạn là món quà quý giá nhất.": "Your presence is the greatest gift.",
   "Gửi chút yêu thương": "Send your love",

@@ -2,7 +2,7 @@ import { publishingPackages } from "../config/publishing-packages.ts";
 import { templatePlanMetadata } from "../config/payment-entitlement-metadata.ts";
 
 export type TemplateCategory = "Truyền thống" | "Sang trọng" | "Tối giản";
-export type TemplateSlug = "hy-su" | "the-eternity" | "dear-love" | "love-letter" | "our-film" | "just-married" | "the-vow" | "secret-garden" | "amour";
+export type TemplateSlug = "hy-su" | "the-eternity" | "dear-love" | "love-letter" | "our-film" | "just-married" | "the-vow" | "secret-garden" | "amour" | "moonlit-garden";
 
 export interface TemplateInfo {
   slug: TemplateSlug;
@@ -39,6 +39,7 @@ export const templates: TemplateInfo[] = [
   { slug: "the-vow", name: "The Vow", category: "Sang trọng", description: "Một lời thề qua những trang tạp chí, tối giản và đầy cá tính.", image: "/images/couple.jpg", price: getTemplatePackage("the-vow").price, colors: ["#463b34", "#f2eee5"], theme: { accent: "#4d3e35", background: "#f2eee5", text: "#302b26" } },
   { slug: "secret-garden", name: "Secret Garden", category: "Sang trọng", description: "Khu vườn riêng của hai người, nơi hoa nở cùng lời hẹn.", image: "/images/flowers.jpg", price: getTemplatePackage("secret-garden").price, colors: ["#43664c", "#edf3e6", "#d9b4a0"], theme: { accent: "#43664c", background: "#edf3e6", text: "#2c4935" } },
   { slug: "amour", name: "Amour", category: "Sang trọng", description: "Nét mực hồng, dải lụa mềm và một tình yêu được viết thành lời.", image: "/images/ceremony.jpg", price: getTemplatePackage("amour").price, colors: ["#8f344b", "#fff0f2"], theme: { accent: "#8f344b", background: "#fff0f2", text: "#64313e" } },
+  { slug: "moonlit-garden", name: "Moonlit Garden", category: "Sang trọng", description: "Một khu vườn dưới ánh trăng, nơi câu chuyện của hai người bắt đầu.", image: "/images/moonlit-garden.png", price: getTemplatePackage("moonlit-garden").price, colors: ["#bf9f6b", "#e9e2d5"], theme: { accent: "#7b6141", background: "#f6f1e7", text: "#28364a" } },
 ];
 
 const planDescriptions = {

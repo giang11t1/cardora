@@ -4,7 +4,7 @@ import Link from "next/link";
 import { ArrowUpRight, Eye } from "lucide-react";
 import type { TemplateInfo } from "@/lib/catalog";
 import { currency } from "@/lib/catalog";
-import { formatWeddingDate, mockWedding, type WeddingData } from "@/lib/wedding";
+import { formatWeddingDate, weddingForTemplate, type WeddingData } from "@/lib/wedding";
 import { Photo } from "./ui";
 import { useTemplatePreview } from "./templates/TemplatePreviewProvider";
 import { useThumbnailPreview } from "./templates/use-thumbnail-preview";
@@ -14,7 +14,7 @@ import { ThemeSwatches, useVariantFrame } from "./templates/template-theme";
 import { TemplateEntitlementLabel } from "./PlanEntitlementLabel";
 import { useAppLocale } from "./i18n/LocaleProvider";
 
-export function TemplateCover({ template, data = mockWedding, variant = "original" }: { template: TemplateInfo; data?: WeddingData; variant?: string }) {
+export function TemplateCover({ template, data = weddingForTemplate(template), variant = "original" }: { template: TemplateInfo; data?: WeddingData; variant?: string }) {
   const { t, locale } = useAppLocale();
   const theme = resolveThemeVariant(template.slug, variant);
   return <div className={`template-cover cover-${template.slug}`} data-theme-variant={theme.id} style={themeVariables(theme.tokens) as CSSProperties}>

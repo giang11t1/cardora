@@ -18,8 +18,10 @@ function harness(options = {}) {
   let order = { ...baseOrder, ...options.order };
   const writes = [], events = [], cancellations = [], fulfillments = [];
   let gets = 0;
+  let financialRefreshes = 0;
   const imports = {
     "server-only": {}, zod: { z },
+    "@/lib/partner-financial-cache": { invalidatePartnerFinances: () => { financialRefreshes++; } },
     "@/lib/payos": { payosClient: () => ({ paymentRequests: { get: async () => { gets++; if (options.providerError) throw new Error("sensitive provider error"); return options.provider ?? pending; } } }) },
     "@/lib/payment-repository": {
       findPaymentOrder: async (id, owner) => id === orderId && owner === userId && !options.notFound ? { ...order } : null,
@@ -47,13 +49,26 @@ function harness(options = {}) {
   };
   const source = readFileSync(new URL("../src/lib/payment-status.ts", import.meta.url), "utf8");
   const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} };
+  const loadedModule = { exports: {} };
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((name) => {
     if (Object.hasOwn(imports, name)) return imports[name];
     throw new Error(`Unexpected dependency ${name}`);
-  }, module, module.exports);
-  return { run: (id = orderId, user = userId) => module.exports.reconcilePaymentStatus(id, user), writes, events, cancellations, fulfillments, get gets() { return gets; } };
+  }, loadedModule, loadedModule.exports);
+  return { run: (id = orderId, user = userId) => loadedModule.exports.reconcilePaymentStatus(id, user), writes, events, cancellations, fulfillments,
+    get gets() { return gets; }, get financialRefreshes() { return financialRefreshes; } };
 }
+
+test("verified completed fulfillment refreshes financial views, but pending payment does not", async () => {
+  const completed = harness({ provider: paid, fulfillmentCompleted: true });
+  assert.equal((await completed.run()).fulfillmentStatus, "completed");
+  assert.equal(completed.financialRefreshes, 1);
+  const unfulfilled = harness({ provider: paid });
+  await unfulfilled.run();
+  assert.equal(unfulfilled.financialRefreshes, 0);
+  const incomplete = harness();
+  await incomplete.run();
+  assert.equal(incomplete.financialRefreshes, 0);
+});
 const oldEnv = process.env.NODE_ENV;
 process.env.NODE_ENV = "development";
 test.after(() => { if (oldEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = oldEnv; });

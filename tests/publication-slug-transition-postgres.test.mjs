@@ -159,7 +159,7 @@ select 'ok';
   assert.equal(result.split("\n").at(-1), "ok");
 });
 
-test("expired and replaced reservations cannot transition", (t) => {
+test("expired unpaid and replaced reservations cannot transition; verified paid reservations recover", (t) => {
   if (!url) return t.skip("Set CARDORA_ENTITLEMENT_TEST_DATABASE_URL to a disposable local Supabase database.");
   allowed();
   assert.equal(sql(`begin; ${setup}
@@ -176,10 +176,13 @@ do $$ begin
     perform ${call(id("d", 1), 1, "expired-transition")};
     raise exception 'expired reservation accepted';
   exception when check_violation then null; end;
-  begin
-    perform ${call(id("d", 3), 3, "expired-paid")};
-    raise exception 'expired paid reservation accepted';
-  exception when check_violation then null; end;
+  perform ${call(id("d", 3), 3, "expired-paid")};
+  if not exists (select 1 from public.pending_publication_operations
+    where id='${id("d", 3)}' and status='consumed' and publication_id='${publication(3)}')
+    or not exists (select 1 from public.invitation_publications
+      where id='${publication(3)}' and slug='expired-paid') then
+    raise exception 'verified paid reservation did not recover after expiry';
+  end if;
   perform public.release_pending_publication('${id("d", 1)}','${owner}',true);
   perform pg_temp.reserve(2,'expired-transition');
   begin

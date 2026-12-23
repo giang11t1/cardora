@@ -485,14 +485,15 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
           identity.current = parsed;
         }
       }
-      const record = { template_id: template.slug, title, content, theme_configuration: theme };
+      const record = { template_id: template.slug, title, content, theme_configuration: theme,
+        ...(!forPublishing ? { explicitly_saved: true } : {}) };
       if (identity.current?.updatedAt === "") {
         const { data: existing, error: lookupError } = await client.from("invitations").select("id, owner_id, template_id, title, content, theme_configuration, status, updated_at, draft_revision").eq("id", identity.current.id).eq("owner_id", user.id).maybeSingle();
         if (lookupError) throw new Error("Không kiểm tra được bản lưu trước. Hãy thử lại.");
         if (existing) {
           const pendingRaw = localStorage.getItem(`${mappingKey}:pending`);
           const previous = pendingRaw ? JSON.parse(pendingRaw) : null;
-          if (!previous || canonicalJson([existing.template_id, existing.title, existing.content, existing.theme_configuration, existing.status]) !== canonicalJson([previous.template_id, previous.title, previous.content, previous.theme_configuration, previous.status])) throw new Error("Không xác định được phiên bản đã lưu. Hãy mở lại thiệp từ tài khoản.");
+          if (!previous || canonicalJson([existing.template_id, existing.title, existing.content, existing.theme_configuration]) !== canonicalJson([previous.template_id, previous.title, previous.content, previous.theme_configuration])) throw new Error("Không xác định được phiên bản đã lưu. Hãy mở lại thiệp từ tài khoản.");
           identity.current = { id: existing.id, ownerId: user.id, updatedAt: existing.updated_at, draftRevision: existing.draft_revision };
         } else {
           identity.current = undefined;
@@ -509,7 +510,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
         localStorage.setItem(`${mappingKey}:pending`, JSON.stringify(record));
         localStorage.setItem(mappingKey, JSON.stringify(pending));
         identity.current = pending;
-        result = await client.from("invitations").insert({ ...record, id, owner_id: user.id, local_draft_id: isDraftId(key) ? key : null }).select("id, updated_at, draft_revision").single();
+        result = await client.from("invitations").insert({ ...record, explicitly_saved: !forPublishing, id, owner_id: user.id, local_draft_id: isDraftId(key) ? key : null }).select("id, updated_at, draft_revision").single();
       }
       if (result.error) throw new Error(creatingDraft
         ? "Không thể tạo bản nháp trong tài khoản. Bản trên thiết bị vẫn còn; hãy thử lại."

@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { authorizePayment } from "@/lib/payment-authorization";
+import { authorizePayment, authorizePaymentOrderAccess } from "@/lib/payment-authorization";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { PaymentStatusError, reconcilePaymentStatus } from "@/lib/payment-status";
 
@@ -26,6 +26,8 @@ export async function POST(request: Request) {
   }
   const parsed = requestSchema.safeParse(body);
   if (!parsed.success) return Response.json({ error: "Invalid request." }, { status: 400, headers });
+  const denied = await authorizePaymentOrderAccess(parsed.data.orderId, authorization.user.id);
+  if (denied) { denied.headers.set("Cache-Control", "no-store"); return denied; }
   try {
     const admin = adminSupabase();
     if (!admin) throw new PaymentStatusError("unavailable");

@@ -6,12 +6,13 @@ import { editorDictionary } from "@/lib/i18n/editor-dictionary";
 import { invitationDictionary } from "@/lib/i18n/invitation-dictionary";
 import { invitationStatusDictionary } from "@/lib/i18n/invitation-status-dictionary";
 import { homepageDictionary } from "@/lib/i18n/homepage-dictionary";
+import { partnerDictionary } from "@/lib/i18n/partner-dictionary";
 import { isLocale, translateText, type Locale } from "@/lib/i18n/translate";
 import { LanguageFlag } from "./LanguageFlag";
 import "./locale.css";
 
 type LocaleValue = { locale: Locale; setLocale: (locale: Locale) => void; t: (source: string) => string };
-const applicationTranslations = { ...applicationDictionary, ...editorDictionary, ...invitationStatusDictionary, ...homepageDictionary };
+const applicationTranslations = { ...applicationDictionary, ...editorDictionary, ...invitationStatusDictionary, ...homepageDictionary, ...partnerDictionary };
 const viewingTranslations = { ...invitationDictionary, ...invitationStatusDictionary };
 const defaultValue: LocaleValue = { locale: "vi", setLocale: () => {}, t: (source) => source };
 const ApplicationLocale = createContext<LocaleValue>(defaultValue);

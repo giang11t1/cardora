@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { clickPreviewElement } from "./editor-preview-pointer";
+import { templateAlbumLimit } from "../src/lib/wedding-document";
 
 for (const width of [1450, 1800]) test(`one-column Hỷ Sự gallery stays visible while changing desktop columns at ${width}px`, async ({ page }) => {
   await page.setViewportSize({ width, height: 800 });
@@ -96,7 +97,7 @@ test("gallery settings use compact controls and select the corresponding preview
   await expect(photos).toHaveCount(6);
   await expect(photos.first()).not.toHaveAttribute("open");
   await expect(photos.first().locator("summary img")).toBeVisible();
-  await expect(settings.getByRole("heading", { name: /Ảnh trong album 6\/100/ })).toBeVisible();
+  await expect(settings.getByRole("heading", { name: `Ảnh trong album 6/${templateAlbumLimit("dear-love")}`, exact: true })).toBeVisible();
   const slideshow = settings.getByRole("checkbox", { name: /Cho phép khách bật trình chiếu/ });
   await slideshow.uncheck();
   const plus = settings.getByRole("button", { name: "Tăng thời gian mỗi ảnh" });

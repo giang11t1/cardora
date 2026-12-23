@@ -9,6 +9,7 @@ import { createHash } from "node:crypto";
 const orderId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 class PaymentStatusError extends Error { constructor(code) { super(code); this.code = code; } }
 function route({ authorization = { user: { id: "owner" } }, limit = true, limitError = null,
+  access = async () => null,
   reconcile = async () => ({ orderId, status: "pending" }) } = {}) {
   const code = ts.transpileModule(readFileSync(new URL("../src/app/api/payments/status/route.ts", import.meta.url), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -17,7 +18,7 @@ function route({ authorization = { user: { id: "owner" } }, limit = true, limitE
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((name) => {
     if (name === "zod") return { z };
     if (name === "node:crypto") return { createHash };
-    if (name === "@/lib/payment-authorization") return { authorizePayment: async () => authorization };
+    if (name === "@/lib/payment-authorization") return { authorizePayment: async () => authorization, authorizePaymentOrderAccess: access };
     if (name === "@/lib/supabase/admin") return { adminSupabase: () => ({ rpc: async (method, args) => {
       assert.equal(method, "consume_invitation_rsvp_rate_limit");
       assert.equal(args.p_client_key, createHash("sha256").update("payment-status:owner").digest("hex"));
@@ -74,4 +75,11 @@ test("the API returns the confirmed publication path without altering the fulfil
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { orderId, status: "paid", fulfillmentStatus: "completed",
     weddingSlug: "our-wedding", publicPath: "/w/our-wedding" });
+});
+test("suspended business access is checked before provider reconciliation", async () => {
+  const post = route({ access: async () => Response.json({ error: "Restricted" }, { status: 404 }),
+    reconcile: async () => { throw new Error("Provider must not be called"); } });
+  const response = await post(request({ orderId }));
+  assert.equal(response.status, 404);
+  assert.equal(response.headers.get("cache-control"), "no-store");
 });

@@ -1,6 +1,8 @@
 import { serverSupabase } from "@/lib/supabase/server";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { registerVerifiedAsset } from "@/lib/trusted-asset-registration";
+import { canAccessInvitation } from "@/lib/partner-invitation-access";
+import { z } from "zod";
 
 export const maxDuration = 60;
 
@@ -19,6 +21,13 @@ export async function POST(request: Request, { params }: { params: Promise<{ inv
   const admin = adminSupabase();
   if (!admin) return Response.json({ error: "Asset service is not configured." }, { status: 503 });
   const { invitationId } = await params;
+  if (!z.string().uuid().safeParse(invitationId).success) return Response.json({ error: "Invalid invitation." }, { status: 400 });
+  try {
+    if (!await canAccessInvitation(invitationId, user.id)) return Response.json({ error: "Invitation access is restricted." }, { status: 403 });
+  } catch (error) {
+    console.error("[asset verification] invitation access unavailable", error);
+    return Response.json({ error: "Could not verify invitation access. Try again." }, { status: 503 });
+  }
   let body: unknown;
   try {
     const reader = request.body?.getReader();

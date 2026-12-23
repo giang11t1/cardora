@@ -9,14 +9,14 @@ class PaymentCancellationError extends Error {
   constructor(code) { super(code); this.code = code; }
 }
 const orderId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-function route({ authorization = { user: { id: "owner" } }, cancel = async () => ({ orderId, status: "cancelled" }) } = {}) {
+function route({ authorization = { user: { id: "owner" } }, access = async () => null, cancel = async () => ({ orderId, status: "cancelled" }) } = {}) {
   const code = ts.transpileModule(readFileSync(new URL("../src/app/api/payments/cancel/route.ts", import.meta.url), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
   const module = { exports: {} };
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((name) => {
     if (name === "zod") return { z };
-    if (name === "@/lib/payment-authorization") return { authorizePayment: async () => authorization };
+    if (name === "@/lib/payment-authorization") return { authorizePayment: async () => authorization, authorizePaymentOrderAccess: access };
     if (name === "@/lib/payment-cancellation") return { cancelPreparedPayment: cancel, PaymentCancellationError };
     throw new Error(`Unexpected dependency ${name}`);
   }, module, module.exports);
@@ -54,4 +54,11 @@ test("returns sanitized errors and preserves authentication failures", async () 
   const unexpected = await route({ cancel: async () => { throw new Error("secret internal details"); } })(request({ orderId }));
   assert.equal(unexpected.status, 503);
   assert.doesNotMatch(JSON.stringify(await unexpected.json()), /secret internal details/);
+});
+test("suspended business orders cannot be cancelled through the user endpoint", async () => {
+  const post = route({ access: async () => Response.json({ error: "Restricted" }, { status: 404 }),
+    cancel: async () => { throw new Error("Cancellation must not run"); } });
+  const response = await post(request({ orderId }));
+  assert.equal(response.status, 404);
+  assert.equal(response.headers.get("cache-control"), "no-store");
 });

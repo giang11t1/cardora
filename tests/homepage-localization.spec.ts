@@ -38,6 +38,11 @@ for (const width of [390, 1440]) test(`homepage sections switch languages withou
   await expect(rsvp).toContainText("Recent responses");
   await expect(page.locator("#features:visible")).toContainText("Everything for an unforgettable day");
   await expect(page.locator("#pricing:visible")).toContainText("Photo album");
+  const partner = page.locator("#partner:visible");
+  await expect(partner).toContainText("Create joyful celebrations together with Cardora.");
+  await expect(partner).toContainText("Cardora will respond to withdrawal requests within 48 hours.");
+  await expect(partner.getByRole("link", { name: "Become a partner" })).toHaveAttribute("href", "/partner-start");
+  await expect(rsvp.getByRole("progressbar", { name: "Attending", exact: true })).toBeVisible();
   await expect(page.locator("#faq:visible")).toContainText("Do I need to sign up");
   await expect(page.locator(".studio-final-cta:visible")).toContainText("Your most beautiful day awaits.");
   await expect(page.locator(".site-footer:visible")).toContainText("Explore");
@@ -46,6 +51,7 @@ for (const width of [390, 1440]) test(`homepage sections switch languages withou
   await expect(page.locator("#how-it-works:visible")).toContainText("Ba bước nhỏ. Một ngày thật lớn.");
   await expect(page.locator("#features:visible")).toContainText("Đủ đầy cho một ngày đáng nhớ");
   await expect(page.locator("#pricing:visible")).toContainText("Thử miễn phí, chọn khi sẵn sàng");
+  await expect(partner).toContainText("Cùng Cardora tạo nên những ngày vui.");
   await expect(page.locator("#faq:visible")).toContainText("Tạo thiệp miễn phí có cần đăng ký không?");
   await expect(page.locator(".studio-final-cta:visible")).toContainText("Ngày đẹp nhất, đang chờ.");
   await expect(editor.locator("textarea")).toHaveValue("My custom invitation");
@@ -93,5 +99,9 @@ test("homepage preview localizes sample content while standalone invitations rem
   await expect(frame.locator('[data-text-id="hero.headline"]')).toHaveText("Together is home.");
   await dialog.getByRole("button", { name: "Close preview" }).click();
   await page.goto("/demo/dear-love");
-  await expect(page.getByRole("group", { name: "Invitation language" }).getByRole("button", { name: "Vietnamese" })).toHaveAttribute("aria-pressed", "true");
+  const language = page.getByRole("group", { name: "Invitation language" });
+  await expect(language.getByRole("button", { name: "English" })).toHaveAttribute("aria-pressed", "true");
+  await language.getByRole("button", { name: "Vietnamese" }).click();
+  await expect(language.getByRole("button", { name: "Vietnamese" })).toHaveAttribute("aria-pressed", "true");
+  expect(await page.evaluate(() => localStorage.getItem("cardora:application-locale"))).toBe("en");
 });

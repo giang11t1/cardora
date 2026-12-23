@@ -67,6 +67,7 @@ function harness(options = {}) {
   };
   const status = load("../src/lib/payment-status.ts", {
     "server-only": {}, zod: { z }, "@/lib/payos": { payosClient: () => provider },
+    "@/lib/partner-financial-cache": { invalidatePartnerFinances: () => {} },
     "@/lib/payment-repository": repo, "@/lib/payment-cancellation": { recordVerifiedCancellation: async () => { throw new Error("unexpected cancellation"); } },
     "@/lib/payment-fulfillment": { fulfillPayment: async (id) => {
       fulfillments.push(id);

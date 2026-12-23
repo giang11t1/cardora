@@ -4,14 +4,16 @@ import Link from "next/link";
 import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
-import { ChevronDown, House, LayoutTemplate, LogIn, LogOut, Mail, ReceiptText, UserRound } from "lucide-react";
+import { Building2, ChevronDown, House, LayoutTemplate, LogIn, LogOut, Mail, ReceiptText, UserRound } from "lucide-react";
 import { accountInitials, accountProfile, signOutAccount, useAccountSession, UserAvatar } from "./AccountNav";
 import { useAdminAccess } from "./useAdminAccess";
+import { useAppLocale } from "@/components/i18n/LocaleProvider";
 
 const links = [
   { href: "/tai-khoan", label: "Tài khoản của tôi", icon: UserRound },
   { href: "/thiep-cua-toi", label: "Thiệp của tôi", icon: Mail },
   { href: "/lich-su-thanh-toan", label: "Lịch sử thanh toán", icon: ReceiptText },
+  { href: "/partner", label: "Đối tác Studio", icon: Building2 },
   { href: "/templates", label: "Kho mẫu thiệp", icon: LayoutTemplate },
   { href: "/", label: "Về trang chủ", icon: House },
 ] as const;
@@ -24,6 +26,7 @@ const modified = (event: MouseEvent) => event.button !== 0 || event.metaKey || e
  * `beforeNavigate` lets the editor preserve its draft, confirm data loss and pause music first.
  */
 export function EditorAccountMenu({ returnTo, beforeNavigate }: { returnTo: string; beforeNavigate: () => boolean }) {
+  const { t } = useAppLocale();
   const state = useAccountSession();
   const isAdmin = useAdminAccess(state.status === "user" ? state.user.id : null);
   const router = useRouter();
@@ -115,7 +118,7 @@ export function EditorAccountMenu({ returnTo, beforeNavigate }: { returnTo: stri
         <div><strong>{name}</strong>{email && <span>{email}</span>}</div>
       </div>
       <nav className="editor-account-links" aria-label="Tài khoản">
-        {links.map(({ href, label, icon: Icon }) => <Link key={href} href={href} onClick={guard}><Icon size={17} aria-hidden="true" />{label}</Link>)}
+        {links.map(({ href, label, icon: Icon }) => <Link key={href} href={href} onClick={guard}><Icon size={17} aria-hidden="true" />{t(label)}</Link>)}
         {isAdmin && <Link href="/admin" onClick={guard}><UserRound size={17} aria-hidden="true" />Trang quản trị</Link>}
       </nav>
       <div className="editor-account-exit">

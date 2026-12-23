@@ -3,6 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { supabaseConfig } from "@/lib/supabase/config";
 import { authorizeAdmin } from "@/lib/admin-authorization";
 import { musicLibrary } from "@/config/music-library";
+import { trackPartnerReferral } from "@/lib/partner-referral";
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
@@ -61,7 +62,7 @@ export async function proxy(request: NextRequest) {
   } else {
     await client.auth.getClaims();
   }
-  return response;
+  return adminPage || adminApi ? response : trackPartnerReferral(request, response, client);
 }
 
 export const config = {

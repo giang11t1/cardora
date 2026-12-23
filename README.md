@@ -25,6 +25,260 @@ Demo, standalone preview, and public invitations have a separate fixed **VI / EN
 
 Central source-to-English dictionaries live in `src/lib/i18n/`; client controls use the locale hooks and server-rendered application pages use the small `<T>` client leaf. Missing entries fall back to the original text, not an automatic translation service. Add explicit entries and render them at the interface boundary when adding new static interface text; do not translate arbitrary user content or change stored validation values.
 
+### Studio Partner foundation (Task 1)
+
+Apply **`20261226100000_partner_foundation.sql`** manually after the existing migrations. It depends on Supabase Auth and `20261214150000_admin_authorization.sql`; it does not change invitation ownership, customer RLS, prices, payment verification, entitlements, or publication fulfillment. No remote migration or deployment runs automatically.
+
+`/partner/register` uses the existing authenticated Cardora account to collect business details and acceptance of the displayed `foundation-v1` registration terms. The `register_partner` database function derives the owner from `auth.uid()` and atomically inserts a pending organization and its owner membership. A per-applicant transaction lock and unique `created_by` constraint make concurrent submissions and ambiguous retries return the original application without changing its details. Task 1 permits **one founding application per user**, including rejected or suspended applications; resubmission, ownership transfer and reactivation are intentionally not implemented. The same user may hold memberships in multiple organizations while retaining their personal account and invitations.
+
+`partners` stores a generated unique referral code, optional website/logo URLs, contact details, consent, status and decision metadata. `partner_members` supports `owner`, `manager`, `designer` and `sales`, with unique membership and a deferred founding-owner invariant. No logo uploads or member-management interface are included yet. Both tables have RLS: authenticated members can read their organizations and only their own membership; existing Cardora administrators can read applications. Clients have no direct insert/update/delete privileges, and service-role credentials are not needed for these partner routes. Registration and review are narrowly scoped security-definer functions with empty search paths and explicit execution grants.
+
+`/admin/doi-tac` and `/api/admin/partners` reuse `authorizeAdmin` and `is_cardora_admin`. The database checks the administrator again for every review, locks the organization, and permits only pending → active/rejected and active → suspended. Repeated identical decisions preserve the first administrator and timestamp. Rejection/suspension require a reason. `/partner` directs users without membership to registration, shows non-active application/restriction states, and gives active organizations a minimal navigation shell. The account/header/sidebar and editor menus link to **Đối tác Studio / Studio Partner**. All new UI copy has explicit Vietnamese/English translations.
+
+Future server operations should call `authorizeActivePartner(client, partnerId, allowedRoles)` and recheck `has_active_partner_membership(partnerId)` and the required role inside the write transaction. Reading application status is not an active privilege. Partner membership alone never authorizes access to customer invitations, payments, publications, entitlements, or personal information. Commissions, payouts, referral tracking, customer management and invitation delegation are not implemented.
+
+Validation:
+
+```bash
+npm run typecheck
+node --experimental-strip-types --test tests/partner-foundation.test.mjs tests/partner-api.test.mjs
+TMPDIR=/tmp node --experimental-strip-types --test tests/partner-foundation-postgres.test.mjs
+npm run build
+```
+
+The PostgreSQL test starts and removes its own local cluster (`pg_config`, `initdb`, `pg_ctl` and `psql` required), applies the full migration chain with Supabase-compatible auth/storage stubs, and verifies real constraints/RLS without connecting to a remote database. The browser fixture tests real application pages and handlers with **mock** Supabase responses; it is not a substitute for those database tests. Run it in a disposable checkout **without real `.env*` files**, never against your production app. In one terminal run `CARDORA_PARTNER_UI_TEST=true node tests/fixtures/partner-mock-service.mjs`. In another:
+
+```bash
+NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:3197 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=mock npm run build
+CARDORA_PARTNER_UI_TEST=true NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:3197 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=mock \
+  npx playwright test tests/partner-foundation-ui.spec.ts
+```
+
+Before enabling public onboarding, review the foundation registration terms and support process with the product/legal owner; these terms do not promise commission rates or payout rights. Administrator audit references intentionally prevent deletion of an approving/rejecting/suspending Auth identity while it is referenced. Review account-retention requirements before changing that invariant.
+
+Manual verification after applying the migration locally: sign in as an ordinary customer, open **Đối tác Studio**, submit the form, reload/retry and confirm a single pending application/owner membership. Use a second ordinary account to verify isolation. Sign in with an existing `cardora_admins` identity to approve or reject under `/admin/doi-tac`, then verify the owner's workspace status. Suspend an approved Studio and verify partner navigation disappears while personal invitations and payment history remain accessible. Repeat at a narrow mobile width and with the header language set to English.
+
+### Studio Partner dashboard (Task 2, superseded by Task 2.1 below)
+
+Apply **`20261227100000_partner_settings.sql`** manually after the Task 1 migration. It adds only `update_partner_settings`; no customer tables, policies or direct table-write grants change. The function checks `auth.uid()`, locks the organization against concurrent admin review, locks the caller's membership, requires active owner/manager membership, and updates only studio/contact name, email, phone and website. Approval, referral identity and roles cannot be passed to this function.
+
+`/partner` and `/partner/settings` select an active organization through `?partner=<uuid>`. The ID is a selector, not authorization: each server render reuses `authorizeActivePartner`, and `/api/partner/settings` checks owner/manager access before calling the independently guarded database function. Unknown or unrelated selections fail closed instead of selecting another Studio. Non-active organizations retain only Task 1 status/restriction screens. Settings are read-only for designers/sales staff. Language preferences use the existing shared locale provider.
+
+The desktop sidebar becomes a native modal navigation drawer on mobile, with keyboard focus management and Escape dismissal. Future navigation is visibly disabled and labeled coming soon. All four business metrics are unavailable—not zero—because partner invitation/customer/sales/commission data has not been implemented. Recent activity uses only saved organization timestamps, not invented business events or a complete audit log. Referral codes can be copied but have no tracking links. Logo uploads, payout accounts, member management and all Task 3+ business features remain out of scope.
+
+Additional validation: `node --experimental-strip-types --test tests/partner-dashboard.test.mjs`; the existing partner PostgreSQL suite now covers settings permissions and unchanged customer policies. In the isolated mock browser setup above, run both `tests/partner-foundation-ui.spec.ts` and `tests/partner-dashboard-ui.spec.ts`.
+
+Manual checks after local migration: approve two Studios and grant a test user membership in both; switch Studio on overview and settings and verify only the selected Studio changes. Exercise owner/manager updates and designer/sales denial, suspend the selected Studio, and retry an interrupted save. Check referral copying, sidebar/drawer keyboard navigation, English labels, and return links to the personal account and main website at desktop and mobile widths. Verify again against real Supabase before rollout; browser fixtures use mock responses and do not replace local PostgreSQL RLS tests. No remote migration or deployment is automatic.
+
+### Single-account sales partner MVP (Task 2.1)
+
+Apply **`20261228100000_partner_owner_mvp.sql`** manually after the Task 2 migration. It replaces only the settings function to require the active **founding owner**, using both `partner_members.role = 'owner'` and `partners.created_by = auth.uid()`. It retains transaction locks, validation and the permitted business-field allowlist. No organizations, memberships, role definitions, RLS policies or customer/payment tables are removed or changed.
+
+The MVP dashboard and settings use `authorizePartnerOwner`, not manager/designer/sales workflows. The normal URLs are `/partner` and `/partner/settings`, without an organization switcher. Existing `?partner=` URLs work only for the caller's founding partner; another ID is denied, even for a legacy manager membership. One founding application is enforced by the existing unique `created_by` constraint. Extra non-owner memberships remain stored but are not passed into the dashboard; no-owner or ambiguous-owner records fail closed with a support message, rather than arbitrarily selecting a partner. Pending, rejected or suspended founding owners retain only their own application status screen and cannot fall back to another active membership.
+
+Navigation contains Overview, Invitations, Customers, Commissions, Withdrawals and Settings. Future features remain disabled. Overview contains the actual referral code, an inactive coming-soon referral link, five unavailable metrics (invitations, customers, eligible sales, commissions and available withdrawal balance), and a coming-soon recent commission transactions section. Saved application/approval milestones remain separate from commission transactions. No financial calculations, tracking links or fabricated balances are provided.
+
+Future implementation must reuse personal Auth ownership, the existing editor, PayOS payment, publication and entitlement flows. Partner business invitations need an **explicit, server-authorized relationship** to the founding partner; never treat all invitations belonging to its user as business invitations. Do not introduce employee delegation or ownership transfer. Both future sales channels—referred customers and invitations created by the partner for customers—will use the existing Cardora payment system; attribution, commission recording and withdrawals are not implemented.
+
+### Partner customers and invitations (Task 3)
+
+Add `20261229100000_partner_customers_invitations.sql` after the existing partner owner MVP migration through the normal reviewed migration process. No existing invitations are backfilled, reassigned, or converted. This task does not apply migrations remotely or deploy.
+
+`partner_customers` contains minimal wedding/customer contact information and an archive flag; customers do not need Auth accounts. `partner_invitations` explicitly associates an existing owner-owned invitation with one partner and customer. Its composite customer foreign key prevents cross-partner links, its identity trigger prevents reassignment and mismatched invitation ownership, and each customer may have many invitations. Existing multiple publications remain associated with the same invitation.
+
+`/partner/customers` provides creation, editing, name/phone search, archiving/restoring, template selection, and associated invitation links. `/partner/invitations` embeds the existing My Invitations cards with customer and status filtering. New templates prefill the customer's bride/groom names and optional wedding date using the existing draft factory and content schema. Editing, image uploads, preview, PayOS checkout, publication, expiry progress and sharing continue through the existing cloud editor and publication components. Personal My Invitations excludes explicitly linked business invitations. Overview counts are exact partner-scoped counts; archived customers are excluded. Financial metrics and withdrawals remain unavailable.
+
+All customer/link tables have RLS and no authenticated direct mutation grants. Active founding owners may read their records; narrowly scoped security-definer RPCs authorize again inside the transaction. Creation uses caller-generated UUIDs, preserves the original customer on replay, and atomically inserts both invitation and relationship under an advisory lock. Retrying the same invitation ID cannot create another invitation. Customer/list responses validate their organization scope, and database reads are batched rather than silently truncated by Supabase's default row limit.
+
+Additive restrictive policies intersect existing invitation ownership, publication/payment/preparation reads and private asset policies. Suspended or otherwise inactive owners cannot operate business invitations via direct cloud editor requests or browser draft/storage writes. Service-role checkout entry points verify authenticated invitation access; new payment/preparation/pending-publication inserts also lock and verify the partner. Narrow wrappers serialize owner-initiated republication and publication snapshot updates with suspension, preserving the existing implementations behind non-callable internal functions. User status/cancellation endpoints check session-scoped order visibility before contacting the provider. Verified webhook reconciliation and already-paid fulfillment remain unchanged, as do pricing and publication-scoped entitlements. Public published invitations retain their existing public visibility/expiration rules; suspension is not retroactive revocation of a customer's paid publication.
+
+Task 3 tests are `tests/partner-customers.test.mjs`, `tests/partner-customers-ui.spec.ts`, and additions to the existing partner PostgreSQL and payment API/checkout regressions. Browser fixtures are opt-in (`CARDORA_PARTNER_UI_TEST=true`), loopback-only, and use a disposable application checkout with fake public credentials; never point them at production Supabase. Run `npm run typecheck`, `npm run build`, the selected payment/publication/application tests, and the disposable PostgreSQL migration-chain suites. Run partner browser specs with the isolated Playwright config and one worker because they share a local fixture.
+
+Manual verification on a reviewed local/staging database:
+
+1. Register and approve a partner with the existing admin flow. Create, edit, search, archive and restore a customer at desktop and mobile widths in both languages.
+2. Create two invitations for the customer with different templates; verify names/date, cloud saves, images and preview. Check customer filtering, exact overview counts and separation from an existing personal invitation.
+3. Use the unchanged checkout in the cloud editor; verify QR download, account copying, bank details, payment recovery, publication-scoped entitlements, multiple publications, expiry and public link sharing using the approved PayOS test procedure.
+4. Interrupt creation after the request, retry with the retained UUID, and confirm only one customer/invitation exists. Test a second unrelated partner account and attempted forged customer IDs.
+5. Suspend the partner and retry direct editor, draft/storage writes, payment preparation/create/status/cancel and publication actions. Confirm personal invitations remain usable and an already-paid order still fulfills through the verified webhook/recovery path.
+
+Remaining limitations: browser coverage uses Chromium at desktop/mobile widths with mocked local Auth/database/publication responses, not a live PayOS transaction or real-device Safari/Zalo. Trusted Storage integration needs the existing opt-in disposable Supabase environment; database policies and existing asset regressions are tested separately. The minimal customer UI loads the partner's records in batches and filters locally; a larger customer base should introduce server-side pagination/search in a later task. No customer Auth linking, employee delegation, referral attribution, commission recording or withdrawals are implemented.
+
+Run the partner application/database suites and both desktop/mobile browser specs documented above. Manually verify a founding owner with extra active legacy memberships sees only their own partner and cannot edit another partner, all three non-owner roles are denied, and suspension cannot be bypassed by those memberships. Verify personal invitations remain independent, Vietnamese/English navigation has six items, referral/financial placeholders are unavailable, and owner settings can be safely retried. Existing legacy non-owner access is intentionally retired from MVP operations; stored memberships are not deleted. Real Supabase and physical-device checks remain required before rollout. No remote migration or deployment is automatic.
+
+### Partner referrals and commissions (Task 4)
+
+Add `20261230100000_partner_referrals_commissions.sql` after the Task 3 migration through the normal reviewed migration process. No remote migrations or deployment are performed by this implementation. This section supersedes the earlier referral/financial placeholders; withdrawals are implemented in Task 5 below.
+
+Overview generates `/?ref=PARTNER_CODE` from the configured `APP_BASE_URL`, with copy/share actions. Use the canonical public HTTPS origin in production. The proxy validates codes against active partners using a trusted service client and issues an opaque, HttpOnly, SameSite=Lax cookie expiring 30 days after the first eligible visit. Subsequent links do not extend or overwrite that window. Verified Auth sessions bind that token to the account, retaining first touch across browsing, sign-in and OAuth return journeys; the database allows replacement only after expiry. Browser parameters never directly select a commission recipient. Founding partner owners cannot earn referral commissions on personal invitations, including through another partner's link.
+
+An insert trigger snapshots one partner, attribution source, actual VND payment amount, plan and effective integer rate on each new payment order. Explicit `partner_invitations` business relationships take precedence over referrals. No old orders are backfilled or reassigned. Default commission is 3000 basis points (30%); existing Cardora administrators can set per-partner overrides, reset to the default, or configure the default through the protected commission endpoint. Rate updates are audited and serialized with snapshot creation. Calculation is `floor(eligible_amount_vnd * rate_bps / 10000)` using PostgreSQL bigint arithmetic, rounded down to whole VND. Paid upgrades snapshot only the existing checkout's actual incremental charge.
+
+The append-only ledger earns one credit per payment only after an explicitly commissionable genuine PayOS checkout marker, verified payment event and completed trusted fulfillment. Production retains automatic eligibility for the configured PayOS client. Development/staging is non-commissionable by default; an authorized operator may set the **server-only** `ENABLE_LIVE_PARTNER_COMMISSIONS=true` for genuine merchant transactions. Only the exact lowercase value enables opt-in. Do not prefix it with `NEXT_PUBLIC_`, accept it from request data, or enable it in fixture/mock environments. Eligibility requires a client created by the configured server PayOS factory; substituted/mock clients cannot opt in. The development publication/test-payment flow does not create this marker. No credit is created for unpaid, cancelled, expired, unverified, non-opted-in development/mock transactions or free republication. Existing webhook verification, pricing, entitlement validation and publication snapshots are unchanged. The unique credit index and payment lock make duplicate webhooks, polling and concurrent retries idempotent. An active-at-checkout snapshot is honored if the partner is later suspended; new attribution is blocked during suspension.
+
+Restart the application after changing the flag. It applies to future authorized pending checkouts, not retroactively to paid orders; never toggle an existing paid order back to pending. Opt-in authorizes financial recognition, not a simulated provider response or a substitute for provider verification. The production factory uses the installed PayOS SDK's authenticated provider endpoint and has no mock-response configuration. Test fixtures and network/provider substitutions must stay in isolated databases; arbitrary interception of trusted server networking is not a supported live provider.
+
+Commission failures cannot roll back legitimate customer fulfillment. Immutable attribution and verified completed payment remain durable recovery candidates. The existing protected payment-recovery cron also reconciles missing credits, reports failed counts as retryable errors, logs order IDs/SQLSTATE, and persists failed attempt metadata. Failed candidates rotate behind untouched candidates to avoid starvation; operators must monitor cron failures and unresolved attempts. The current daily scheduler is unchanged.
+
+#### Reviewed historical exception: order e752bf3f-c720-4222-9713-e054966c25e0
+
+The confirmed missing marker excluded this real localhost PayOS payment from both recording and recovery. Its immutable direct-sale snapshot is 249,000 VND at 2000 bps: **49,800 VND**, regardless of later rate changes. An authenticated read of the existing PayOS request matched provider order `42642753281783`, the stored link, `PAID`, 249,000 VND paid, zero remaining, and transaction reference `6cc49ad0-a03d-48ce-bbbf-d3d7314469c7`. This read did not create a payment, perform a refund, or prove the absence of an external refund. Obtain fresh provider evidence and merchant confirmation immediately before any financial adjustment.
+
+1. Run [`partner_commission_order_diagnostic.sql`](supabase/verification/partner_commission_order_diagnostic.sql) using an authorized database-owner SQL Editor session. Confirm the exact order/partner/link, original 20% snapshot, completed fulfillment, verified event, no credit/reversal, and no unresolved late/reconciliation events. Review the hosted function definitions for schema parity.
+2. Independently re-read the **existing** payment through the configured PayOS SDK or merchant portal. Match the order code, link id, transaction reference, full amount and successful status. Confirm with the merchant that it was not simulated, refunded, or reversed and that this historical order is approved for commission. Retain that evidence in restricted operator records and compute its SHA-256 fingerprint. Do not paste bank details or credentials into SQL.
+3. Review [`reconcile_partner_commission_e752bf3f.sql`](supabase/verification/reconcile_partner_commission_e752bf3f.sql). Fill its review fields: `reviewed=true`, an existing administrator UUID, evidence hash, fresh verification timestamp, provider link/reference, paid/remaining amounts and status, and both financial approvals. By default it refuses unreviewed execution and ends with **ROLLBACK**. It is not a public API, reusable bypass RPC, migration, or permission change.
+4. Run the rollback preview only after approval to test the exact transaction. For separately approved persistent execution, change only the final `ROLLBACK` to `COMMIT` and run in the authorized database-owner session. The procedure locks the order then partner finances, checks fixed identities and immutable terms, creates only the missing checkout marker, and calls the existing `record_partner_commission`. It asserts the unique 49,800 VND credit and original `earned_at`, then records an idempotent `partner.commission.historical_review` payment event containing reviewer UUID and receipt fingerprint. Any failure rolls back marker, credit, holding snapshot and audit together. Repeating the same approved procedure cannot duplicate the credit or audit.
+5. Re-run read-only diagnostics and reload Overview, Commissions, Withdrawals and Admin financial views. Expect 249,000 VND eligible sales, one earned direct-sale entry, and 49,800 VND total commission. During the original holding window expect 49,800 VND held and zero available, assuming no other funds. Maturity remains **original fulfillment time + snapshotted holding duration**, not reconciliation time; a late correction may already be available. Recovery invalidates shared financial page caches when credits are recorded; direct SQL does not push updates to an open browser, so reload after administrator execution.
+
+No migration is required: the reviewed exception reuses existing marker, ledger, holding and payment-event structures. Neither SQL script executes automatically. Do not run either a recovery mutation or this exception against hosted financial records without explicit approval. Missing attribution, mismatched rate/amount, refunds or unverified provider evidence require separate investigation, not invented snapshots or manual ledger inserts.
+
+Partner and admin commission views use ledger-derived net sales, net earned commissions, net attributed order counts and history. Partners see no referred customer identity, private invitation content, guests, assets or bank credentials. Active founding-owner RLS scopes ledger reads; only trusted earning functions and administrator-only audited rate/reversal functions can mutate financial data. Date/source/status filters are local to the authorized history. There is no editable wallet balance.
+
+Confirmed full refunds can be accounted for with an administrator-only compensating negative entry via `POST /api/admin/partners/commissions` with `{creditId, reason}`. Original credits are never deleted or rewritten; repeating the reversal returns the same entry. This does not execute a refund or detect one automatically. PayOS automatic refund detection, partial refunds, re-credit after reversal and payouts require later design and operational verification.
+
+Task 4 tests include `partner-referral.test.mjs`, `partner-commissions-ui.spec.ts`, `partner-referral-ui.spec.ts`, additions to the complete-migration partner PostgreSQL suite and recovery-route regressions. Browser tests are opt-in, use fake loopback-only services and a disposable checkout, and run with one worker. They exercise Google/Facebook PKCE redirects and the application callback with a controlled token exchange, not real provider authentication. Live PayOS and physical Safari/Android/Zalo verification remain required before rollout. Commission history is currently unpaginated; larger ledgers require server-side pagination and indexed filters.
+
+Manual verification on a reviewed local/staging environment:
+
+1. Approve a partner, copy/share its referral URL, visit anonymously, browse templates and authenticate with email and both configured OAuth providers. Verify first touch, 30-day expiry, invalid/suspended codes and a second referral link.
+2. Complete one referred personal checkout and one explicit partner business checkout through the approved real PayOS procedure. Confirm exactly one ledger credit after fulfillment, no personal-owner self-referral, and no duplicate credits on repeated webhook/polling.
+3. Change an admin rate before and after order creation, complete a second paid publication and a paid upgrade, and verify snapshots and incremental-amount rounding. Suspend after checkout and verify the paid customer still fulfills and earns the original snapshot.
+4. Review bilingual desktop/mobile totals, filters and admin rate reset. Attempt cross-partner reads and partner financial writes; verify referred private content remains inaccessible.
+5. Simulate a ledger outage locally, verify fulfillment completes, restore recording and run authenticated recovery. Confirm one recovered credit and observable failed-attempt metadata. Record a confirmed full reversal twice and verify a single compensating entry and reduced net totals.
+
+### Referred customer visibility and read-only diagnosis
+
+Apply `20270102100000_partner_referred_customer_visibility.sql` after the existing
+Partner migrations through the reviewed migration process. It adds a read-only,
+owner/Admin-authorized projection; it does not rewrite referral bindings,
+payments, rates, commissions, or withdrawal records.
+
+Partner Customers separates direct customers from referred customers. Direct
+customer invitation management is unchanged. Referred customers are identified
+only by a partner-scoped anonymous identifier, referral dates, eligible sales,
+earned commissions, and credited order counts. No account UUID, email, name,
+referral bearer token, invitation identifier, image, or guest data is returned.
+Totals exclude fully reversed credits and come from the immutable ledger.
+Customers reload on window focus, and payment financial invalidation includes
+the Customers page.
+
+`supabase/verification/partner_commission_order_diagnostic.sql` runs in a read-only
+transaction. Set its target to the actual failed order UUID before running it
+with an independently supplied authorized database-owner connection. It includes
+current referral binding/visit evidence, partner identity, immutable order/rate
+snapshot, live marker, verified event, fulfillment, credit/reversal status, and
+recovery attempts. A current binding or current rate cannot reconstruct missing
+historical attribution. Do not run recovery or credit operations without verified
+historical evidence and explicit administrator approval.
+
+`tests/partner-referral-local.test.mjs` is opt-in actual-application Chromium
+coverage against a task-owned Supabase stack at `127.0.0.1:55321` /
+`127.0.0.1:55322` with the complete migration chain. Supply
+`CARDORA_REFERRAL_LOCAL_CONFIG` as the private JSON output from
+`supabase status -o json`, and `CARDORA_REFERRAL_LOCAL_WORKDIR` as an isolated
+application checkout without `.env*` files. It starts/stops its own application
+and signed PayOS HTTP fixture; no provider payment is executed. Run it with
+`node --test tests/partner-referral-local.test.mjs`. Set
+`CARDORA_REFERRAL_LOCAL_PRODUCTION=true` to use a production build in that
+checkout, built against the same local public Supabase URL/key. It covers new
+registration, existing Client login, navigation/reloads, Premium payment,
+duplicate signed webhooks, publication, exact 74,700 VND commission, anonymous
+customer visibility, and private invitation isolation at desktop/mobile widths.
+Real Google/Facebook provider authentication is not exercised by this test.
+
+### Partner withdrawals and manual payouts (Task 5)
+
+Add `20261231100000_partner_withdrawals.sql` after Task 4 through the normal reviewed migration process. It is additive: no commission or payment records are rewritten or removed. This implementation does not apply remote migrations, deploy, or transfer money.
+
+An active founding partner owner can save one receiving bank account in protected settings. Bank names, holder names and 6-34 character ASCII alphanumeric account strings are validated on both server and database; leading zeros are preserved. Numeric bank BIN identifiers are not offered as verified bank selection: use the bank's name. No bank/account ownership verification is performed. Bank details are stored separately from `partners` and are not exposed by ordinary organization or referral queries. Summary views mask account numbers. Every withdrawal freezes the bank account, amount, minimum, fee and net payout from its creation; later bank/configuration updates do not change that request.
+
+The reviewed forward migration `20270104100000_partner_immediate_withdrawals.sql` changes the policy to any positive whole-VND amount up to the available balance, with zero fees and no holding period or scheduled payout day. It records an immutable release for each currently held, unreversed credit, retains original hold and ledger snapshots, and records the previous settings separately. Newly earned credits have an immediate zero-day hold snapshot. Administrator-reviewed payouts remain manual; Cardora's 48-hour message concerns a response to the request, not completion of a bank transfer. Apply the migration before deploying the matching application, which rejects outdated policy projections.
+
+All balances derive from the append-only ledger and withdrawal states:
+
+| Value | Formula |
+| --- | --- |
+| Gross earned commissions | Sum of credit amounts |
+| Reversed commissions | Absolute sum of compensating reversal amounts |
+| Net earned commissions | Gross earned minus reversed |
+| Holding commissions | Unreversed, unreleased credits whose maturity timestamp is still in the future |
+| Reserved amount | Requested gross amounts for pending and processing requests |
+| Paid withdrawals | Requested gross amounts for paid requests, including any snapshotted fee |
+| Available withdrawal balance | Net earned minus holding minus reserved minus paid |
+| Net external payout | Requested gross amount minus snapshotted fee |
+
+Available balance is signed. A reversal after payout can create a negative position; it remains visible and blocks new withdrawals. Reversing a held credit removes it from both net earned and holding, without incorrectly taking already-mature funds twice. There is no separately editable wallet, manual balance adjustment or automatic debt settlement.
+
+Withdrawal creation checks active founding ownership, bank information, a positive whole amount and authoritative available funds inside one transaction. A per-partner transaction advisory lock is shared by ledger insertions (credits and reversals), bank updates, withdrawal creation/cancellation and admin lifecycle operations. A partial unique index permits only one pending/processing request per partner. A partner-scoped UUID idempotency key returns the original request on retry; reusing it with a different amount fails. Balances change only through the authoritative state, so cancellation/rejection cannot release funds twice.
+
+| Transition | Actor and conditions |
+| --- | --- |
+| New -> Pending | Active founding owner; sufficient matured funds and saved bank account |
+| Pending -> Cancelled | Active founding owner; cancellation reason required |
+| Pending -> Processing | Cardora administrator; active partner and sufficient current backing |
+| Pending -> Rejected | Cardora administrator; recorded reason |
+| Processing -> Paid | Administrator confirms the external transfer and supplies a unique normalized bank reference |
+| Processing -> Rejected | Administrator records a reason and explicitly confirms no external transfer occurred |
+
+Processing is not payment confirmation. No external bank transfer is initiated by Cardora. Requests and status history remain stored; completed payouts and bank/amount snapshots are immutable through normal operations. Case-normalized transfer references have database uniqueness, and repeating paid confirmation with the same reference is idempotent.
+
+A reversal during processing permanently flags the request and appends a reconciliation history event. Suspension or insufficient backing also flags the request in financial reads and blocks normal processing/confirmation. Reservations are not automatically released when an external transfer might already have begun. As approved for this workflow, an administrator may confirm an already-made external transfer despite a reversal/suspension only with an explicit reconciliation acknowledgement, reason and transfer reference. This consumes the original gross reservation and preserves any deficit. Processing rejection always needs explicit no-transfer confirmation. Suspended owners cannot create/cancel/update bank data through partner endpoints; administrators must resolve their outstanding requests safely.
+
+Protected pages are `/partner/withdrawals` and `/admin/rut-tien`. Overview, commissions and withdrawals use the same financial projection. Mutations invalidate the relevant partner/admin paths and clients refresh their data. Bank, withdrawal, hold and audit tables deny direct browser mutations; narrow authenticated security-definer operations repeat authorization and enforce state transitions. Partners cannot approve payouts or edit ledger entries.
+
+Task 5 tests add `tests/partner-withdrawals.test.mjs`, `tests/partner-withdrawals-ui.spec.ts` and `tests/fixtures/partner-withdrawal-postgres.mjs`, executed by the complete-migration partner PostgreSQL suite. The local browser fixture has no live bank or Supabase integration. Run typecheck, production build, focused lint, selected application/payment/publication regressions, the disposable migration-chain PostgreSQL suites and production partner browser specs with one worker.
+
+Manual verification on a reviewed local/staging environment:
+
+1. Save and update a bank account with leading zeros and an alphanumeric account. Verify masked summaries, unverified wording, unauthorized access rejection and preservation of old withdrawal snapshots.
+2. Before the policy migration, record held-credit, reservation and paid-history totals. Afterward verify unreversed holds are released, new credits are immediately available, and original snapshots and history remain unchanged.
+3. Submit concurrent requests and replay a retained idempotency key after an uncertain response. Confirm one reservation, zero fee, positive whole-VND and insufficient-funds validation, and safe pending cancellation.
+4. Start processing as an administrator. Confirm no payment is recorded until the manual external transfer is independently checked. Enter a bank reference once; retry it and attempt duplicate-reference/invalid-transition mutations.
+5. Reverse a mature credit before processing and after a completed payout. Verify blocked unbacked processing and visible negative balance. Reverse or suspend during processing; verify the reconciliation warning, explicit paid acknowledgement and no-transfer-confirmed rejection.
+6. Compare bilingual desktop/mobile overview, commissions, withdrawal history and admin accounting. Verify cross-partner isolation and unchanged personal invitations, PayOS checkout, publication entitlements and commission recovery.
+
+Remaining risks: administrators must independently verify bank details and external transfers; Cardora cannot detect forged references, actual bank ownership, automatic refunds or bank settlement. Reusing semantically equivalent references with different text cannot be fully prevented without bank integration. Large histories are currently unpaginated. Real-device Safari/Android/Zalo, live Supabase RLS and manual bank operations require staging verification. There are no automated transfers, partial refunds, taxes, multi-currency wallets, employee roles or payout retries that initiate money movement.
+
+### Partner direct and referral inventory
+
+`20270102100000_partner_referred_customer_visibility.sql` supplies anonymous referred customers.
+The additive `20270103100000_partner_inventory_summary.sql` supplies authorized overview counts and
+read-only referral publication summaries. Run `supabase/verification/partner_inventory_schema_diagnostic.sql`
+in the configured Supabase SQL Editor to inspect migration history and function definitions without writes.
+Review and apply missing migrations through the normal administrator-controlled migration process before
+using the updated application; missing projections produce an explicit error, not misleading zero counts.
+
+Overview includes active direct customers and distinct anonymous referred customers. Direct CRM IDs and
+referred account identifiers have no verified linkage, so they are not merged through names or contact data.
+A direct, explicitly saved draft without publications counts once; after publication, its publications
+replace that draft unit. Multiple publications from one source count separately. Referred invitations count distinct
+publications with non-reversed referral commission credits, not payment orders; upgrades share their existing
+publication unit. Referred customers can appear before their first eligible purchase. Archived direct CRM
+records remain manageable in the customer list but are excluded from overview totals.
+
+Customers and invitations have All, Direct and Referred source controls. Referred summaries expose only
+partner-scoped anonymous IDs, referral dates, purchased plan/status/date, eligible sales, order counts and
+earned commissions. They do not grant invitation management, private content, contact data, photos, guests,
+RSVPs or links. Clients retain ownership. Existing direct management is unchanged.
+
+Apply the reviewed `20270105100000_explicit_invitation_drafts.sql` migration before deploying the matching
+application. It preserves historical drafts where save intent is unknown; new checkout and Partner editor
+recovery drafts stay hidden until explicitly saved. Published cards link back to their source editor, and
+pending checkout can be resumed from payment history. The migration does not remove source records.
+
+Verified fulfillment invalidates overview, customers, invitations, commissions, withdrawals and Admin
+financial paths. Open overview/customer/invitation pages reload on focus, visible-tab return or the existing
+publication-update event; server invalidation alone is not a cross-browser push notification. No attribution,
+commission-rate, seven-day holding, withdrawal or payment rules are changed.
+
+Manual verification after reviewed migration application: reload Partner overview and compare the direct/
+referral breakdowns against all three source views. Verify one referred account making multiple purchases
+counts once, an upgrade does not add an invitation, and multiple publications do. Compare eligible sales and
+commissions with the financial view, switch away and back after a separate Client purchase, and confirm
+referral cards have no editing actions or private links on desktop/mobile in Vietnamese/English. Repeat as
+another Partner to verify isolation. Local coverage is in `tests/partner-inventory-ui.spec.ts`,
+`tests/fixtures/partner-inventory-postgres.mjs` and `tests/partner-referral-local.test.mjs`.
+
 ### Adjusting invitation images
 
 Click or tap an image to select it, then choose **Căn chỉnh ảnh** beside **Đổi ảnh**, or double-click/double-tap the image. A two-finger pinch directly on an editable iframe image starts the same adjustment session in place, with compact nonmodal controls. The shared session supports dragging, midpoint-anchored two-finger pinch zoom, a 100–300% slider, and mouse-wheel zoom while adjusting. **Vừa khung** shows the entire image with intentional empty areas; **Đặt lại** returns to centered cover mode. **Hủy** restores the previous rendering; **Hoàn tất** writes the source-bound transform to the existing local draft. Use **Lưu bản nháp** to synchronize an account draft, then publish or re-publish to update the public invitation.
@@ -528,6 +782,50 @@ These are deliberately **not implemented** in Phase 1:
 - **Uploads:** use signed uploads, MIME/size validation, image processing and ownership checks. Enforce package limits once packages are actually sold.
 - **Gifts and music:** verify owner-provided QR content/payment details and audio redistribution rights server-side, persist authorized assets to tenant-scoped storage, retain native autoplay restrictions and direct pause/play controls. Demo gift placeholders must never become payment codes.
 - **Operations:** extend the Chromium preview regression suite to additional browsers and physical devices; add analytics with consent, monitoring and an error-reporting integration.
+
+## Partner release readiness (Task 6A)
+
+The active Partner workspace uses a centered, responsive business-dashboard
+layout with burgundy financial emphasis, real metric cards, inline referral
+copy feedback, and shared styling across invitations, customers, commissions,
+withdrawals and settings. Overview quick actions reuse the authorized customer
+workflow: **Create invitation** opens customer selection, while **Add customer**
+opens the existing form at `/partner/customers?new=1`. This presentation update
+does not change authorization, financial calculations, API routes or schemas.
+
+The invitation dashboard validates PostgREST's one-to-one business link
+(`partner_invitations` is an object or `null`) and normalizes it without losing
+personal/business classification. An independently paid publication appears
+alongside its editable source draft; each publication retains its own URL,
+plan and expiration. Dashboard entry, window focus and publication-completion
+events refresh the existing authenticated reads, not checkout creation.
+Partner empty states link to the authorized customer workflow and do not show
+the personal dashboard's local-only media warning. No migration is needed for
+this listing/cache fix.
+
+`tests/partner-invitations-local.spec.ts` reproduces the response-shape failure
+against real local PostgREST and exercises the production app with controlled
+payment/publication fixtures, customer filters, counters and authorization.
+Set `CARDORA_PARTNER_LOCAL_SUPABASE_WORKDIR` to a disposable, fully migrated
+local stack and run it against a production build configured for that same
+stack. It never calls PayOS or uses a hosted database; test financial records
+remain confined to the isolated stack.
+
+The release recommendation is **NOT READY** pending staging/provider/device
+verification and unresolved legacy browser acceptance failures. The full
+[Task 6A report](docs/partner-release-readiness.md) documents confirmed fixes,
+financial invariants, migration ordering, validation results, configuration,
+manual checks, deployment and non-destructive rollback guidance.
+
+Read-only operator checks are
+[`partner_release_preflight.sql`](supabase/verification/partner_release_preflight.sql)
+and
+[`partner_release_postmigration.sql`](supabase/verification/partner_release_postmigration.sql).
+The new forward migration
+`20270101100000_partner_business_classification_guard.sql` preserves business
+classification when invitation deletion is attempted. Include it after the
+withdrawal migration in the reviewed release chain. No remote migrations,
+deployment or real transfers are performed by Task 6A.
 
 ## Photography and licensing
 

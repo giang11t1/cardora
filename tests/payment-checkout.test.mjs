@@ -53,11 +53,12 @@ function harness(options = {}) {
     upgrade_expected_amount: null, wedding_slug: "our-wedding",
     expires_at: expiresAt, provider_payment_link_id: null, checkout_url: null, ...options.checkoutOrder };
   let created = options.existingLink ?? false, qr = options.existingLink ? options.qrCode ?? "legacy-qr" : null, creates = 0, gets = 0, rpcCalls = 0;
-  let transferDetails = options.transferDetails ?? null;
+  let transferDetails = options.transferDetails ?? null, liveMarkers = 0;
   if (options.existingLink) {
     order.provider_payment_link_id = "legacy-link";
     order.checkout_url = "https://pay.payos.vn/legacy-link";
   }
+
   const provider = { paymentRequests: {
     create: async (request) => {
       creates++;
@@ -78,6 +79,12 @@ function harness(options = {}) {
   } };
   const admin = { rpc: async (name, args) => {
     rpcCalls++;
+    if (name === "mark_partner_live_checkout") {
+      liveMarkers++;
+      assert.equal(args.p_order, order.id);
+      assert.equal(args.p_user, user);
+      return { data: null, error: options.liveMarkerError ? { code: "XX000" } : null };
+    }
     if (name === "create_prepared_payment_order") {
       if (options.rpcError) return { error: { code: options.rpcError }, data: null };
       assert.equal(args.p_preparation_id, prep);
@@ -115,7 +122,11 @@ function harness(options = {}) {
   } });
   const service = load("../src/lib/payment-checkout.ts", {
     "server-only": {}, "node:crypto": { randomInt }, zod: { z },
-    "@/lib/payos": { payosClient: () => { if (options.configError) throw new Error("Missing credentials"); return provider; } },
+    "@/lib/payos": {
+      payosClient: () => { if (options.configError) throw new Error("Missing credentials"); return provider; },
+      partnerCommissionCheckoutEnabled: () => !options.mockProvider
+        && (process.env.NODE_ENV === "production" || process.env.ENABLE_LIVE_PARTNER_COMMISSIONS === "true"),
+    },
     "@/lib/supabase/admin": { adminSupabase: () => admin },
     "@/lib/payment-repository": { findPaymentOrder: async () => order },
     "@/lib/payment-plans": { getPaymentPlan },
@@ -130,10 +141,18 @@ function harness(options = {}) {
     "@/lib/payment-vietqr": { vietQrAccountNumber },
     "@/lib/payment-transfer-details": { paymentTransferDetailsSchema },
     "@/lib/payment-bank": { paymentBankName: async (bin) => options.bankUnavailable ? null : `Bank for ${bin}` },
+    "@/lib/partner-invitation-access": { canAccessInvitation: async () => !options.restricted },
   });
 
-  return { ...service, get creates() { return creates; }, get gets() { return gets; }, get rpcCalls() { return rpcCalls; } };
+  return { ...service, get creates() { return creates; }, get gets() { return gets; }, get rpcCalls() { return rpcCalls; }, get liveMarkers() { return liveMarkers; } };
 }
+
+test("suspended business invitation checkout never contacts PayOS", async () => {
+  const h = harness({ restricted: true });
+  await assert.rejects(h.createPreparedCheckout(prep, user), { code: "not_found" });
+  assert.equal(h.creates, 0);
+  assert.equal(h.gets, 0);
+});
 test("copies the PayOS recipient account on creation and restores it from the saved VietQR", async () => {
   const h = harness({ qrCode: vietQr, accountNumber: account });
   assert.equal((await h.createPreparedCheckout(prep, user)).accountNumber, account);
@@ -143,6 +162,39 @@ test("copies the PayOS recipient account on creation and restores it from the sa
   assert.equal((await mismatch.createPreparedCheckout(prep, user)).accountNumber, "998877", "structured PayOS response is authoritative");
 });
 
+test("production requires durable live checkout marking before PayOS; development never marks commissions eligible", async () => {
+  const development = harness();
+  await development.createPreparedCheckout(prep, user);
+  assert.equal(development.liveMarkers, 0);
+  process.env.NODE_ENV = "production"; process.env.APP_BASE_URL = "https://cardora.test";
+  try {
+    const h = harness({ liveMarkerError: true });
+    await assert.rejects(h.createPreparedCheckout(prep, user), { code: "unavailable" });
+    assert.equal(h.liveMarkers, 1); assert.equal(h.creates, 0); assert.equal(h.gets, 0);
+    const replay = harness({ existingLink: true });
+    await replay.createPreparedCheckout(prep, user);
+    assert.equal(replay.liveMarkers, 1); assert.equal(replay.creates, 0);
+  } finally { process.env.NODE_ENV = "development"; process.env.APP_BASE_URL = "http://localhost:3000"; }
+});
+
+test("explicit live development checkout marks eligibility, but a mock provider never does", async () => {
+  const original = process.env.ENABLE_LIVE_PARTNER_COMMISSIONS;
+  process.env.ENABLE_LIVE_PARTNER_COMMISSIONS = "true";
+  try {
+    const live = harness();
+    await live.createPreparedCheckout(prep, user);
+    assert.equal(live.liveMarkers, 1);
+    const mock = harness({ mockProvider: true });
+    await mock.createPreparedCheckout(prep, user);
+    assert.equal(mock.liveMarkers, 0);
+    const failed = harness({ liveMarkerError: true });
+    await assert.rejects(failed.createPreparedCheckout(prep, user), { code: "unavailable" });
+    assert.equal(failed.creates, 0);
+  } finally {
+    if (original === undefined) delete process.env.ENABLE_LIVE_PARTNER_COMMISSIONS;
+    else process.env.ENABLE_LIVE_PARTNER_COMMISSIONS = original;
+  }
+});
 test("PayOS virtual accounts remain strings on creation and restoration for every plan", async () => {
   const virtualAccount = "00CARD1234567890";
   const virtualQr = field("00", "01") + field("38", field("00", "A000000727")
@@ -321,6 +373,7 @@ test("production creates server-priced links for all plans using the configured 
       const h = harness({ plan });
       assert.equal((await h.createPreparedCheckout(prep, user)).amount, amount);
       assert.equal(h.creates, 1);
+      assert.equal(h.liveMarkers, 1);
     }
   } finally { process.env.NODE_ENV = "development"; process.env.APP_BASE_URL = "http://localhost:3000"; }
 });

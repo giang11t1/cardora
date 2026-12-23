@@ -1,4 +1,8 @@
 export const homepageDictionary: Record<string, string> = {
+  "Cùng Cardora tạo nên những ngày vui.": "Create joyful celebrations together with Cardora.",
+  "Dành cho Studio cưới và đối tác muốn mang những lời mời đẹp đến nhiều cặp đôi hơn.": "For wedding studios and partners bringing beautiful invitations to more couples.",
+  "Trở thành đối tác": "Become a partner",
+  "Đăng ký miễn phí · Cardora xét duyệt từng đơn": "Free registration · Cardora reviews every application",
   "Tối giản": "Minimalist",
   "Mẫu mới": "New",
   "Một chút bạn, trong từng chi tiết": "A little of you in every detail",

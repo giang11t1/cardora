@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, type CSSProperties, type ElementType, type HTMLAttributes, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type ElementType, type HTMLAttributes, type ReactNode } from "react";
 import { animate } from "motion/react";
 import { animationFrames, defaultAnimation } from "@/config/animation-presets";
 import { textCss, type TextElement } from "@/lib/invitation-text";
@@ -54,6 +54,20 @@ export function InvitationText({ as = "span", textId, binding, generated = false
   };
   const content = !binding && override?.content !== undefined ? override.content
     : !binding && !generated && typeof children === "string" ? t(children) : children;
+  const [editingContent, setEditingContent] = useState<{ value: ReactNode } | null>(null);
+  useEffect(() => {
+    const node = ref.current;
+    if (!editor || !node) return;
+    // React must not replace the browser-owned text node and reset its caret during typing.
+    const start = () => setEditingContent({ value: content });
+    const finish = () => setEditingContent(null);
+    node.addEventListener("hy-text-edit-start", start);
+    node.addEventListener("hy-text-edit-end", finish);
+    return () => {
+      node.removeEventListener("hy-text-edit-start", start);
+      node.removeEventListener("hy-text-edit-end", finish);
+    };
+  }, [editor, content]);
   const css: CSSProperties = { ...style, ...projected, ...typography, ...(typeof content === "string" && content.includes("\n") ? { whiteSpace: "pre-wrap" } : {}) };
   useEffect(() => {
     const node = ref.current;
@@ -70,5 +84,5 @@ export function InvitationText({ as = "span", textId, binding, generated = false
     "data-text-line-height": projected.lineHeight === undefined ? undefined : "true",
   };
   const Tag: ElementType = as;
-  return <Tag key={config.enabled ? "animated" : "static"} {...attributes}>{content}</Tag>;
+  return <Tag key={config.enabled ? "animated" : "static"} {...attributes}>{editingContent ? editingContent.value : content}</Tag>;
 }

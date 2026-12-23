@@ -1,4 +1,52 @@
 .admin-shell, .admin-denied { min-height: 100dvh; background: #f7f3eb; color: #40372c; }
+.admin-partner-list { display: grid; gap: 20px; margin-top: 24px; }
+.admin-partner-list article, .admin-partner-review { padding: 24px; border: 1px solid #e6d5d0; border-radius: 8px; background: #fffdfa; }
+.admin-partner-title { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; }
+.admin-partners h2 { font-size: 28px; overflow-wrap: anywhere; }
+.admin-partners dl { display: grid; gap: 10px; margin-block: 20px; }
+.admin-partners dl > div { display: grid; grid-template-columns: minmax(100px, 160px) minmax(0, 1fr); gap: 16px; }
+.admin-partners dt { color: #705e60; }
+.admin-partners dd { margin: 0; overflow-wrap: anywhere; }
+.admin-partner-review { margin-top: 24px; }
+.admin-partner-review label { display: grid; gap: 8px; margin-top: 16px; }
+.admin-partner-review textarea { min-height: 90px; padding: 12px; border: 1px solid #d6c3bd; border-radius: 5px; resize: vertical; }
+.admin-partner-actions { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 20px; }
+.admin-withdrawals h2 { margin: 0 0 12px; color: #792e3d; font: 400 28px var(--font-editorial), serif; }
+.admin-withdrawals > section { margin-top: 32px; }
+.admin-withdrawal-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-top: 28px; }
+.admin-withdrawal-summary > div { display: grid; gap: 8px; padding: 18px; border: 1px solid #e6d5d0; border-radius: 10px; background: #fffdfa; }
+.admin-withdrawal-summary span { color: #705e60; font-size: 13px; }
+.admin-withdrawal-summary strong { color: #792e3d; font-size: 24px; line-height: 1.2; }
+.admin-withdrawal-config, .admin-withdrawal-review, .admin-withdrawal-list article { padding: 24px; border: 1px solid #e6d5d0; background: #fffdfa; overflow-wrap: anywhere; }
+.admin-withdrawal-config form { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-top: 16px; }
+.admin-withdrawal-filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0; }
+.admin-withdrawal-filters select, .admin-withdrawal-config select { width: 100%; min-height: 44px; padding: 10px; border: 1px solid #d6c3bd; border-radius: 5px; background: white; font: inherit; }
+.admin-withdrawal-balances { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); gap: 16px; margin: 20px 0; padding: 16px 0; border-block: 1px solid #e6d5d0; }
+.admin-withdrawal-balances dt { color: #705e60; font-size: 13px; }
+.admin-withdrawal-balances dd { margin: 6px 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.admin-withdrawals label:not(.admin-withdrawal-check) { display: grid; gap: 6px; flex: 1 1 160px; }
+.admin-withdrawals input:not([type="checkbox"]), .admin-withdrawals textarea { width: 100%; min-width: 0; min-height: 44px; padding: 10px; border: 1px solid #d6c3bd; border-radius: 5px; background: white; font: inherit; }
+.admin-withdrawal-list { display: grid; gap: 14px; }
+.admin-withdrawal-title { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.admin-withdrawal-title h3 { margin: 0; font-size: 20px; }
+.admin-withdrawal-list p, .admin-withdrawal-review p { margin: 10px 0; }
+.admin-withdrawal-warning { padding: 10px; border-left: 3px solid #a56a45; background: #fff7e9; }
+.admin-withdrawal-review details { margin: 16px 0; }
+.admin-withdrawal-dialog { position: fixed; inset: 0; width: min(680px, calc(100% - 32px)); max-width: none; max-height: calc(100dvh - 32px); margin: auto; padding: 0; overflow-y: auto; border: 0; border-radius: 12px; background: #fffdfa; color: #40372c; box-shadow: 0 24px 70px #28151b38; }
+.admin-withdrawal-dialog::backdrop { background: #28151b99; }
+.admin-withdrawal-dialog .admin-withdrawal-review { border: 0; }
+.admin-withdrawal-review > button { margin: 6px 8px 0 0; }
+.admin-withdrawal-review details ul { padding-left: 20px; }
+.admin-withdrawal-receipt-preview { display: grid; gap: 8px; justify-items: start; min-width: 0; }
+.admin-withdrawal-receipt-preview img { max-width: 100%; max-height: 260px; object-fit: contain; border-radius: 8px; }
+.admin-withdrawal-receipt-preview span { overflow-wrap: anywhere; }
+.admin-withdrawal-action { display: grid; gap: 12px; margin: 20px 0; padding-top: 20px; border-top: 1px solid #e6d5d0; }
+.admin-withdrawal-action button { justify-self: start; }
+.admin-withdrawal-check { display: flex; align-items: start; gap: 10px; }
+.admin-withdrawal-check input { width: 20px; height: 20px; flex-shrink: 0; accent-color: #792e3d; }
+@media (max-width: 700px) { .admin-withdrawal-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 480px) { .admin-withdrawal-config, .admin-withdrawal-review, .admin-withdrawal-list article, .admin-withdrawal-summary > div { padding: 16px; } }
+@media (max-width: 480px) { .admin-partner-list article, .admin-partner-review { padding: 16px; } .admin-partners dl > div { grid-template-columns: minmax(0, 1fr); gap: 3px; } }
 .admin-header { min-height: 76px; padding: 18px clamp(20px, 4vw, 48px); display: flex; justify-content: space-between; align-items: center; gap: 20px; border-bottom: 1px solid #e6d5d0; background: #fffdfa; }
 .admin-header a { color: #792e3d; text-decoration: none; }
 .admin-brand { font: 400 26px var(--font-editorial), serif; }
@@ -117,3 +165,17 @@
 .music-dialog footer { display: flex; justify-content: flex-end; gap: 10px; padding: 16px 24px; border-top: 1px solid #f0e7e2; }.music-dialog footer button:not(.music-primary) { padding: 10px 16px; color: #40372c; background: #fffdfa; border: 1px solid #d6c3bd; border-radius: 8px; }
 @media (max-width: 700px) { .music-page-header { align-items: flex-start; flex-direction: column; }.music-stats { gap: 8px; }.music-stats > div { padding: 14px 10px; }.music-stats span { font-size: 11px; }.music-filters label:not(.music-search) { flex: 1 1 140px; }.music-filters select { width: 100%; }.music-player { flex-wrap: wrap; }.music-player-track { flex: 1; max-width: none; }.music-player input[type="range"]:not(.music-volume) { flex: 1 1 35%; }.music-dialog header, .music-dialog-body, .music-dialog footer { padding-left: 18px; padding-right: 18px; } }
 @media (max-width: 420px) { .music-form-grid { grid-template-columns: 1fr; }.music-form-grid label:last-child { grid-column: auto; }.music-stats strong { font-size: 21px; } }
+.admin-partner-commissions { margin: 24px 0; padding: 24px; background: #fffdfa; border: 1px solid #e6d5d0; }
+.admin-partner-commissions h2 { margin-bottom: 12px; }
+.admin-partner-commissions form { margin: 20px 0; }
+.admin-partner-commissions form label, .admin-partner-commissions .partner-commission-filters label { display: grid; gap: 6px; }
+.admin-partner-commissions input, .admin-partner-commissions select { min-width: 0; min-height: 44px; padding: 8px; border: 1px solid #d6c3bd; border-radius: 5px; background: white; }
+.admin-partner-commissions form p { margin: 8px 0; }
+.admin-partner-commissions .partner-commission-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(160px, 100%), 1fr)); gap: 16px; margin: 24px 0; padding: 16px 0; border-block: 1px solid #e6d5d0; }
+.admin-partner-commissions .partner-commission-totals > div { display: grid; gap: 6px; }
+.admin-partner-commissions .partner-commission-filters { display: flex; flex-wrap: wrap; gap: 12px; margin: 20px 0; }
+.admin-partner-commissions .partner-commission-filters label { flex: 1 1 150px; }
+.admin-partner-commissions .partner-commission-entries article { display: flex; justify-content: space-between; gap: 16px; padding: 16px 0; border-bottom: 1px solid #e6d5d0; overflow-wrap: anywhere; }
+.admin-partner-commissions .partner-commission-entries p, .admin-partner-commissions .partner-commission-entries time { margin: 4px 0 0; font-size: 13px; color: #705e60; }
+.admin-partner-commissions .partner-commission-amount { text-align: right; }
+@media (max-width: 700px) { .admin-partner-commissions { padding: 16px; }.admin-partner-commissions .partner-commission-entries article { flex-wrap: wrap; }.admin-partner-commissions .partner-commission-amount { text-align: left; } }

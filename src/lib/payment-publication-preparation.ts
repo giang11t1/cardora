@@ -7,6 +7,7 @@ import { findPaymentOrder } from "@/lib/payment-repository";
 import { serverSupabase } from "@/lib/supabase/server";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { payosClient } from "@/lib/payos";
+import { canAccessInvitation } from "@/lib/partner-invitation-access";
 
 export class PublicationPaymentPreparationError extends Error {
   constructor(
@@ -113,6 +114,7 @@ export async function preparePublicationUpgrade(input: {
     slug: z.string(), status: z.enum(["published", "unpublished"]), legacy: z.boolean(),
   }).safeParse(rawPublication);
   if (!publication.success) throw new PublicationPaymentPreparationError("not_found");
+  if (!await canAccessInvitation(publication.data.invitation_id, user.id)) throw new PublicationPaymentPreparationError("not_found");
   if (publication.data.status !== "published" || publication.data.legacy) {
     throw new PublicationPaymentPreparationError("conflict");
   }

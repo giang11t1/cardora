@@ -101,6 +101,14 @@ test.describe("customer payment history", () => {
     await expect(page.getByRole("dialog")).toContainText("Đình Quân & Ngọc Anh");
   });
 
+  test("pending payment offers a link back to its source editor", async ({ page }) => {
+    invitationStatus = "draft";
+    await page.goto("/lich-su-thanh-toan");
+    await page.getByRole("button", { name: "Chi tiết giao dịch 1011" }).click();
+    await expect(page.getByRole("dialog").getByRole("link", { name: "Tiếp tục thanh toán" }))
+      .toHaveAttribute("href", `/editor/cloud/${invitation}?publish=1`);
+  });
+
   test("owner-only endpoint returns a minimal DTO and totals across pages", async ({ page, context }) => {
     const response = await page.request.get(`/api/payment-history?owner=${other}&page=2`);
     expect(response.status()).toBe(200);

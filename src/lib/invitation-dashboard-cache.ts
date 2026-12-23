@@ -5,17 +5,25 @@ import { browserSupabase } from "@/lib/supabase/browser";
 import { lifecycleSchema, type InvitationLifecycle } from "@/lib/invitation-lifecycle";
 import { dashboardPublicationSchema, type DashboardPublication } from "@/lib/invitation-dashboard-publications";
 
+const businessLinkSchema = z.object({ invitation_id: z.string().uuid() });
 export const invitationDashboardSchema = z.object({
   id: z.string().uuid(), title: z.string(), template_id: z.string(),
   status: z.enum(["draft", "published"]), wedding_slug: z.string().nullable(),
+  explicitly_saved: z.boolean(),
   updated_at: z.string().refine((value) => Number.isFinite(Date.parse(value))),
   created_at: z.string().refine((value) => Number.isFinite(Date.parse(value))).optional(),
+  partner_invitations: z.union([businessLinkSchema, z.array(businessLinkSchema).max(1), z.null()])
+    .transform((value) => value === null ? [] : Array.isArray(value) ? value : [value]).optional(),
   content: z.object({
     images: z.record(z.string(), z.string()).catch({}).optional(), artwork: z.object({ photo: z.string() }).nullish().catch(undefined),
     draft: z.object({ groomName: z.unknown().optional(), brideName: z.unknown().optional() }).nullish().catch(undefined),
     wedding: z.object({ couple: z.object({ groom: z.object({ name: z.unknown().optional() }).nullish(), bride: z.object({ name: z.unknown().optional() }).nullish() }).nullish() }).nullish().catch(undefined),
   }).passthrough().nullish().catch(undefined),
   theme_configuration: z.object({ heroBackground: z.object({ visible: z.boolean().optional() }).nullish() }).passthrough().nullish().catch(undefined),
+}).superRefine((invitation, context) => {
+  if (Array.isArray(invitation.partner_invitations) && invitation.partner_invitations.some((link) => link.invitation_id !== invitation.id)) {
+    context.addIssue({ code: "custom", path: ["partner_invitations"], message: "Business link does not match invitation." });
+  }
 });
 
 export type DashboardInvitation = z.infer<typeof invitationDashboardSchema>;
@@ -87,14 +95,13 @@ export async function refreshInvitationDashboard(entry: Cache): Promise<void> {
       if (user && user.id !== entry.ownerId && cache === entry) { cache = null; notify(); }
       if (authError || user?.id !== entry.ownerId) throw new Error("Phiên đăng nhập đã thay đổi. Hãy đăng nhập lại.");
       const { data, error } = await client.from("invitations")
-        .select("id, title, template_id, status, wedding_slug, updated_at, created_at, content, theme_configuration")
+        .select("id, title, template_id, status, wedding_slug, explicitly_saved, updated_at, created_at, content, theme_configuration, partner_invitations(invitation_id)")
         .eq("owner_id", entry.ownerId).order("updated_at", { ascending: false });
       if (error) throw new Error("Không tải được danh sách thiệp. Hãy thử lại.");
       const parsed = z.array(invitationDashboardSchema).safeParse(data);
-      if (!parsed.success) throw new Error("Dữ liệu thiệp không hợp lệ. Hãy liên hệ hỗ trợ.");
-      if (!entry.data && cache === entry && revision === entry.revision) {
-        entry.data = { items: parsed.data, lifecycle: [], publications: [], serverTime: Date.now(), receivedAt: performance.now() };
-        notify();
+      if (!parsed.success) {
+        console.error("[invitation dashboard] invalid records", parsed.error.issues.map(({ path, code }) => ({ path, code })));
+        throw new Error("Dữ liệu thiệp không hợp lệ. Hãy liên hệ hỗ trợ.");
       }
       const response = await fetch("/api/invitations/lifecycle", { cache: "no-store" });
       if (!response.ok) throw new Error("Không tải được thông tin gói thiệp. Hãy thử lại.");

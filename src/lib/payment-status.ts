@@ -4,6 +4,7 @@ import { payosClient } from "@/lib/payos";
 import { findPaymentOrder, hasUnresolvedPaymentEvents, recordPaymentEvent, recordVerifiedPayment, type PaymentOrder } from "@/lib/payment-repository";
 import { recordVerifiedCancellation } from "@/lib/payment-cancellation";
 import { fulfillPayment } from "@/lib/payment-fulfillment";
+import { invalidatePartnerFinances } from "@/lib/partner-financial-cache";
 
 const providerSchema = z.object({
   id: z.string().min(1),
@@ -89,6 +90,7 @@ export async function reconcilePaymentStatus(orderId: string, userId: string, tr
       const latest = await findPaymentOrder(orderId, userId);
       if (!latest || latest.status !== "paid") throw new PaymentStatusError("unavailable");
       if (await hasUnresolvedPaymentEvents(orderId)) throw new PaymentStatusError("reconciliation");
+      if (latest.fulfillment_status === "completed") invalidatePartnerFinances();
       return response(latest, "paid");
     } catch (error) {
       if (error instanceof PaymentStatusError) throw error;

@@ -7,6 +7,7 @@ import vm from "node:vm";
 import ts from "typescript";
 import { createClient } from "@supabase/supabase-js";
 import { registerVerifiedAsset } from "../src/lib/trusted-asset-registration.ts";
+import { z } from "zod";
 
 test("trusted registration endpoint verifies real Storage and rejects RPC bypasses", async (t) => {
   const workdir = process.env.CARDORA_ASSET_TEST_SUPABASE_WORKDIR;
@@ -50,9 +51,12 @@ test("trusted registration endpoint verifies real Storage and rejects RPC bypass
   }).outputText;
   const route = { exports: {} };
   vm.runInNewContext(`(function(require,module,exports){${code}\n})`, { Response, URL, TextDecoder })(name => {
+    if (name === "zod") return { z };
     if (name === "@/lib/supabase/server") return { serverSupabase: async () => session };
     if (name === "@/lib/supabase/admin") return { adminSupabase: () => admin };
     if (name === "@/lib/trusted-asset-registration") return { registerVerifiedAsset };
+    if (name === "@/lib/partner-invitation-access") return { canAccessInvitation: async (id, userId) =>
+      !!(await session.from("invitations").select("id").eq("id", id).eq("owner_id", userId).maybeSingle()).data };
     throw new Error(name);
   }, route, route.exports);
   const origin = "http://localhost:3000";
@@ -81,7 +85,7 @@ test("trusted registration endpoint verifies real Storage and rejects RPC bypass
     session = anonymous;
     assert.equal((await request(image, "image")).status, 401);
     session = outsider;
-    assert.equal((await request(image, "image")).status, 409);
+    assert.equal((await request(image, "image")).status, 403);
     session = client;
     assert.equal((await request(image, "image")).status, 409);
     const bucket = client.storage.from("invitation-assets");

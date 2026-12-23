@@ -108,6 +108,12 @@ export function RsvpManagementDemonstration() {
       <div className="home-rsvp-summary">
         <div className="home-rsvp-summary-header"><h3><T text="Danh sách hồi đáp" /></h3><button type="button" className="text-link" onClick={() => exportResponses(entries, events, t)}><Download size={16} /> <T text="Xuất CSV demo" /></button></div>
         <div className="home-rsvp-metrics"><div><strong>{entries.length}</strong><span><T text="Phản hồi" /></span></div><div><strong>{confirmed}</strong><span><T text="Tham dự" /></span></div><div><strong>{entries.length - confirmed}</strong><span><T text="Không tham dự" /></span></div></div>
+        <div className="home-rsvp-progress">
+          {([[confirmed, "Tham dự"], [entries.length - confirmed, "Không tham dự"]] as const).map(([count, label]) => <div key={label}>
+            <div><span>{t(label)}</span><strong>{entries.length ? Math.round(count / entries.length * 100) : 0}%</strong></div>
+            <progress aria-label={t(label)} value={count} max={entries.length || 1} />
+          </div>)}
+        </div>
         <h4><T text="Số người theo buổi lễ" /></h4><div className="home-rsvp-totals">{events.map((event) => { const count = totals.get(event.id) ?? 0; return <div key={event.id}><span>{t(event.title)}</span><strong>{new Intl.NumberFormat(localeLanguage(locale)).format(count)} {locale === "en" ? count === 1 ? "guest" : "guests" : "người"}</strong></div>; })}</div>
         <h4><T text="Phản hồi gần đây" /></h4><ul className="home-rsvp-recent">{entries.slice(0, 3).map((entry) => <li key={entry.id}><div><strong>{entry.guestName}</strong>{entry.message && <p>{exampleResponses.some((example) => example.id === entry.id) ? t(entry.message) : entry.message}</p>}</div><span>{t(entry.attending ? "Tham dự" : "Không tham dự")}</span></li>)}</ul>
         <p className="home-rsvp-disclaimer"><T text="Dữ liệu hư cấu chỉ lưu trong phiên trang này, không gửi đến thiệp hay danh sách khách thật." /></p>

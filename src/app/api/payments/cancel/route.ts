@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { authorizePayment } from "@/lib/payment-authorization";
+import { authorizePayment, authorizePaymentOrderAccess } from "@/lib/payment-authorization";
 import { cancelPreparedPayment, PaymentCancellationError } from "@/lib/payment-cancellation";
 
 const requestSchema = z.object({ orderId: z.string().uuid() }).strict();
@@ -24,6 +24,8 @@ export async function POST(request: Request) {
   }
   const parsed = requestSchema.safeParse(body);
   if (!parsed.success) return Response.json({ error: "Invalid request." }, { status: 400, headers });
+  const denied = await authorizePaymentOrderAccess(parsed.data.orderId, authorization.user.id);
+  if (denied) { denied.headers.set("Cache-Control", "no-store"); return denied; }
   try {
     return Response.json(await cancelPreparedPayment(parsed.data.orderId, authorization.user.id), { headers });
   } catch (error) {

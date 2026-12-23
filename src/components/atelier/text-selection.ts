@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import { previewWorkspace } from "./continuous-preview";
 import { textFonts, type CanvasSelection, type TextSelection, type TextStyle } from "@/lib/invitation-text";
 
@@ -101,6 +102,7 @@ export function useTextSelection(frame: RefObject<HTMLIFrameElement | null>, sel
         if (current.canceled || !callbacks.current.onCommit(current.node.dataset.textId!, current.binding, value)) {
           callbacks.current.onTyping(current.original);
         }
+        current.node.dispatchEvent(new Event("hy-text-edit-end"));
         position();
       };
       const pick = (node: HTMLElement) => {
@@ -132,6 +134,7 @@ export function useTextSelection(frame: RefObject<HTMLIFrameElement | null>, sel
           return;
         }
         editing = { node, original: node.innerText, nodes: Array.from(node.childNodes), binding: node.dataset.textBinding, canceled: false };
+        flushSync(() => node.dispatchEvent(new Event("hy-text-edit-start")));
         node.replaceChildren(doc.createTextNode(editing.original));
         node.contentEditable = "plaintext-only";
         node.focus({ preventScroll: true });

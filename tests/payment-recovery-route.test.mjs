@@ -19,13 +19,28 @@ function load(path, imports, env) {
   return loadedModule.exports;
 }
 
-function route(recover, env = { NODE_ENV: "development", CRON_SECRET: "test-secret" }) {
+function route(recover, env = { NODE_ENV: "development", CRON_SECRET: "test-secret" },
+  reconcile = async () => ({ data: { credited: 0, failed: 0 }, error: null }), invalidate = () => {}) {
   return load("../src/app/api/cron/payment-recovery/route.ts", {
     "node:crypto": { createHash, timingSafeEqual },
     "next/server": { connection: async () => {} },
     "@/lib/payment-fulfillment-recovery": { recoverPaymentFulfillments: recover },
+    zod: { z },
+    "@/lib/supabase/admin": { adminSupabase: () => ({ rpc: reconcile }) },
+    "@/lib/partner-financial-cache": { invalidatePartnerFinances: invalidate },
   }, env);
 }
+
+test("successful and partially successful commission recovery invalidates all shared financial views", async () => {
+  for (const failed of [0, 1]) {
+    let invalidated = 0;
+    const api = route(async () => ({ dispatched: 0, completed: 0, pending: 0 }), undefined,
+      async () => ({ data: { credited: 1, failed }, error: null }), () => { invalidated++; });
+    const response = await api.GET(request("Bearer test-secret"));
+    assert.equal(response.status, failed ? 503 : 200);
+    assert.equal(invalidated, 1);
+  }
+});
 
 function request(authorization) {
   return new Request("http://localhost:3000/api/cron/payment-recovery", {
@@ -36,7 +51,7 @@ function request(authorization) {
 async function check(response, status, body) {
   assert.equal(response.status, status);
   assert.match(response.headers.get("cache-control"), /no-store/);
-  assert.deepEqual(await response.json(), body);
+  assert.deepEqual(await response.json(), status === 200 ? { ...body, commissionsCredited: 0 } : body);
 }
 
 test("requires the configured bearer credential without a customer session", async () => {
@@ -81,6 +96,14 @@ test("awaits recovery and only returns sanitized counts", async () => {
 test("service failures are retryable and do not expose internal errors", async () => {
   const api = route(async () => { throw new Error("private provider details"); });
   await check(await api.GET(request("Bearer test-secret")), 503, { error: "Recovery is temporarily unavailable." });
+});
+
+test("deferred commission failures remain observable and retryable after customer fulfillment", async () => {
+  for (const result of [{ data: { credited: 0, failed: 1 }, error: null },
+    { data: null, error: { code: "XX000", message: "private database detail" } }]) {
+    const api = route(async () => ({ dispatched: 1, completed: 1, pending: 0 }), undefined, async () => result);
+    await check(await api.GET(request("Bearer test-secret")), 503, { error: "Recovery is temporarily unavailable." });
+  }
 });
 
 test("HEAD does not dispatch recovery", async () => {
@@ -134,6 +157,7 @@ test("proxy exempts only the scheduler path from customer authentication", async
     "@/lib/supabase/config": { supabaseConfig: () => ({ url: "http://localhost", key: "public" }) },
     "@/lib/admin-authorization": { authorizeAdmin: async () => { adminCalls++; return { status: "forbidden" }; } },
     "@/config/music-library": { musicLibrary },
+    "@/lib/partner-referral": { trackPartnerReferral: async (_, response) => response },
   }, {}).proxy;
   const req = (pathname) => ({ nextUrl: { pathname }, cookies: { getAll: () => [] } });
   await proxy(req("/api/cron/payment-recovery"));

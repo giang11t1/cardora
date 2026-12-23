@@ -1,4 +1,5 @@
 export const applicationDictionary: Record<string, string> = {
+  "Tiếp tục thanh toán": "Continue payment",
   "Sao chép mã đơn thanh toán": "Copy payment order number",
   "Đã thanh toán · Chờ xuất bản": "Paid · Awaiting publication",
   "Xuất bản thất bại": "Publication failed",

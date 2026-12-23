@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowDown, ArrowUpRight, CalendarHeart, Heart, Images, MapPin, MessageCircleHeart, Music2, Smartphone, WandSparkles } from "lucide-react";
+import { ArrowDown, ArrowUpRight, CalendarHeart, CircleDollarSign, Clock3, Heart, HeartHandshake, Images, MapPin, MessageCircleHeart, Music2, Smartphone, UsersRound, WandSparkles } from "lucide-react";
 import { SiteShell } from "@/components/site-shell";
 import { Photo } from "@/components/ui";
 import { TemplateCollection } from "@/components/template-collection";
@@ -65,6 +65,19 @@ export default function Home() {
     <RsvpManagementDemonstration />
     <section className="studio-section studio-features" id="features"><div className="container"><div className="studio-centered-heading"><span className="studio-kicker"><T text="Đủ đầy cho một ngày đáng nhớ" /></span><h2><T text="Những điều nhỏ," /><br /><T text="làm nên sự trọn vẹn." /></h2></div><div className="studio-features-grid">{features.map(({ icon: Icon, title, text }) => <article key={title}><Icon size={27} strokeWidth={1.15} /><div><h3><T text={title} /></h3><p><T text={text} /></p></div></article>)}</div></div></section>
     <section className="studio-section container" id="pricing"><div className="studio-centered-heading"><span className="studio-kicker"><T text="Thử miễn phí, chọn khi sẵn sàng" /></span><h2><T text="Một khoản nhỏ." /><br /><T text="Một kỷ niệm thật dài." /></h2><p><T text={process.env.NODE_ENV === "production" ? "Chọn gói phù hợp khi bạn sẵn sàng xuất bản thiệp." : "Các gói dự kiến cho ngày Cardora mở xuất bản. Hôm nay, cứ thoải mái thử và sáng tạo."} /></p></div><PricingCards /><p className="pricing-note"><T text={process.env.NODE_ENV === "production" ? "Thanh toán một lần · Không tự động gia hạn" : "Chưa mở bán · Không nhận thanh toán · Không tự động gia hạn"} /></p></section>
+    <section className="home-partner container" id="partner"><div className="home-partner-panel">
+      <div className="home-partner-copy"><span className="home-partner-mark"><HeartHandshake size={20} aria-hidden="true" /> Cardora Partner</span>
+        <h2><T text="Cùng Cardora tạo nên những ngày vui." /></h2>
+        <p><T text="Dành cho Studio cưới và đối tác muốn mang những lời mời đẹp đến nhiều cặp đôi hơn." /></p>
+        <Link href="/partner-start" prefetch={false} className="home-partner-cta"><T text="Trở thành đối tác" /><ArrowUpRight size={18} aria-hidden="true" /></Link>
+        <small><T text="Đăng ký miễn phí · Cardora xét duyệt từng đơn" /></small>
+      </div>
+      <div className="home-partner-benefits">{([
+        [CircleDollarSign, "Nhận hoa hồng", "Theo dõi hoa hồng từ các giao dịch đủ điều kiện."],
+        [UsersRound, "Quản lý thiệp và khách hàng", "Tạo thiệp và theo dõi khách hàng trong cùng một nơi."],
+        [Clock3, "Yêu cầu rút tiền", "Cardora sẽ phản hồi yêu cầu rút tiền trong vòng 48 giờ."],
+      ] as const).map(([Icon, title, description]) => <div key={title}><span><Icon size={21} aria-hidden="true" /></span><div><h3><T text={title} /></h3><p><T text={description} /></p></div></div>)}</div>
+    </div></section>
     <section className="faq-section container" id="faq"><div><span className="studio-kicker"><T text="Để bạn thêm yên tâm" /></span><h2><T text="Điều bạn" /><br /><T text="muốn biết." /></h2><p><T text="Một vài câu trả lời trước" /><br /><T text="khi bắt đầu lời mời của mình." /></p></div><div className="faq-list">{faqs.map(([question, answer]) => <details key={question}><summary><T text={question} /><span>+</span></summary><p><T text={answer} /></p></details>)}</div></section>
     <section className="studio-final-cta"><div className="container"><Heart size={30} strokeWidth={1} /><span className="handwritten"><T text="Ngày đẹp nhất, đang chờ." /></span><h2><T text="Bắt đầu lời mời" /><br /><T text="của hai bạn." /></h2><p><T text="Chọn một mẫu, thêm một chút yêu thương. Còn lại, để Cardora cùng bạn chăm chút." /></p><Link href="/templates" className="button"><T text="Tạo thiệp miễn phí" /> <ArrowUpRight size={18} /></Link><small><T text="Không cần tài khoản. Không cần thanh toán." /></small></div></section>
   </main></SiteShell>;

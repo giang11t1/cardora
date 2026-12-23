@@ -1,7 +1,7 @@
 import "server-only";
 import { randomInt } from "node:crypto";
 import { z } from "zod";
-import { payosClient } from "@/lib/payos";
+import { payosClient, partnerCommissionCheckoutEnabled } from "@/lib/payos";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { findPaymentOrder } from "@/lib/payment-repository";
 import { getPaymentPlan } from "@/lib/payment-plans";
@@ -12,6 +12,7 @@ import { validateInvitationPlan, type PlanUpgradeDetails } from "@/lib/invitatio
 import { vietQrAccountNumber } from "@/lib/payment-vietqr";
 import { paymentTransferDetailsSchema } from "@/lib/payment-transfer-details";
 import { paymentBankName } from "@/lib/payment-bank";
+import { canAccessInvitation } from "@/lib/partner-invitation-access";
 
 const claimSchema = z.object({
   order_id: z.string().uuid(),
@@ -56,6 +57,14 @@ async function checkoutForOrder(
   const order = await findPaymentOrder(orderId, userId);
   if (!order || order.status !== "pending" || order.fulfillment_status !== "pending") {
     throw new PaymentCheckoutError("conflict");
+  }
+  if (!await canAccessInvitation(order.invitation_id, userId)) throw new PaymentCheckoutError("not_found");
+  if (partnerCommissionCheckoutEnabled(context.provider)) {
+    const live = await admin.rpc("mark_partner_live_checkout", { p_order: order.id, p_user: userId });
+    if (live.error) {
+      console.error("[partner commission] live checkout verification failed", live.error.code);
+      throw new PaymentCheckoutError("unavailable");
+    }
   }
   const upgrade = order.upgrade_from_plan != null;
   const amountValid = upgrade

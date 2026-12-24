@@ -20,9 +20,12 @@ test("twenty bounded presets produce readable final frames and all trigger modes
   for (const trigger of ["on-load", "on-scroll", "on-click", "continuous"]) assert.ok(animationSchema.safeParse({ trigger }).success);
   for (const patch of [{ duration: 100 }, { repeat: -1 }, { threshold: 1 }, { intensity: 3 }, { preset: "unknown" }]) assert.equal(animationSchema.safeParse(patch).success, false);
 });
-test("all nine catalog entries have distinct centralized motion profiles and safe isolated defaults", () => {
-  assert.equal(templates.length, 9);
-  assert.equal(new Set(Object.values(templateAnimationProfiles).map((value) => [value.opening, value.section.preset, value.heading.preset, value.photo.preset].join(":"))).size, 9);
+test("all registered templates have distinct centralized motion profiles and safe isolated defaults", () => {
+  assert.deepEqual(Object.keys(templateAnimationProfiles).sort(), templates.map(({ slug }) => slug).sort());
+  assert.equal(new Set(templates.map(({ slug }) => {
+    const value = templateAnimationProfiles[slug];
+    return [value.opening, value.section.preset, value.heading.preset, value.photo.preset].join(":");
+  })).size, templates.length);
   for (const template of templates) {
     assert.ok(weddingPresentationSchema.safeParse(defaultPresentation(template.slug)).success);
     assert.ok(templateAnimationProfiles[template.slug]);

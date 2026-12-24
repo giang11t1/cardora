@@ -86,6 +86,25 @@ const postRequest = (url, body, origin = "http://localhost") => new Request(`htt
   body: JSON.stringify(body),
 });
 
+test("official and legacy public pages retain same-origin RSVP and guestbook submissions", async () => {
+  for (const origin of ["https://cardora.vn", "https://cardora-brown.vercel.app", "https://cardora-preview.vercel.app"]) {
+    const request = (path, body, source = origin) => new Request(`${origin}${path}`, {
+      method: "POST", headers: { origin: source, host: new URL(origin).host, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const rsvp = rsvpHarness();
+    const body = { publicationId: publicationA, slug: "publication-a", fullName: "Guest", attending: true,
+      attendeeCount: 1, guestSide: "both", submissionKey: "dddddddd-dddd-4ddd-8ddd-dddddddddddd" };
+    assert.equal((await rsvp.post(request("/api/rsvp", body))).status, 200);
+    assert.equal((await rsvp.post(request("/api/rsvp", body, "https://evil.test"))).status, 403);
+    const guestbook = guestbookHarness();
+    const wish = { publicationId: publicationA, slug: "publication-a", name: "Guest", message: "Congratulations" };
+    assert.equal((await guestbook.POST(request("/api/publication-guestbook", wish))).status, 200);
+    assert.equal((await guestbook.POST(request("/api/publication-guestbook", wish, "https://evil.test"))).status, 403);
+    assert.equal((await guestbook.POST(request("/api/publication-guestbook", wish, "not a URL"))).status, 403);
+  }
+});
+
 test("RSVP API sends independent identity and ceremony selections only to the scoped RPC", async () => {
   const h = rsvpHarness();
   const response = await h.post(postRequest("/api/rsvp", rsvpBody()));
@@ -104,16 +123,39 @@ test("RSVP API sends independent identity and ceremony selections only to the sc
   const legacy = rsvpHarness();
   const legacyResponse = await legacy.post(postRequest("/api/rsvp", rsvpBody({ publicationId: undefined, eventResponses: undefined })));
   assert.equal(legacyResponse.status, 200);
-  assert.equal(legacy.calls[1][0], "submit_public_wedding_rsvp");
-  assert.equal("p_publication_id" in legacy.calls[1][1], false);
+  assert.equal(legacy.calls[1][0], "submit_publication_wedding_rsvp");
+  assert.equal(legacy.calls[1][1].p_publication_id, null);
 
   const noCeremonies = rsvpHarness();
   assert.equal((await noCeremonies.post(postRequest("/api/rsvp", rsvpBody({ eventResponses: undefined })))).status, 200);
   assert.deepEqual(noCeremonies.calls[1][1].p_event_responses, []);
   const legacyChoices = rsvpHarness();
   assert.equal((await legacyChoices.post(postRequest("/api/rsvp", rsvpBody({ publicationId: undefined })))).status, 200);
-  assert.equal(legacyChoices.calls[1][0], "submit_legacy_wedding_rsvp_with_ceremonies");
+  assert.equal(legacyChoices.calls[1][0], "submit_publication_wedding_rsvp");
   assert.deepEqual(legacyChoices.calls[1][1].p_event_responses, [{ eventId: "ceremony-a", attendeeCount: 2 }]);
+});
+
+test("RSVP API reports distinct publication, deadline, validation, and service failures", async () => {
+  for (const [code, status, message] of [
+    ["P0002", 404, "Thiệp không hợp lệ hoặc không còn khả dụng."],
+    ["P0003", 410, "Thiệp đã hết hạn."],
+    ["P0004", 403, "Thiệp này không nhận lời hồi đáp."],
+    ["P0005", 400, "Đã quá hạn gửi lời hồi đáp."],
+    ["22023", 400, "Vui lòng kiểm tra lại thông tin khách mời và buổi lễ."],
+    ["XX000", 503, "Không thể lưu phản hồi lúc này."],
+  ]) {
+    const h = rsvpHarness({ rpcError: { code } });
+    const response = await h.post(postRequest("/api/rsvp", rsvpBody()));
+    assert.equal(response.status, status);
+    assert.equal((await response.json()).error, message);
+  }
+  assert.equal((await rsvpHarness().post(postRequest("/api/rsvp", rsvpBody(), "not-a-url"))).status, 403);
+  const proxied = new Request("http://localhost:3100/api/rsvp", {
+    method: "POST",
+    headers: { origin: "http://127.0.0.1:3100", host: "127.0.0.1:3100", "content-type": "application/json" },
+    body: JSON.stringify(rsvpBody()),
+  });
+  assert.equal((await rsvpHarness().post(proxied)).status, 200);
 });
 
 test("RSVP API rejects cross-site requests, rate limits, and database publication mismatches", async () => {

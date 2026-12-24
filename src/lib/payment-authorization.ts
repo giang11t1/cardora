@@ -14,7 +14,8 @@ export async function authorizePaymentOrderAccess(orderId: string, ownerId: stri
 
 export async function authorizePayment(request: Request) {
   const origin = request.headers.get("origin");
-  if (!origin || origin !== new URL(request.url).origin) {
+  const url = new URL(request.url);
+  if (!origin || origin !== `${url.protocol}//${request.headers.get("host") ?? url.host}`) {
     return { error: Response.json({ error: "Invalid request origin." }, { status: 403 }) };
   }
   const client = await serverSupabase();

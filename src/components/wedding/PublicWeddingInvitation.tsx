@@ -18,7 +18,7 @@ function publicWeddingSnapshot(
   const guestbook = source.guestbook && typeof source.guestbook === "object" ? source.guestbook as Record<string, unknown> : {};
   const sections = source.sections && typeof source.sections === "object" ? source.sections as Record<string, unknown> : {};
   const presentation = plan === "basic" ? false : true;
-  const rsvpEnabled = legacy ? rsvp.enabled === true : presentation && rsvp.enabled === true && sections.rsvp === true;
+  const rsvpEnabled = presentation && rsvp.enabled === true && sections.rsvp === true;
   const liveWishes = themeConfiguration.liveWishes && typeof themeConfiguration.liveWishes === "object"
     ? themeConfiguration.liveWishes as Record<string, unknown>
     : {};

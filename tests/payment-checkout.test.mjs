@@ -8,6 +8,7 @@ import { randomInt } from "node:crypto";
 import { getPaymentPlan } from "../src/lib/payment-plans.ts";
 import { vietQrAccountNumber } from "../src/lib/payment-vietqr.ts";
 import { paymentTransferDetailsSchema } from "../src/lib/payment-transfer-details.ts";
+import { configuredSiteOrigin } from "../src/lib/site-metadata.ts";
 
 const user = "11111111-1111-4111-8111-111111111111";
 const prep = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -64,7 +65,7 @@ function harness(options = {}) {
       creates++;
       assert.equal(request.amount, expectedAmount);
       assert.equal(request.orderCode, order.provider_order_code);
-      assert.equal(request.returnUrl, new URL("/", process.env.APP_BASE_URL).toString());
+      assert.equal(request.returnUrl, new URL("/", configuredSiteOrigin()).toString());
       assert.equal(request.cancelUrl, request.returnUrl);
       if (options.timeout) throw new Error("timeout");
       return { paymentLinkId: "link", checkoutUrl: "https://pay.payos.vn/link", qrCode: options.qrCode ?? "qr", accountNumber: options.accountNumber, amount: expectedAmount,
@@ -142,6 +143,7 @@ function harness(options = {}) {
     "@/lib/payment-transfer-details": { paymentTransferDetailsSchema },
     "@/lib/payment-bank": { paymentBankName: async (bin) => options.bankUnavailable ? null : `Bank for ${bin}` },
     "@/lib/partner-invitation-access": { canAccessInvitation: async () => !options.restricted },
+    "@/lib/site-metadata": { configuredSiteOrigin },
   });
 
   return { ...service, get creates() { return creates; }, get gets() { return gets; }, get rpcCalls() { return rpcCalls; }, get liveMarkers() { return liveMarkers; } };
@@ -367,7 +369,7 @@ test("reconciliation does not present paid or unavailable links", async () => {
 
 test("production creates server-priced links for all plans using the configured HTTPS return and cancellation origin", async () => {
   process.env.NODE_ENV = "production";
-  process.env.APP_BASE_URL = "https://cardora-brown.vercel.app";
+  process.env.APP_BASE_URL = "https://cardora.vn";
   try {
     for (const [plan, amount] of [["basic", 129000], ["premium", 249000], ["luxury", 349000]]) {
       const h = harness({ plan });

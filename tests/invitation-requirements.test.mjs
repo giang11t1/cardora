@@ -295,6 +295,7 @@ test("newly initialized templates exactly match their advertised minimum plans",
     { template: "the-vow", advertised: "premium", extracted: "premium" },
     { template: "secret-garden", advertised: "premium", extracted: "premium" },
     { template: "amour", advertised: "premium", extracted: "premium" },
+    { template: "moonlit-garden", advertised: "premium", extracted: "premium" },
   ]);
 });
 

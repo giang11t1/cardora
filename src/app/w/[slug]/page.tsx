@@ -18,6 +18,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title,
     description,
+    alternates: { canonical: url },
     openGraph: { type: "website", siteName: "Cardora", url, title, description, images: [{ url: image, secureUrl: image, type: "image/jpeg", width: 1200, height: 630, alt: title }] },
     twitter: { card: "summary_large_image", title, description, images: [image] },
   };

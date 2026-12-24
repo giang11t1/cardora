@@ -7,6 +7,7 @@ import { z } from "zod";
 import { useAppLocale } from "@/components/i18n/LocaleProvider";
 import { localeLanguage } from "@/lib/i18n/translate";
 import { publicationAllowsGuestManagement } from "@/lib/guest-publication-selection";
+import { publicSiteOrigin } from "@/lib/site-metadata";
 
 export const dashboardPublicationSchema = z.object({
   id: z.string().uuid(),
@@ -133,7 +134,7 @@ export function PublicationList({ invitationId, now }: { invitationId: string; n
           <div className="invitation-card-actions">
             {canView && <Link href={`/w/${publication.slug}`} target="_blank">{t("Xem thiệp")}</Link>}
             <button type="button" onClick={() => {
-              void navigator.clipboard.writeText(`${window.location.origin}/w/${publication.slug}`)
+              void navigator.clipboard.writeText(`${publicSiteOrigin(window.location.origin)}/w/${publication.slug}`)
                 .then(() => setNotice("Đã sao chép liên kết thiệp."), () => setNotice("Không sao chép được liên kết. Hãy thử lại."));
             }}>{t("Sao chép liên kết")}</button>
             {guestAllowed && <Link href={guestUrl}>{t("Quản lý khách mời")}</Link>}

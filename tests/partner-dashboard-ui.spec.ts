@@ -229,6 +229,7 @@ for (const locale of ["vi", "en"] as const) for (const width of [1440, 390]) {
     await page.goto("/partner");
     await page.locator(".partner-quick-actions").getByRole("link", { name: locale === "en" ? "Create an invitation" : "Tạo thiệp", exact: true }).click();
     await expect(page).toHaveURL(/\/partner\/customers$/);
-    await expect(page.locator(".partner-customer-toolbar")).toBeVisible();
+    await expect(page.getByRole("group", { name: locale === "en" ? "Customer source" : "Nguồn khách hàng", exact: true })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: locale === "en" ? "Search by name or phone" : "Tìm tên hoặc số điện thoại", exact: true })).toBeVisible();
   });
 }

@@ -149,6 +149,19 @@ before(() => {
       values ${orders};
       insert into public.invitations(id,owner_id,wedding_slug,status,published_at,published_snapshot)
       values ('${ids.invitation}','${ids.owner}','guest-legacy','published',now(),${json(snapshot("Legacy"))});`);
+    // Production legacy entitlements intentionally have no publication_id.
+    sql(`update public.invitation_publication_entitlements set publication_id=null where publication_id='${ids.legacy}'`);
+    assert.equal(JSON.parse(sql(`select public.get_published_invitation('guest-legacy')`)).plan, "premium");
+    assert.throws(() => sql(trustedSql(`select public.submit_public_wedding_rsvp(
+      'guest-legacy','Regression',true,1,'both','${ids.key}')`)), /Published invitation not found/);
+    sql(`insert into public.invitation_rsvps(invitation_id,publication_id,full_name,attending,attendee_count,guest_side,submission_key)
+      values('${ids.invitation}','${ids.b}','Existing RSVP',true,2,'both','10101010-1010-4010-8010-101010101010')`);
+    const existingRecords = sql("select jsonb_agg(to_jsonb(r) order by id) from public.invitation_rsvps r");
+    execFileSync(pg.psql, ["-X", "-v", "ON_ERROR_STOP=1", "-h", socket, "-p", String(pg.port),
+      "-U", "postgres", "-d", "postgres", "-f",
+      new URL("../supabase/migrations/20261224140000_publication_rsvp_resolution.sql", import.meta.url).pathname],
+    { stdio: "pipe" });
+    assert.equal(sql("select jsonb_agg(to_jsonb(r) order by id) from public.invitation_rsvps r"), existingRecords);
   } catch (error) {
     const log = readFileSync(join(dir, "log"), "utf8");
     execFileSync(pg.ctl, ["-D", join(dir, "data"), "-m", "immediate", "stop"], { stdio: "ignore" });
@@ -177,11 +190,38 @@ test("publication RSVP inserts and idempotency keys stay scoped to the exact pub
   `));
   const result = JSON.parse(sql(`select json_agg(json_build_object(
     'publication_id',publication_id,'full_name',full_name,'event_responses',event_responses
-  ) order by publication_id) from public.invitation_rsvps where publication_id in ('${ids.a}','${ids.b}')`));
+  ) order by publication_id) from public.invitation_rsvps where publication_id in ('${ids.a}','${ids.b}')
+    and submission_key='${ids.key}'`));
   assert.equal(result.length, 2);
   assert.equal(result.find((row) => row.full_name === "Guest A").publication_id, ids.a);
   assert.equal(result.find((row) => row.full_name === "Guest B").publication_id, ids.b);
   assert.deepEqual(result.find((row) => row.full_name === "Guest B").event_responses, []);
+});
+
+test("deployed RSVP RPC signatures remain callable and isolate responses without a publication identifier", () => {
+  sql(trustedSql(`select public.submit_public_wedding_rsvp(
+    'guest-b','Older client',false,0,'both','16161616-1616-4616-8616-161616161616');
+    select public.submit_legacy_wedding_rsvp_with_ceremonies(
+      'guest-a','Older ceremony client',true,2,'both','18181818-1818-4818-8818-181818181818',
+      '[{"eventId":"event-a","attendeeCount":2}]');
+  `));
+  assert.equal(sql(`select publication_id from public.invitation_rsvps
+    where submission_key='16161616-1616-4616-8616-161616161616'`), ids.b);
+  assert.equal(sql(`select publication_id from public.invitation_rsvps
+    where submission_key='18181818-1818-4818-8818-181818181818'`), ids.a);
+  assert.throws(() => sql(`set request.jwt.claim.role='anon'; select public.submit_public_wedding_rsvp(
+    'guest-b','Not trusted',false,0,'both','19191919-1919-4919-8919-191919191919')`), /trusted server boundary/);
+});
+
+test("RSVP uses the legacy public snapshot rather than editable invitation fields", () => {
+  sql(`update public.invitations set status='draft', wedding_slug='changed-draft', published_at=null
+    where id='${ids.invitation}'`);
+  sql(trustedSql(`select public.submit_publication_wedding_rsvp(
+    '${ids.legacy}','guest-legacy','<Mai Anh>',false,0,'both','14141414-1414-4414-8414-141414141414','[]')`));
+  assert.equal(sql(`select full_name from public.invitation_rsvps
+    where submission_key='14141414-1414-4414-8414-141414141414' and publication_id='${ids.legacy}'`), "Mai Anh");
+  assert.throws(() => sql(trustedSql(`select public.submit_publication_wedding_rsvp(
+    '${ids.legacy}','guest-legacy','<>',false,0,'both','15151515-1515-4515-8515-151515151515','[]')`)), /Invalid RSVP/);
 });
 
 test("ceremony configuration is opt-in and selections belong to the exact snapshot", () => {
@@ -214,7 +254,7 @@ test("RSVP rejects manipulated identities, invalid ceremonies, expired, unpaid, 
 });
 
 test("deadline and legacy ceremony selections are enforced without rewriting earlier responses", () => {
-  sql(`update public.invitations set published_snapshot = jsonb_set(published_snapshot,'{theme_configuration,rsvpCeremonySelectionEnabled}','true') where id='${ids.invitation}'`);
+  sql(`update public.invitation_publications set published_snapshot = jsonb_set(published_snapshot,'{theme_configuration,rsvpCeremonySelectionEnabled}','true') where id='${ids.legacy}'`);
   const call = (events) => sql(trustedSql(`select public.submit_legacy_wedding_rsvp_with_ceremonies(
     'guest-legacy','Legacy selection',true,1,'both','35353535-3535-4535-8535-353535353535','${events}'::jsonb)`));
   assert.throws(() => call("[]"), /Invalid ceremony selection/);
@@ -249,7 +289,7 @@ test("guestbook reads and writes stay publication-bound and only expose safe mes
     set published_snapshot = jsonb_set(published_snapshot,'{title}','\"Updated A\"')
     where id='${ids.a}'`);
   assert.equal(sql(`select count(*) from public.invitation_guestbook_entries where publication_id='${ids.a}'`), "1");
-  assert.equal(sql(`select count(*) from public.invitation_rsvps where publication_id='${ids.a}'`), "2");
+  assert.equal(sql(`select count(*) from public.invitation_rsvps where publication_id='${ids.a}'`), "3");
 });
 
 test("public resolver exposes only the safe publication plan and existing publication snapshot", () => {

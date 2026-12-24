@@ -17,6 +17,151 @@ npm run dev
 
 Open http://localhost:3000.
 
+### Official production domain rollout
+
+Set **both** `APP_BASE_URL=https://cardora.vn` and
+`NEXT_PUBLIC_SITE_URL=https://cardora.vn` in **Vercel Production** before building.
+The public value is bundled into browser code; changing it requires a new build.
+Keep existing Supabase/PayOS keys and `CRON_SECRET` unchanged. `.env.example`
+contains placeholders only. Locally set both origins to `http://localhost:3000`.
+For Vercel Preview, omit both overrides to use `VERCEL_URL`, or explicitly set
+both to the approved deployment URL; do not inherit Production values into Preview.
+
+`site-metadata.ts` centralizes SEO, social images, new payment callbacks and
+referrals. Browser invitation/demo shares canonicalize the official/www/legacy
+production origins while retaining local/preview origins. Configured values must
+be origins without credentials, paths, queries or fragments. Sensitive generated
+URLs never use Host/forwarded-host headers. Same-origin API checks remain strict.
+Keep the legacy deployment serving existing URLs; no customer data, slugs,
+snapshots, entitlements or stored payment links are rewritten.
+
+Manual external configuration (no changes are performed automatically):
+
+1. **Vercel:** preserve `cardora.vn` on this project, the existing www-to-apex 308,
+   and `cardora-brown.vercel.app`. Do not force legacy auth/payment callbacks
+   across domains. Prepare Production-only environment values and deploy after
+   approval and database preflight review.
+2. **Supabase Auth → URL Configuration:** set Site URL to `https://cardora.vn`.
+   Allow `https://cardora.vn/auth/callback`, `https://cardora.vn/auth/confirm`,
+   `https://cardora-brown.vercel.app/auth/callback`, and
+   `https://cardora-brown.vercel.app/auth/confirm`. Retain existing necessary local
+   callback URLs and explicitly allow approved preview callbacks, without broad
+   production wildcards. Authentication callbacks intentionally use the initiating
+   browser origin: PKCE verifier and session cookies are domain-scoped. Users may
+   need to sign in again on the official domain; sessions are not transferred.
+3. **Supabase email templates:** preserve token-hash links to `/auth/confirm`.
+   For canonical confirmation use
+   `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`.
+   For recovery use
+   `{{ .RedirectTo }}?token_hash={{ .TokenHash }}&type=recovery`
+   (the recovery RedirectTo has no query). If confirmation must preserve the
+   supplied `next` query, retain the existing correct query-appending template;
+   do not blindly append a second `?`. Review templates before editing and keep
+   old emailed links supported.
+4. **Google OAuth:** keep the exact Supabase project
+   `https://<project-ref>.supabase.co/auth/v1/callback` as the authorized redirect
+   URI, not Cardora's `/auth/callback`. Add `https://cardora.vn` to authorized
+   JavaScript origins where used and `cardora.vn` to consent-screen domains.
+   Update homepage/privacy/terms links to valid official-domain pages; retain
+   legacy entries needed by existing journeys.
+5. **Facebook Login:** keep the exact Supabase provider callback in Valid OAuth
+   Redirect URIs. Add `cardora.vn` to App Domains and set Site URL to
+   `https://cardora.vn/`. Retain required legacy configuration and use valid
+   existing privacy/data-deletion URLs.
+6. **PayOS:** after the approved deployment is reachable, manually switch the
+   webhook to `https://cardora.vn/api/payments/webhook`. Keep signature checks and
+   keys unchanged. New return/cancel URLs use `https://cardora.vn/`; existing
+   pending orders reuse stored provider links without regeneration. Keep the
+   legacy webhook endpoint available for in-flight callbacks.
+
+Deployment order: export/review `scripts/sql/final_production_preflight.sql`;
+obtain approval; prepare callback allowlists and Production environment values;
+deploy; smoke-test; manually switch PayOS webhook; monitor both domains.
+This domain change requires no migration. Both RSVP migrations are already
+effectively present in production and must not be replayed.
+
+Smoke-test www's 308; existing invitations on both domains; RSVP/guestbook;
+photos/music/QR gifts/bilingual mode; email/Google/Facebook login and
+confirmation/recovery on both domains; copied invitation/referral URLs;
+canonical/sitemap/robots and all-template OG images; authorized pending/new
+payment and upgrade flows, webhook replay, and publication-specific fulfillment.
+Do not create production guest/payment test records without authorization.
+
+Rollback restores the prior approved Vercel deployment **and** environment
+values, plus the previous PayOS webhook setting if changed. Retain both domains
+and callback allowlists. Never roll back customer data or rewrite orders.
+Third-party preview caches may need a Facebook/Zalo rescrape where supported.
+
+### Publication-scoped RSVP deployment
+
+Before applying production migrations, compare the repository's migration
+versions with the target project's recorded history:
+
+```sql
+select version from supabase_migrations.schema_migrations order by version;
+```
+
+Apply only missing migrations, in version order, after checking their prerequisites.
+A local filename alone does not establish that a migration is pending remotely.
+Do not deploy until the target project's migration history has been verified.
+If `20270104100000_partner_immediate_withdrawals.sql` is pending, apply its entire
+file in one transaction: its top-level `LOCK TABLE` requires a transaction block.
+Do not alter previously applied migration files.
+
+Apply `supabase/migrations/20261224140000_publication_rsvp_resolution.sql` after
+`20261224100000_rsvp_ceremony_configuration.sql`, before deploying the updated
+application. The migration replaces functions only; it does not rewrite or delete
+RSVP records, publications, entitlements, or payments. Apply the exact file to the
+intended Supabase project with the SQL editor, or using a securely configured
+`PGSERVICE` connection:
+
+```bash
+psql -X -v ON_ERROR_STOP=1 --single-transaction \
+  -f supabase/migrations/20261224140000_publication_rsvp_resolution.sql
+```
+
+RSVP submission resolves the public slug through `get_published_invitation`
+inside the locked publication transaction. An optional publication ID must match
+that slug. Legacy payment entitlements intentionally have a null `publication_id`;
+the public resolver handles them without borrowing entitlements from independent
+publications. Basic plans and disabled RSVP sections remain blocked. Old RSVP RPC
+signatures delegate to the same resolver for compatibility. Only the trusted
+server can invoke submission; anonymous guests use `/api/rsvp`, with existing
+origin checks and rate limits. Dashboard statistics and exports filter the exact
+publication ID. The existing XLSX export remains the default; `format=csv` selects
+a UTF-8 CSV export with the same ownership and publication filters.
+
+The old application can still submit through its original RPC signatures after
+this migration. Until the application update is deployed, it maps the new
+expired, disabled, and deadline error codes to its generic temporary-error message.
+The updated API provides the specific localized errors; neither version bypasses
+publication availability or entitlement validation.
+
+Regression checks:
+
+```bash
+TMPDIR=/tmp node --experimental-strip-types --test \
+  tests/publication-guest-isolation-api.test.mjs \
+  tests/publication-guest-isolation-postgres.test.mjs \
+  tests/rsvp-rate-limit-postgres.test.mjs tests/wedding-rsvp.test.mjs
+npm run typecheck
+npm run build
+```
+
+For the real browser test, use a disposable local Supabase stack migrated through
+the RSVP fix and configure the build and server with that stack's URL and keys.
+Set `CARDORA_RSVP_LOCAL_SUPABASE_WORKDIR` to its CLI workdir, then run
+`npx playwright test tests/rsvp-publication-local.spec.ts`. This test creates local
+Auth accounts and paid fixture records, submits anonymous RSVPs through the public
+page, and reads the correct dashboard and export under the authenticated owner.
+Never run it against production or a shared database.
+
+After deployment, open the affected `/w/dinh-quan-ngoc-anh` URL in an incognito
+window, submit an authorized test RSVP, confirm “Cảm ơn bạn đã gửi lời hồi đáp!”,
+and select that publication in the owner's guest dashboard. Verify the response,
+guest count, and export, and confirm another publication does not include it.
+Existing customers do not need to pay again or republish for this fix.
+
 ### Application and invitation languages
 
 The header's **VI / EN** control selects the application language. Vietnamese is the default; the application preference is saved in `cardora:application-locale` and the `cardora_locale` cookie, without changing routes, slugs, authentication callbacks, or payment return URLs. The shared `ApplicationLocaleProvider` also synchronizes same-origin editor iframes without navigation or recreating the editor.
@@ -25,7 +170,7 @@ Demo, standalone preview, and public invitations have a separate fixed **VI / EN
 
 Central source-to-English dictionaries live in `src/lib/i18n/`; client controls use the locale hooks and server-rendered application pages use the small `<T>` client leaf. Missing entries fall back to the original text, not an automatic translation service. Add explicit entries and render them at the interface boundary when adding new static interface text; do not translate arbitrary user content or change stored validation values.
 
-Site sharing metadata uses bilingual Vietnamese/English copy and the versioned Cardora social image. Set `APP_BASE_URL` to the canonical public HTTP(S) origin before building (or `NEXT_PUBLIC_SITE_URL` if `APP_BASE_URL` is unset); otherwise the production example `https://cardora-brown.vercel.app` is used. Published invitation previews use only active public snapshots and authorized public assets; a template cover is used when a custom cover is unavailable. Their image URL changes with the published snapshot, and image requests recheck public access rather than caching beyond expiration.
+Site sharing metadata uses bilingual Vietnamese/English copy and the versioned Cardora social image. Set `APP_BASE_URL` and `NEXT_PUBLIC_SITE_URL` to `https://cardora.vn` in Production; the official domain is the production fallback. Published invitation previews use only active public snapshots and authorized public assets; a template cover is used when a custom cover is unavailable. Their image URL changes with the published snapshot, and image requests recheck public access rather than caching beyond expiration.
 
 ### Studio Partner foundation (Task 1)
 
@@ -366,7 +511,7 @@ An owner with a published invitation and an active paid entitlement uses **Xuấ
 
 ### Production payment configuration
 
-Before deploying, configure Vercel Production environment variables: `APP_BASE_URL=https://cardora-brown.vercel.app`, `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and a strong `CRON_SECRET`. Only the two `NEXT_PUBLIC_SUPABASE_*` values are public; keep all other credentials server-only. Configure the production Supabase project's authentication URLs, migrations, private buckets and service-role access. Register `https://cardora-brown.vercel.app/api/payments/webhook` in payOS using matching credentials. Set `CRON_SECRET` in Vercel before deployment so Vercel sends the bearer header; redeploy after changing it and monitor the job. Checkout rejects missing credentials and non-HTTPS production `APP_BASE_URL`. Verify the live provider and Supabase setup separately before accepting customer payments; never test against production by creating payment links or mutating production records.
+Before deploying, configure Vercel Production environment variables: `APP_BASE_URL=https://cardora.vn`, `NEXT_PUBLIC_SITE_URL=https://cardora.vn`, `PAYOS_CLIENT_ID`, `PAYOS_API_KEY`, `PAYOS_CHECKSUM_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, and a strong `CRON_SECRET`. The `NEXT_PUBLIC_*` values are public; keep all credentials server-only. Configure the production Supabase project's authentication URLs, schema, private buckets and service-role access. Register `https://cardora.vn/api/payments/webhook` in payOS using matching credentials after the approved deployment. Set `CRON_SECRET` in Vercel before deployment so Vercel sends the bearer header; redeploy after changing it and monitor the job. Checkout rejects missing credentials and non-HTTPS production origins. Verify the live provider and Supabase setup separately before accepting customer payments; never test against production by creating payment links or mutating production records.
 
 ### Google and Facebook sign-in
 

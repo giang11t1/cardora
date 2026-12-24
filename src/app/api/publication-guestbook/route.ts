@@ -15,7 +15,12 @@ const submissionSchema = z.object({
 
 function sameOrigin(request: Request) {
   const origin = request.headers.get("origin");
-  return !!origin && new URL(origin).origin === new URL(request.url).origin;
+  try {
+    const url = new URL(request.url);
+    return !!origin && origin === `${url.protocol}//${request.headers.get("host") ?? url.host}`;
+  } catch {
+    return false;
+  }
 }
 
 function unavailable() {

@@ -122,8 +122,7 @@ test.describe("publication RSVP presentation", () => {
       await form.getByRole("button", { name: "Gửi lời hồi đáp" }).click();
       await expect(form.getByRole("status")).toContainText("Cảm ơn");
       expect(payload?.eventResponses).toBeUndefined();
-      if (slug === "rsvp-disabled") expect(payload?.publicationId).toBe(publicationId);
-      else expect(payload?.publicationId).toBeUndefined();
+      expect(payload?.publicationId).toBe(publicationId);
     });
   }
 });

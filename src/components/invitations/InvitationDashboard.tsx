@@ -18,6 +18,7 @@ import { publicationCover, publicationState, publicationValidity } from "@/lib/i
 import { publicationAllowsGuestManagement } from "@/lib/guest-publication-selection";
 import { PublicationStats } from "./PublicationList";
 import type { PartnerInventory } from "@/lib/partner-customers";
+import { publicSiteOrigin } from "@/lib/site-metadata";
 
 type Invitation = DashboardInvitation;
 type BusinessScope = { links: { invitation_id: string; customer_id: string }[]; customers: { id: string; bride_name: string; groom_name: string }[]; customerId?: string; inventory?: PartnerInventory };
@@ -32,7 +33,7 @@ function CopyPublicationLink({ slug }: { slug: string }) {
     const current = ++sequence.current;
     if (timer.current) clearTimeout(timer.current);
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/w/${slug}`);
+      await navigator.clipboard.writeText(`${publicSiteOrigin(window.location.origin)}/w/${slug}`);
       if (sequence.current === current) setFeedback("success");
     } catch {
       if (sequence.current === current) setFeedback("error");

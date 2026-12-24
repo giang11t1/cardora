@@ -89,15 +89,17 @@ test("active authorization checks current status, own membership and requested r
 });
 
 function uiImports(locale = "vi") {
-  return {
+  const imports = {
     react: React, "react/jsx-runtime": jsxRuntime, "lucide-react": icons, "@/lib/partner": partner,
     "next/link": { default: ({ href, children, ...props }) => React.createElement("a", { href, ...props }, children) },
     "next/navigation": { useRouter: () => ({ replace() {}, refresh() {} }) },
     "@/components/i18n/LocaleProvider": { useAppLocale: () => ({ locale, t: (text) => locale === "en" ? partnerDictionary[text] ?? applicationDictionary[text] ?? text : text }) },
   };
+  imports["./PartnerOnboarding"] = load("../src/components/partner/PartnerOnboarding.tsx", imports);
+  return imports;
 }
 
-test("workspace only shows active navigation and displays pending/rejected/suspended restrictions bilingually", () => {
+test("workspace only links approved partners to their dashboard and displays restrictions bilingually", () => {
   for (const locale of ["vi", "en"]) {
     const { PartnerWorkspace } = load("../src/components/partner/PartnerWorkspace.tsx", uiImports(locale));
     for (const status of ["pending", "active", "rejected", "suspended"]) {
@@ -106,8 +108,12 @@ test("workspace only shows active navigation and displays pending/rejected/suspe
       assert.ok(html.includes(locale === "en" ? partnerDictionary[partner.partnerStatusLabels[status]] : partner.partnerStatusLabels[status]));
       assert.ok(html.includes('/tai-khoan'));
       assert.ok(html.includes('/thiep-cua-toi'));
-      assert.equal(html.includes(`href="#partner-${partnerId}"`), status === "active");
-      assert.equal(html.includes('role="status"'), status !== "active");
+      assert.equal(html.includes('href="/partner"'), status === "active");
+      assert.ok(html.includes('role="status"'));
+      assert.ok(html.includes('aria-current="step"'));
+      assert.ok(html.includes(locale === "en"
+        ? "Your personal account and invitations remain unchanged."
+        : "Tài khoản và thiệp cá nhân của bạn vẫn được giữ nguyên."));
       assert.doesNotMatch(html, /href="\/(?:api\/payments|editor|partner\/(?:customers|payouts|commissions))/);
     }
   }
@@ -126,6 +132,12 @@ test("registration form has accessible required fields, optional website and vis
     assert.match(html, /type="checkbox" required=""/);
     assert.ok(html.includes(locale === "en" ? "Register as a Studio Partner" : "Đăng ký đối tác Studio"));
     assert.ok(html.includes("personal@example.test"));
+    const website = html.match(/<input\b[^>]*name="website"[^>]*>/)?.[0];
+    assert.ok(website);
+    assert.match(website, /type="url"/);
+    assert.match(website, /maxLength="2048"/);
+    assert.doesNotMatch(website, /\brequired\b/);
+    assert.ok(html.includes('aria-current="step"'));
   }
 });
 
@@ -180,7 +192,7 @@ test("protected workspace and registration pages distinguish missing application
 });
 
 test("new partner UI copy has complete English translations", () => {
-  for (const path of ["../src/components/partner/PartnerRegistration.tsx", "../src/components/partner/PartnerWorkspace.tsx", "../src/components/admin/AdminPartners.tsx"]) {
+  for (const path of ["../src/components/partner/PartnerOnboarding.tsx", "../src/components/partner/PartnerRegistration.tsx", "../src/components/partner/PartnerWorkspace.tsx", "../src/components/admin/AdminPartners.tsx"]) {
     const source = readFileSync(new URL(path, import.meta.url), "utf8");
     for (const match of source.matchAll(/(?:\bt\(|\bsetError\(|\bsetNotice\(|new Error\()"(.*?)"/g)) {
       const text = match[1];

@@ -75,7 +75,8 @@ export function AuthForm({ mode, linkError = false, configError = false, oauthEr
         setMessage("Nếu có thể đăng ký email này, hãy kiểm tra hộp thư để xác nhận tài khoản.");
         setPassword(""); setConfirmation("");
       } else if (mode === "forgot") {
-        const { error: authError } = await client.auth.resetPasswordForEmail(email.trim());
+        const confirmationUrl = new URL("/auth/confirm", window.location.origin);
+        const { error: authError } = await client.auth.resetPasswordForEmail(email.trim(), { redirectTo: confirmationUrl.toString() });
         if (authError) { setError("Không thể gửi yêu cầu lúc này. Hãy thử lại sau."); return; }
         setMessage("Nếu email có tài khoản, bạn sẽ nhận được liên kết đặt lại mật khẩu.");
       } else {

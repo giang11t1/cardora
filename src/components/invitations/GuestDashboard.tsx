@@ -6,10 +6,11 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import "@/app/guest-management.css";
 import { useAppLocale } from "@/components/i18n/LocaleProvider";
 import { localeLanguage } from "@/lib/i18n/translate";
+import { publicSiteOrigin } from "@/lib/site-metadata";
 
 type Rsvp = { id: string; full_name: string; attending: boolean; attendee_count: number; guest_side: "bride" | "groom" | "both"; submitted_at: string };
 const subscribeLocation = () => () => {};
-const locationOrigin = () => typeof window === "undefined" ? "" : window.location.origin;
+const locationOrigin = () => typeof window === "undefined" ? "" : publicSiteOrigin(window.location.origin);
 const serverOrigin = () => "";
 export function GuestDashboard({ invitationId, publicationId, publications, title, slug, invitations }: { invitationId: string; publicationId: string | null; publications: { id: string; title: string; slug: string }[]; title: string; slug: string | null; invitations: { id: string; title: string }[] }) {
   const { t, locale } = useAppLocale();

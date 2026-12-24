@@ -39,7 +39,8 @@ function response(body: object, status: number) {
 
 export async function POST(request: Request) {
   const origin = request.headers.get("origin");
-  if (!origin || origin !== new URL(request.url).origin) return response({ error: "Invalid request origin." }, 403);
+  const url = new URL(request.url);
+  if (!origin || origin !== `${url.protocol}//${request.headers.get("host") ?? url.host}`) return response({ error: "Invalid request origin." }, 403);
   if (request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !== "application/json") {
     return response({ error: "Expected a JSON request." }, 415);
   }

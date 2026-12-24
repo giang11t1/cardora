@@ -4,6 +4,7 @@ export const partnerDictionary: Record<string, string> = {
   "Nhận hoa hồng": "Earn commissions",
   "Theo dõi hoa hồng từ các giao dịch đủ điều kiện.": "Track commissions from eligible transactions.",
   "Quản lý thiệp và khách hàng": "Manage invitations and customers",
+  "Quản lý thiệp khách hàng và theo dõi các thiệp giới thiệu trong cùng một nơi.": "Manage customer invitations and track referred invitations in one place.",
   "Tạo thiệp và theo dõi khách hàng trong cùng một nơi.": "Create invitations and manage customers in one place.",
   "Cardora sẽ phản hồi yêu cầu rút tiền trong vòng 48 giờ.": "Cardora will respond to withdrawal requests within 48 hours.",
   "Các bước trở thành đối tác": "Steps to become a partner",

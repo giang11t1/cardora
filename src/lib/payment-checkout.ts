@@ -13,6 +13,7 @@ import { vietQrAccountNumber } from "@/lib/payment-vietqr";
 import { paymentTransferDetailsSchema } from "@/lib/payment-transfer-details";
 import { paymentBankName } from "@/lib/payment-bank";
 import { canAccessInvitation } from "@/lib/partner-invitation-access";
+import { configuredSiteOrigin } from "@/lib/site-metadata";
 
 const claimSchema = z.object({
   order_id: z.string().uuid(),
@@ -35,7 +36,7 @@ function payosContext() {
   let baseUrl: URL;
   let provider: ReturnType<typeof payosClient>;
   try {
-    baseUrl = new URL(process.env.APP_BASE_URL ?? "");
+    baseUrl = new URL(configuredSiteOrigin());
     if (!["http:", "https:"].includes(baseUrl.protocol) || (process.env.NODE_ENV === "production" && baseUrl.protocol !== "https:")
       || baseUrl.username || baseUrl.password
       || (baseUrl.hostname !== "[::1]" && !/^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/i.test(baseUrl.hostname))) {

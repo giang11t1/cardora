@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createTestOrderCode, TEST_PAYMENT_AMOUNT, testPaymentToken, verifyTestPaymentToken } from "../src/lib/payment-test-token.ts";
+import { configuredSiteOrigin } from "../src/lib/site-metadata.ts";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
@@ -12,6 +13,7 @@ function load(path, imports, env) {
   }).outputText;
   const loadedModule = { exports: {} };
   vm.runInThisContext(`(function(require,module,exports,process){${code}\n})`)((name) => {
+    if (name === "@/lib/site-metadata") return { configuredSiteOrigin };
     if (Object.hasOwn(imports, name)) return imports[name];
     throw new Error(`Unexpected dependency ${name}`);
   }, loadedModule, loadedModule.exports, { env });

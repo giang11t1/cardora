@@ -5,6 +5,7 @@ import type { z } from "zod";
 import { getTemplate, templates } from "@/lib/catalog";
 import { invitationAdminListSchema, invitationSourceLabels, paidState, type AdminInvitation } from "@/lib/admin-invitations";
 import { formatPaymentAmount, formatPaymentDate, planLabels } from "@/lib/payment-history";
+import { publicSiteOrigin } from "@/lib/site-metadata";
 
 type Data = z.infer<typeof invitationAdminListSchema>;
 function Drawer({ item, close }: { item: AdminInvitation; close: () => void }) {
@@ -47,7 +48,7 @@ function Drawer({ item, close }: { item: AdminInvitation; close: () => void }) {
       <div><dt>Quyền trả phí</dt><dd>{paidState(item, Date.now()) === "active" ? "Còn hạn" : paidState(item, Date.now()) === "expired" ? "Hết hạn" : paidState(item, Date.now()) === "revoked" ? "Đã thu hồi" : "Không áp dụng"}</dd></div>
       <div><dt>Ngày tạo</dt><dd>{formatPaymentDate(item.createdAt)}</dd></div><div><dt>Ngày xuất bản</dt><dd>{item.publishedAt ? formatPaymentDate(item.publishedAt) : "Chưa xuất bản"}</dd></div><div><dt>Hết hạn</dt><dd>{item.expiresAt ? formatPaymentDate(item.expiresAt) : "Không áp dụng"}</dd></div>
     </dl>
-    {loading ? <p role="status">Đang kiểm tra đường dẫn công khai…</p> : error ? <div role="alert">{error} <button type="button" onClick={() => setRetry((value) => value + 1)}>Thử lại</button></div> : path ? <div><p>{typeof window !== "undefined" ? `${window.location.origin}${path}` : path}</p><a href={path} target="_blank" rel="noreferrer">Mở thiệp</a>{" "}<button type="button" onClick={() => { setCopyError(""); void navigator.clipboard.writeText(`${window.location.origin}${path}`).catch(() => setCopyError("Không thể sao chép đường dẫn.")); }}>Sao chép liên kết</button>{copyError && <p role="alert">{copyError}</p>}</div> : <p>Thiệp hiện không truy cập công khai.</p>}
+    {loading ? <p role="status">Đang kiểm tra đường dẫn công khai…</p> : error ? <div role="alert">{error} <button type="button" onClick={() => setRetry((value) => value + 1)}>Thử lại</button></div> : path ? <div><p>{typeof window !== "undefined" ? `${publicSiteOrigin(window.location.origin)}${path}` : path}</p><a href={path} target="_blank" rel="noreferrer">Mở thiệp</a>{" "}<button type="button" onClick={() => { setCopyError(""); void navigator.clipboard.writeText(`${publicSiteOrigin(window.location.origin)}${path}`).catch(() => setCopyError("Không thể sao chép đường dẫn.")); }}>Sao chép liên kết</button>{copyError && <p role="alert">{copyError}</p>}</div> : <p>Thiệp hiện không truy cập công khai.</p>}
     <button type="button" onClick={close}>Đóng</button>
   </dialog>;
 }

@@ -10,11 +10,13 @@ import { TemplateCollection } from "@/components/template-collection";
 import { Suspense } from "react";
 import { DetailPrice, DetailThemeProvider, DetailThemeSwatches } from "@/components/templates/template-theme";
 import { T } from "@/components/i18n/LocaleProvider";
+import { siteOrigin } from "@/lib/site-metadata";
 
 export function generateStaticParams() { return templates.map(({ slug }) => ({ slug })); }
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const template = getTemplate((await params).slug);
-  return { title: template ? `Mẫu cưới ${template.name}` : "Không tìm thấy mẫu" };
+  return { title: template ? `Mẫu cưới ${template.name}` : "Không tìm thấy mẫu",
+    ...(template ? { alternates: { canonical: `${siteOrigin}/templates/${template.slug}` }, openGraph: { url: `${siteOrigin}/templates/${template.slug}` } } : {}) };
 }
 async function TemplateDetailContent({ params }: { params: Promise<{ slug: string }> }) {
   const template = getTemplate((await params).slug);

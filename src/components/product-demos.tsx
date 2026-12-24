@@ -10,6 +10,7 @@ import { minimumPlanForFeature } from "@/lib/payment-plans";
 import { publishingPackages } from "@/config/publishing-packages";
 import { T, useAppLocale } from "@/components/i18n/LocaleProvider";
 import { localeLanguage } from "@/lib/i18n/translate";
+import { publicSiteOrigin } from "@/lib/site-metadata";
 
 const CanvasEditor = dynamic(() => import("./atelier/canvas-editor").then((module) => module.CanvasEditor), { loading: () => <div className="atelier-loading" role="status"><T text="Đang mở bàn thiết kế…" /></div> });
 const exampleResponses: RsvpEntry[] = [
@@ -28,7 +29,7 @@ export function GuestInvitationDemonstration() {
   const demoPath = "/demo/dear-love";
   async function copyLink() {
     try {
-      await navigator.clipboard.writeText(new URL(demoPath, window.location.origin).href);
+      await navigator.clipboard.writeText(new URL(demoPath, publicSiteOrigin(window.location.origin)).href);
       setFeedback("Đã sao chép đường link demo.");
     } catch {
       setFeedback("Không sao chép được. Hãy mở thiệp demo và sao chép địa chỉ trên trình duyệt.");
@@ -40,7 +41,7 @@ export function GuestInvitationDemonstration() {
       return;
     }
     try {
-      await navigator.share({ title: t("Thiệp cưới Cardora"), url: new URL(demoPath, window.location.origin).href });
+      await navigator.share({ title: t("Thiệp cưới Cardora"), url: new URL(demoPath, publicSiteOrigin(window.location.origin)).href });
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError")) setFeedback("Không thể chia sẻ. Hãy sao chép đường link để gửi qua ứng dụng nhắn tin.");
     }

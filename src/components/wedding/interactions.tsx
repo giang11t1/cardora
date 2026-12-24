@@ -45,12 +45,14 @@ const serverPublishedPathSlug = () => "";
 
 export function RsvpForm({ data, storageKey }: { data: WeddingData; storageKey: string }) {
   const { t, locale } = useInvitationLocale();
-  const { publicationId, independentPublication } = usePublicationGuestIdentity();
+  const { publicationId } = usePublicationGuestIdentity();
   const publishedSlug = useSyncExternalStore(subscribeLocation, publishedPathSlug, serverPublishedPathSlug);
   const storage = useDemoStorage(`${storageKey}:rsvp:v2`, localRsvpRecordsSchema, emptyRsvps);
   const [attending, setAttending] = useState(true);
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
+  const processing = useRef(false);
   const submissionKey = useRef("");
   const maxGuests = Math.min(100, Math.max(1, data.rsvp.maxGuests));
   const ceremonySelectionEnabled = data.rsvp.ceremonySelectionEnabled === true;
@@ -59,7 +61,7 @@ export function RsvpForm({ data, storageKey }: { data: WeddingData; storageKey: 
     {!publishedSlug && <InvitationText as="p" textId="rsvp.disclaimer" className="demo-disclaimer">Phản hồi thử nghiệm chỉ được lưu trên thiết bị này.</InvitationText>}
     <form className="wedding-form" onSubmit={async (event) => {
       event.preventDefault();
-      if (busy) return;
+      if (processing.current || submitted) return;
       setStatus("");
       const form = event.currentTarget;
       const values = new FormData(form);
@@ -77,6 +79,7 @@ export function RsvpForm({ data, storageKey }: { data: WeddingData; storageKey: 
         setStatus("Chọn ít nhất một buổi lễ.");
         return;
       }
+      processing.current = true;
       setBusy(true);
       try {
         if (publishedSlug) {
@@ -88,14 +91,14 @@ export function RsvpForm({ data, storageKey }: { data: WeddingData; storageKey: 
               slug: publishedSlug,
               ...response.data,
               submissionKey: submissionKey.current,
-              ...(independentPublication && publicationId ? { publicationId } : {}),
+              ...(publicationId ? { publicationId } : {}),
               ...(ceremonySelectionEnabled ? { eventResponses: selectedEventIds.map((eventId) => ({ eventId, attendeeCount: response.data.attendeeCount })) } : {}),
             }),
           });
           const payload = await result.json();
           if (!result.ok) throw new Error(payload.error ?? "Không thể gửi phản hồi.");
-          setStatus("Cảm ơn bạn đã gửi phản hồi. Cô dâu chú rể đã nhận được lời hồi đáp của bạn!");
-          submissionKey.current = "";
+          setStatus("Cảm ơn bạn đã gửi lời hồi đáp!");
+          setSubmitted(true);
         } else {
           if (storage.readError) throw new Error("Không thể lưu phản hồi thử nghiệm trên thiết bị này.");
           const record: LocalRsvpRecord = { id: crypto.randomUUID(), ...response.data, submittedAt: new Date().toISOString(), ...(ceremonySelectionEnabled ? { eventResponses: selectedEventIds.map((eventId) => ({ eventId, attendeeCount: response.data.attendeeCount })) } : {}) };
@@ -106,7 +109,7 @@ export function RsvpForm({ data, storageKey }: { data: WeddingData; storageKey: 
         setAttending(true);
       } catch (failure) {
         setStatus(failure instanceof Error ? failure.message : "Không thể gửi phản hồi.");
-      } finally { setBusy(false); }
+      } finally { processing.current = false; setBusy(false); }
     }}>
       <label><InvitationText textId="rsvp.label.name">Họ và tên</InvitationText><input name="fullName" required maxLength={150} autoComplete="name" placeholder={t("Bạn tên là…")} /></label>
       <label><T text="Phản hồi" /><select value={attending ? "yes" : "no"} onChange={(event) => setAttending(event.target.value === "yes")}><option value="yes">{t("Tôi sẽ tham dự")}</option><option value="no">{t("Tôi không thể tham dự")}</option></select></label>
@@ -119,7 +122,7 @@ export function RsvpForm({ data, storageKey }: { data: WeddingData; storageKey: 
         </label>)}
       </fieldset>}
       <label><T text="Khách mời của" /><select name="guestSide" defaultValue="both"><option value="both">{t("Cả hai")}</option><option value="bride">{t("Cô dâu")}</option><option value="groom">{t("Chú rể")}</option></select></label>
-      <button className="button wedding-button" disabled={busy} type="submit">{busy ? <LoaderCircle className="spin" size={17} /> : <Send size={17} />}{busy ? t("Đang gửi…") : <InvitationText textId="rsvp.submit">Gửi lời hồi đáp</InvitationText>}</button>
+      <button className="button wedding-button" disabled={busy || submitted} type="submit">{busy ? <LoaderCircle className="spin" size={17} /> : <Send size={17} />}{busy ? t("Đang gửi…") : <InvitationText textId="rsvp.submit">Gửi lời hồi đáp</InvitationText>}</button>
       <p className="form-hint"><InvitationText textId="rsvp.deadline-label">Vui lòng xác nhận trước</InvitationText> <InvitationText textId="rsvp.deadline" binding="rsvp:deadline" generated>{formatWeddingDate(data.rsvp.deadline, { timeZone: data.presentation?.calendarSettings.timezone ?? "Asia/Ho_Chi_Minh" }, locale)}</InvitationText>.</p>
     </form>
     {status && <p className={status.startsWith("Đã") || status.startsWith("Cảm ơn") ? "form-success" : "form-error"} role="status">{status === "__limit__" ? locale === "en" ? `This invitation allows up to ${maxGuests} guests.` : `Thiệp giới hạn tối đa ${maxGuests} người tham dự.` : t(status)}</p>}

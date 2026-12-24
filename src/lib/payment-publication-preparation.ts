@@ -8,6 +8,7 @@ import { serverSupabase } from "@/lib/supabase/server";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { payosClient } from "@/lib/payos";
 import { canAccessInvitation } from "@/lib/partner-invitation-access";
+import { configuredSiteOrigin } from "@/lib/site-metadata";
 
 export class PublicationPaymentPreparationError extends Error {
   constructor(
@@ -21,7 +22,7 @@ export class PublicationPaymentPreparationError extends Error {
 
 function validateCheckoutConfiguration() {
   try {
-    const url = new URL(process.env.APP_BASE_URL ?? "");
+    const url = new URL(configuredSiteOrigin());
     const validHost = url.hostname === "[::1]"
       || /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/i.test(url.hostname);
     if (!["http:", "https:"].includes(url.protocol)

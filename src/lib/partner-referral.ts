@@ -3,12 +3,13 @@ import { z } from "zod";
 import { NextResponse, type NextRequest } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { adminSupabase } from "@/lib/supabase/admin";
+import { configuredSiteOrigin } from "@/lib/site-metadata";
 
 export const referralCookie = "cardora_referral";
 const uuid = z.string().uuid();
 const visitSchema = z.object({ token: uuid, expiresAt: z.string().datetime({ offset: true }) });
 export function configuredPublicBaseUrl(): URL {
-  const url = new URL(process.env.APP_BASE_URL ?? "");
+  const url = new URL(configuredSiteOrigin());
   if (!["http:", "https:"].includes(url.protocol) || url.username || url.password
     || (process.env.NODE_ENV === "production" && url.protocol !== "https:")) throw new Error("Public application URL is not configured.");
   return url;

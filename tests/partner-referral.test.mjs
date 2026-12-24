@@ -11,7 +11,7 @@ function load(path, imports, env = {}) {
   const code = ts.transpileModule(readFileSync(path, "utf8"), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const loadedModule = { exports: {} };
   vm.runInNewContext(`(function(require,module,exports,process){${code}})`, { console, Response, Request, URL, TextEncoder, Date })(
-    (name) => { if (name === "server-only") return {}; if (name in imports) return imports[name]; throw new Error(name); },
+    (name) => { if (name === "server-only") return {}; if (name === "@/lib/site-metadata") return load("src/lib/site-metadata.ts", {}, env); if (name in imports) return imports[name]; throw new Error(name); },
     loadedModule, loadedModule.exports, { env });
   return loadedModule.exports;
 }
@@ -21,7 +21,7 @@ function tracking({ result = { token, expiresAt: "2030-01-01T00:00:00Z" }, error
   const helper = load("src/lib/partner-referral.ts", {
     zod: { z }, "next/server": { NextResponse: { json: (data, init) => Response.json(data, init) } },
     "@/lib/supabase/admin": { adminSupabase: () => configured ? admin : null },
-  }, { NODE_ENV: "production", APP_BASE_URL: "https://cardora.test/subpath" });
+  }, { NODE_ENV: "production", APP_BASE_URL: "https://cardora.test" });
   const response = { headers: new Headers(), cookies: { set: (...args) => cookies.push(args), delete: (name) => cookies.push(["delete", name]) } };
   const session = { auth: { getUser: async () => ({ data: { user }, error: null }) } };
   const request = (path, cookie) => ({ nextUrl: new URL(`https://cardora.test${path}`), cookies: { get: () => cookie ? { value: cookie } : undefined } });

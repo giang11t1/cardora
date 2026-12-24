@@ -1,17 +1,17 @@
 import { payosClient } from "@/lib/payos";
 import { authorizePaymentTest } from "@/lib/payment-test-server";
 import { createTestOrderCode, TEST_PAYMENT_AMOUNT, testPaymentToken } from "@/lib/payment-test-token";
+import { configuredSiteOrigin } from "@/lib/site-metadata";
 
 export async function POST(request: Request) {
   const authorization = await authorizePaymentTest(request);
   if (authorization.error) return authorization.error;
 
   const checksumKey = process.env.PAYOS_CHECKSUM_KEY;
-  const baseUrl = process.env.APP_BASE_URL;
   let returnUrl: URL;
   try {
-    if (!baseUrl || !checksumKey) throw new Error("Missing payment configuration.");
-    returnUrl = new URL("/payment-test", baseUrl);
+    if (!checksumKey) throw new Error("Missing payment configuration.");
+    returnUrl = new URL("/payment-test", configuredSiteOrigin());
     if (!["http:", "https:"].includes(returnUrl.protocol) || returnUrl.username || returnUrl.password) throw new Error("Invalid application URL.");
   } catch {
     return Response.json({ error: "Payment service is not configured." }, { status: 503 });

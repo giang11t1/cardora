@@ -10,6 +10,13 @@ import { templates } from "@/lib/catalog";
 import { TemplatePreviewTrigger } from "@/components/templates/TemplatePreviewProvider";
 import { HeroMotion } from "@/components/hero-motion";
 import { T } from "@/components/i18n/LocaleProvider";
+import type { Metadata } from "next";
+import { siteOrigin } from "@/lib/site-metadata";
+
+export const metadata: Metadata = {
+  alternates: { canonical: siteOrigin },
+  openGraph: { url: siteOrigin },
+};
 
 const features = [
   { icon: Smartphone, title: "Đẹp trong lòng bàn tay", text: "Lời mời được chăm chút từ màn hình điện thoại đến máy tính." },

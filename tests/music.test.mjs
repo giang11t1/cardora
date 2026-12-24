@@ -47,14 +47,16 @@ test("the registry preserves original WAV licensing and registers all seven supp
   assert.equal(new Set(musicCategories.map((item) => item.label)).size, 12);
 });
 
-test("all nine sample defaults select demo music without overwriting legacy or customer settings", () => {
+test("all registered template defaults select demo music without overwriting legacy or customer settings", () => {
   const expectedFiles = {
     "hy-su": "Beautiful-In-White.mp3", "love-letter": "i-do.mp3",
     "dear-love": "cham-em-mot-doi.mp3", "our-film": "love-paradise.mp3",
     "just-married": "ngay-dau-tien.mp3", "the-vow": "ta-la-cua-nhau.mp3",
     "secret-garden": "When-You-Tell-Me-That-You-Love-Me.mp3",
     amour: "Beautiful-In-White.mp3", "the-eternity": "love-paradise.mp3",
+    "moonlit-garden": "ngay-chung-doi.wav",
   };
+  assert.deepEqual(Object.keys(expectedFiles).sort(), templates.map(({ slug }) => slug).sort());
   for (const template of templates) {
     const defaults = defaultPresentation(template.slug);
     assert.equal(defaults.music.enabled, true);

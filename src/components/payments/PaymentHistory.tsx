@@ -14,6 +14,7 @@ import {
   type PaymentHistoryItem,
 } from "@/lib/payment-history";
 import type { z } from "zod";
+import { publicSiteOrigin } from "@/lib/site-metadata";
 
 type History = z.infer<typeof paymentHistorySchema>;
 type Status = "all" | PaymentHistoryItem["status"];
@@ -72,7 +73,7 @@ function Details({ item, onClose, onRetry, retrying, recoveryError }: { item: Pa
         {item.publicPath && <div><dt>{t("Đường dẫn thiệp")}</dt><dd><a href={item.publicPath} target="_blank" rel="noreferrer">{item.publicPath}</a></dd></div>}
       </dl>
     </div>
-    {item.publicPath && <div className="payment-details-actions"><a href={item.publicPath} target="_blank" rel="noreferrer">{t("Xem thiệp")}</a>{" · "}<button type="button" onClick={async () => { try { await navigator.clipboard.writeText(new URL(item.publicPath!, window.location.origin).href); setCopyStatus("Đã sao chép liên kết thiệp."); } catch { setCopyStatus("Không sao chép được liên kết. Hãy thử lại."); } }}>{t("Sao chép liên kết")}</button></div>}
+    {item.publicPath && <div className="payment-details-actions"><a href={item.publicPath} target="_blank" rel="noreferrer">{t("Xem thiệp")}</a>{" · "}<button type="button" onClick={async () => { try { await navigator.clipboard.writeText(new URL(item.publicPath!, publicSiteOrigin(window.location.origin)).href); setCopyStatus("Đã sao chép liên kết thiệp."); } catch { setCopyStatus("Không sao chép được liên kết. Hãy thử lại."); } }}>{t("Sao chép liên kết")}</button></div>}
     {item.status === "pending" && item.invitationId && item.invitationStatus && <p><a href={`/editor/cloud/${item.invitationId}?publish=1`}>{t("Tiếp tục thanh toán")}</a></p>}
     {item.status === "paid" && ["pending", "failed"].includes(publicationStatus) && item.orderId && <button type="button" disabled={retrying} onClick={onRetry}>{t(retrying ? "Đang kiểm tra…" : "Thử xuất bản lại")}</button>}
     {recoveryError && <p role="alert">{t(recoveryError)}</p>}

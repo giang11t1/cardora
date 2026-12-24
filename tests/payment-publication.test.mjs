@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import { isValidWeddingSlug } from "../src/lib/wedding-slug.ts";
+import { publicSiteOrigin } from "../src/lib/site-metadata.ts";
 
 function harness(navigator = {}) {
   const code = ts.transpileModule(readFileSync(new URL("../src/lib/payment-publication.ts", import.meta.url), "utf8"), {
@@ -13,6 +14,7 @@ function harness(navigator = {}) {
   const context = vm.createContext({ navigator, URL });
   vm.runInContext(`(function(require,module,exports){${code}\n})`, context)((name) => {
     if (name === "@/lib/wedding-slug") return { isValidWeddingSlug };
+    if (name === "@/lib/site-metadata") return { publicSiteOrigin };
     throw new Error(name);
   }, module, module.exports);
   return module.exports;
@@ -36,4 +38,11 @@ test("native share and clipboard fallback use the confirmed URL", async () => {
   assert.equal(await harness({ clipboard: { writeText: async (value) => calls.push(value) } }).sharePublishedInvitation(url), "copied");
   assert.deepEqual(calls, [url, url]);
   await assert.rejects(harness({ share: async () => { throw new Error("cancel"); } }).sharePublishedInvitation(url));
+});
+
+test("legacy and official invitations preserve slugs while generating canonical share links", () => {
+  const { publishedInvitationUrl: url } = harness();
+  for (const origin of ["https://cardora.vn", "https://cardora-brown.vercel.app", "https://www.cardora.vn"]) {
+    assert.equal(url("dinh-quan-ngoc-anh", "/w/dinh-quan-ngoc-anh", origin), "https://cardora.vn/w/dinh-quan-ngoc-anh");
+  }
 });

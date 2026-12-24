@@ -159,6 +159,9 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
   const [mediaIdentity, setMediaIdentity] = useState<{ id: string; ownerId: string } | "loading" | "none" | "error">(cloud ?? "loading");
   const [mediaCheckRevision, setMediaCheckRevision] = useState(0);
   const [mediaResult, setMediaResult] = useState<{ key: string; status: "local" | "pending" | "error" | null } | null>(null);
+  const [dismissedMediaError, setDismissedMediaError] = useState<string | null>(null);
+  const [syncFailure, setSyncFailure] = useState<{ key: string; message: string } | null>(null);
+  const [retryingSync, setRetryingSync] = useState(false);
   const mediaKeys = JSON.stringify(editorLocalAssets([wedding, draft.value, artwork.value, overrides.value, presentation.value]));
   const mediaCheckKey = JSON.stringify([mediaKeys, mediaIdentity, mediaCheckRevision]);
   useEffect(() => {
@@ -192,6 +195,11 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     });
     return () => { active = false; };
   }, [mediaKeys, mediaIdentity, mediaCheckKey]);
+  useEffect(() => {
+    if (mediaResult?.key !== mediaCheckKey || (mediaResult.status !== "local" && mediaResult.status !== "pending") || typeof mediaIdentity !== "object") return;
+    const timer = window.setTimeout(() => setMediaCheckRevision((value) => value + 1), mediaResult.status === "pending" ? 5000 : 30000);
+    return () => window.clearTimeout(timer);
+  }, [mediaResult, mediaCheckKey, mediaIdentity]);
   const markChanged = () => { changeVersion.current++; setLocalChangeCount(changeVersion.current); setSaveStatus((status) => status === "saved" ? "unsynced" : status); };
   useEffect(() => {
     const changed = () => { changeVersion.current++; setLocalChangeCount(changeVersion.current); setSaveStatus((status) => status === "saved" ? "unsynced" : status); };
@@ -474,6 +482,27 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     if (!projectName.save(name)) { setNotice("Không lưu được tên thiệp. Kiểm tra bộ nhớ trình duyệt."); return false; }
     setName(null); setNotice("Đã lưu tên thiệp trên thiết bị."); return true;
   };
+  const missingSourceAssets = async (keys: string[], client: ReturnType<typeof browserSupabase>, savedIdentity?: CloudIdentity) => {
+    const images = keys.some((key) => key.startsWith("local-image:")) ? new Set(await localImageRepository.list()) : new Set<string>();
+    const missing: string[] = [];
+    for (const key of keys) {
+      if (key.startsWith("local-image:") ? !images.has(key) : !(await localMusicRepository.get(key))) missing.push(key);
+    }
+    if (!missing.length || !client || !savedIdentity) return missing;
+    const available = new Set<string>();
+    for (let offset = 0; offset < missing.length; offset += 40) {
+      const { data, error } = await client.from("invitation_asset_identities").select("asset_key,status,verified_at,object_name")
+        .eq("owner_id", savedIdentity.ownerId).eq("invitation_id", savedIdentity.id).in("asset_key", missing.slice(offset, offset + 40));
+      if (error || !Array.isArray(data)) throw new Error("Không kiểm tra được tệp của thiệp. Hãy thử lưu lại.", { cause: error });
+      for (const row of data) {
+        if (!missing.includes(row.asset_key) || row.status !== "ready" || !row.verified_at || typeof row.object_name !== "string") continue;
+        const info = await client.storage.from("invitation-assets").info(row.object_name);
+        if (info.error && String(info.error.status) !== "404" && String(info.error.statusCode) !== "404") throw new Error("Không kiểm tra được tệp đã đồng bộ. Hãy thử lại.", { cause: info.error });
+        if (!info.error && info.data) available.add(row.asset_key);
+      }
+    }
+    return missing.filter((key) => !available.has(key));
+  };
   const performSaveInvitation = async (forPublishing = false) => {
     saving.current = true;
     setSaveStatus(forPublishing && publishingInFlight.current ? "publishing" : "saving");
@@ -504,9 +533,11 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
       const title = nameSchema.parse(name ?? projectName.value);
       const savedVersion = changeVersion.current;
       const client = browserSupabase();
+      const assetKeys = editorLocalAssets([content, theme]);
       if (!client) {
+        const missing = await missingSourceAssets(assetKeys, null);
         setSaveStatus("local");
-        setNotice("Các thiết lập được lưu trên thiết bị.");
+        setNotice(missing.length ? "Bản nháp đã lưu, nhưng thiếu ảnh hoặc nhạc. Hãy mở trên thiết bị có tệp gốc hoặc tải lại trước khi xuất bản." : "Các thiết lập được lưu trên thiết bị.");
         if (forPublishing) throw new Error("Hãy đăng nhập và lưu thiệp vào tài khoản trước khi xuất bản.");
         return false;
       }
@@ -514,8 +545,9 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
       if (!user) {
         if (authError && authError.name !== "AuthSessionMissingError") throw new Error("Không kiểm tra được tài khoản. Bản nháp vẫn lưu trên thiết bị.");
         if (cloud) throw new Error("Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại để lưu vào tài khoản.");
+        const missing = await missingSourceAssets(assetKeys, null);
         setSaveStatus("local");
-        setNotice("Các thiết lập được lưu trên thiết bị.");
+        setNotice(missing.length ? "Bản nháp đã lưu, nhưng thiếu ảnh hoặc nhạc. Hãy mở trên thiết bị có tệp gốc hoặc tải lại trước khi xuất bản." : "Các thiết lập được lưu trên thiết bị.");
         if (forPublishing) throw new Error("Hãy đăng nhập và lưu thiệp vào tài khoản trước khi xuất bản.");
         return false;
       }
@@ -529,6 +561,8 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
           identity.current = parsed;
         }
       }
+      const missingAssets = await missingSourceAssets(assetKeys, client, identity.current);
+      if (forPublishing && missingAssets.length) throw new Error("Thiếu ảnh hoặc nhạc. Hãy mở trên thiết bị có tệp gốc hoặc tải lại trước khi xuất bản.");
       const record = { template_id: template.slug, title, content, theme_configuration: theme,
         ...(!forPublishing ? { explicitly_saved: true } : {}) };
       if (identity.current?.updatedAt === "") {
@@ -574,7 +608,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
       setSaveConflict(false);
       await refreshPublication(result.data.id);
       if (!publishingInFlight.current) setSaveStatus(changed ? "unsynced" : "saved");
-      setNotice(changed ? "Đã lưu phiên bản trước; thiệp vừa thay đổi, hãy lưu lại." : "Đã lưu vào tài khoản.");
+      setNotice(missingAssets.length ? "Bản nháp đã lưu, nhưng thiếu ảnh hoặc nhạc. Hãy mở trên thiết bị có tệp gốc hoặc tải lại trước khi xuất bản." : changed ? "Đã lưu phiên bản trước; thiệp vừa thay đổi, hãy lưu lại." : "Đã lưu vào tài khoản.");
       if (changed && forPublishing) throw new Error("Thiệp vừa thay đổi trong lúc lưu. Hãy lưu lại rồi thử xuất bản.");
       return changed ? false : { ...identity.current };
     } catch (failure) {
@@ -637,21 +671,56 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     findAssets(row.content);
     findAssets(row.theme_configuration);
     try {
+      const localImages = [...localAssets].some((id) => id.startsWith("local-image:"))
+        ? new Set(await localImageRepository.list()) : new Set<string>();
       for (const assetId of localAssets) {
         if (assetId.startsWith("local-image:")) {
+          if (!localImages.has(assetId)) {
+            pathMap[assetId] = await verifiedRemoteAsset(client, identityValue, assetId);
+            continue;
+          }
           const blob = await localImageRepository.read(assetId);
           pathMap[assetId] = await uploadInvitationImage(client, identityValue.ownerId, identityValue.id, assetId, blob, {
             onProgress: (percent) => setNotice(`Đang tải ảnh lên... ${Object.keys(pathMap).length}/${localAssets.size} ảnh/tệp hoàn tất · ${percent}% ảnh hiện tại`),
           });
         } else {
           const local = await localMusicRepository.get(assetId);
-          if (!local) throw new Error("Không tìm thấy nhạc tải lên trên thiết bị này.");
+          if (!local) {
+            pathMap[assetId] = await verifiedRemoteAsset(client, identityValue, assetId);
+            continue;
+          }
           if (local.track.rightsConfirmed !== true && local.track.license !== "Người tải lên xác nhận có quyền sử dụng") throw new Error("Hãy xác nhận quyền sử dụng và tải lại tệp nhạc.");
           pathMap[assetId] = await uploadInvitationMusic(client, identityValue.ownerId, identityValue.id, assetId, local.blob);
         }
       }
+      setSyncFailure(null);
+    } catch (failure) {
+      setNotice("");
+      setSyncFailure({ key: mediaKeys, message: failure instanceof Error ? failure.message : "Không đồng bộ được ảnh hoặc nhạc. Hãy thử lại." });
+      throw failure;
     } finally { setMediaCheckRevision((value) => value + 1); }
     return { invitationId: identityValue.id, assetMap: pathMap };
+  };
+  const verifiedRemoteAsset = async (client: NonNullable<ReturnType<typeof browserSupabase>>, savedIdentity: CloudIdentity, assetId: string) => {
+    const { data, error } = await client.from("invitation_asset_identities").select("object_name,status,verified_at")
+      .eq("owner_id", savedIdentity.ownerId).eq("invitation_id", savedIdentity.id).eq("asset_key", assetId).maybeSingle();
+    if (error) throw new Error("Không kiểm tra được tệp đã đồng bộ. Hãy thử lại.", { cause: error });
+    if (!data || data.status !== "ready" || !data.verified_at || typeof data.object_name !== "string") throw new Error("Thiếu ảnh hoặc nhạc. Hãy mở trên thiết bị có tệp gốc hoặc tải lại trước khi xuất bản.");
+    const info = await client.storage.from("invitation-assets").info(data.object_name);
+    if (info.error && String(info.error.status) !== "404" && String(info.error.statusCode) !== "404") throw new Error("Không kiểm tra được tệp đã đồng bộ. Hãy thử lại.", { cause: info.error });
+    if (info.error || !info.data) throw new Error("Thiếu ảnh hoặc nhạc. Hãy mở trên thiết bị có tệp gốc hoặc tải lại trước khi xuất bản.");
+    return data.object_name;
+  };
+  const retryAssetSync = async () => {
+    if (retryingSync || publishingInFlight.current || activeSave.current || !identity.current) return;
+    setRetryingSync(true);
+    try {
+      await uploadSavedInvitationAssets(identity.current.updatedAt);
+      setNotice("Đã đồng bộ ảnh và nhạc của bản nháp đã lưu.");
+    } catch (error) {
+      setNotice("");
+      setSyncFailure({ key: mediaKeys, message: error instanceof Error ? error.message : "Không đồng bộ được ảnh hoặc nhạc. Hãy thử lại." });
+    } finally { setRetryingSync(false); }
   };
   const checkoutInvitation = async (plan: PaymentPlanKey, slug: string, onStage: (stage: CheckoutStage) => void, resumeOnly = false, bilingual = false) => {
     if (!resumeOnly) {
@@ -852,6 +921,8 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
         router.push(publishLoginUrl(`${editor.pathname}${editor.search}${editor.hash}`));
       } else {
         try {
+          const missing = await missingSourceAssets(editorLocalAssets([wedding, draft.value, artwork.value, overrides.value, presentation.value]), browserSupabase(), identity.current);
+          if (missing.length) throw new Error("Thiếu ảnh hoặc nhạc. Hãy mở trên thiết bị có tệp gốc hoặc tải lại trước khi xuất bản.");
           await loadPublicationChoices();
           openPublish();
         }
@@ -866,6 +937,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
       <Link href="/" className="editor-brand" aria-label={t("Cardora — trang chủ")} onClick={guardLink}><Logo /></Link>
       <label className="editor-project-name"><span className="sr-only"><T text={"Tên thiệp"} /></span><input value={name ?? (!projectName.hasStoredValue && locale === "en" ? `Wedding invitation ${template.name}` : projectName.value)} maxLength={80} onChange={(event) => setName(event.target.value)} onBlur={saveName} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} /></label>
       <span className="editor-save-hint" role="status" data-status={saveStatus} title={t(saveStatusText[saveStatus].detail)}>{t(saveStatusText[saveStatus].label)}</span>
+      {mediaResult?.key === mediaCheckKey && mediaResult.status === "pending" && <span className="editor-media-pending" role="status">{t("Tệp đang chờ đồng bộ")}</span>}
       <div className="editor-top-actions">
         <HeaderLanguageSwitcher editor />
         <div className="editor-secondary-actions">
@@ -885,11 +957,15 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
         </div></details>
       </div>
     </header>
-    {mediaResult?.key === mediaCheckKey && mediaResult.status && <div className="editor-media-warning" role="status">
-      <span>{t(mediaResult.status === "local" ? "Một số ảnh hoặc nhạc chưa được đồng bộ. Hãy xuất bản từ thiết bị có tệp gốc."
-        : mediaResult.status === "pending" ? "Một số ảnh hoặc nhạc chưa tải lên hoàn tất. Hãy thử xuất bản lại."
-          : "Không kiểm tra được trạng thái đồng bộ ảnh và nhạc.")}</span>
-      {mediaResult.status === "error" && mediaIdentity !== "error" && <button type="button" onClick={() => setMediaCheckRevision((value) => value + 1)}>{t("Thử lại")}</button>}
+    {mediaResult?.key === mediaCheckKey && mediaResult.status === "error" && mediaIdentity !== "error" && dismissedMediaError !== mediaCheckKey && <div className="editor-notice" role="alert">
+      <span>{t("Không kiểm tra được trạng thái đồng bộ ảnh và nhạc.")}</span>
+      <button type="button" className="editor-notice-retry" onClick={() => setMediaCheckRevision((value) => value + 1)}>{t("Thử lại")}</button>
+      <button type="button" aria-label={t("Đóng thông báo")} onClick={() => setDismissedMediaError(mediaCheckKey)}>×</button>
+    </div>}
+    {syncFailure?.key === mediaKeys && <div className="editor-notice" role="alert">
+      <span>{t(syncFailure.message)}</span>
+      <button type="button" className="editor-notice-retry" disabled={retryingSync} onClick={() => void retryAssetSync()}>{t("Thử lại")}</button>
+      <button type="button" aria-label={t("Đóng thông báo")} onClick={() => setSyncFailure(null)}>×</button>
     </div>}
     {saveConflict && <div className="publishing-notice" role="alert"><T text={"Bản nháp có thay đổi từ phiên khác. Bản trên thiết bị chưa bị ghi đè."} />
       <a className="text-link" href={`/editor/cloud/${publishingInvitationId ?? cloud?.id ?? ""}`} target="_blank" rel="noopener noreferrer"><T text={"Mở bản tài khoản trong tab mới để đối chiếu"} /></a>

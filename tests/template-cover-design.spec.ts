@@ -9,6 +9,7 @@ const designs = [
   { slug: "love-letter", hero: ".letter-hero", photo: ".letter-photograph", ornament: ".letter-handwriting" },
   { slug: "our-film", hero: ".film-hero", photo: ".film-frame", ornament: ".film-titles" },
   { slug: "just-married", hero: ".journey-hero", photo: ".journey-photo", ornament: ".wedding-road-scene" },
+  { slug: "the-vow", hero: ".vow-hero", photo: ".vow-portrait", ornament: ".vow-portrait-ornament" },
 ] as const;
 
 for (const design of designs) {

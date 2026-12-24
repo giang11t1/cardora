@@ -79,48 +79,68 @@ test.describe("manual account invitation save", () => {
   });
 
   for (const { width, locale } of [{ width: 1440, locale: "vi" }, { width: 375, locale: "en" }]) {
-    test(`media warning follows verified assets at ${width}px in ${locale}`, async ({ page }) => {
+    test(`media status avoids banners and retries failed checks at ${width}px in ${locale}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });
       await page.addInitScript((value) => localStorage.setItem("cardora:application-locale", value), locale);
       let state: "local" | "pending" | "verified" | "error" = "local";
+      let objectExists = true;
       const image = "local-image:11111111-1111-4111-8111-111111111111";
       await page.route("**/rest/v1/invitation_asset_identities?*", async (route) => {
         const headers = { "access-control-allow-origin": "*" };
         if (state === "error") return route.fulfill({ status: 503, json: { message: "offline" }, headers });
-        const result = state === "local" ? [] : [{ asset_key: image, status: state === "verified" ? "ready" : "uploading", verified_at: state === "verified" ? "2026-01-01T00:00:00Z" : null }];
+        const result = state === "local" ? [] : [{ asset_key: image, status: state === "verified" ? "ready" : "uploading", verified_at: state === "verified" ? "2026-01-01T00:00:00Z" : null, object_name: `${owner}/${rows[0]?.id}/11111111-1111-4111-8111-111111111111.jpg` }];
         await route.fulfill({ status: 200, json: result, headers });
       });
+      await page.route("**/storage/v1/object/info/invitation-assets/**", (route) => route.fulfill({ status: objectExists ? 200 : 404, json: objectExists ? { id: "stored" } : { message: "not found" }, headers: { "access-control-allow-origin": "*" } }));
+      await page.route("**/api/invitations/*/publications", (route) => route.fulfill({ status: 200, json: { invitationId: rows[0]?.id, publications: [] } }));
       await page.goto("/editor/hy-su");
       const app = page.locator(".editor-app:visible");
       const warning = app.locator(".editor-media-warning");
       await expect(warning).toHaveCount(0);
       await page.evaluate((id) => localStorage.setItem("hy:invitation-images:hy-su:v1", JSON.stringify({ bride: id })), image);
       await page.reload();
-      await expect(warning).toContainText(locale === "vi" ? "chưa được đồng bộ" : "not synced");
+      await expect(warning).toHaveCount(0);
       await page.evaluate(() => localStorage.removeItem("hy:invitation-images:hy-su:v1"));
       await page.reload();
       await expect(warning).toHaveCount(0);
       await page.evaluate((id) => localStorage.setItem("hy:invitation-images:hy-su:v1", JSON.stringify({ bride: id })), image);
       await page.reload();
-      await expect(warning).toContainText(locale === "vi" ? "chưa được đồng bộ" : "not synced");
+      await expect(warning).toHaveCount(0);
       if (width < 700) await app.locator(".editor-mobile-more summary").click();
       await app.getByRole("button", { name: locale === "vi" ? "Lưu bản nháp" : "Save draft", exact: true }).click();
       await expect(app.locator(".editor-save-hint")).toHaveText(locale === "vi" ? "Đã lưu vào tài khoản" : "Saved to account");
+      await expect(app.locator(".editor-notice")).toContainText(locale === "vi" ? "thiếu ảnh hoặc nhạc" : "photos or music are missing");
+      await app.getByRole("button", { name: locale === "vi" ? "Xuất bản" : "Publishing", exact: true }).click();
+      await expect(app.locator(".editor-notice")).toContainText(locale === "vi" ? "Thiếu ảnh hoặc nhạc" : "Photos or music are missing");
+      await expect(page.locator(".publishing-dialog")).toHaveCount(0);
       state = "pending";
       await page.reload();
-      await expect(warning).toContainText(locale === "vi" ? "chưa tải lên hoàn tất" : "have not finished uploading");
+      await expect(warning).toHaveCount(0);
+      await expect(app.locator(".editor-media-pending")).toHaveText(locale === "vi" ? "Tệp đang chờ đồng bộ" : "Files awaiting sync");
       state = "verified";
-      const verifiedResponse = page.waitForResponse((response) => response.url().includes("/rest/v1/invitation_asset_identities"));
+      await expect(app.locator(".editor-media-pending")).toHaveCount(0, { timeout: 10000 });
       await page.goto(`/editor/cloud/${rows[0].id}`);
       await expect(page.locator(".editor-topbar")).toBeVisible();
-      await verifiedResponse;
       await expect(warning).toHaveCount(0);
+      if (width < 700) await app.locator(".editor-mobile-more summary").click();
+      await app.getByRole("button", { name: locale === "vi" ? "Lưu bản nháp" : "Save draft", exact: true }).click();
+      await expect(app.locator(".editor-notice")).toContainText(locale === "vi" ? "Đã lưu vào tài khoản" : "Saved to account");
+      await app.getByRole("button", { name: locale === "vi" ? "Xuất bản" : "Publishing", exact: true }).click();
+      const dialog = page.locator(".publishing-dialog");
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole("button", { name: locale === "vi" ? "Đóng" : "Close", exact: true }).click();
+      objectExists = false;
+      await app.getByRole("button", { name: locale === "vi" ? "Xuất bản" : "Publishing", exact: true }).click();
+      await expect(app.locator(".editor-notice")).toContainText(locale === "vi" ? "Thiếu ảnh hoặc nhạc" : "Photos or music are missing");
+      await expect(dialog).toHaveCount(0);
+      objectExists = true;
       state = "error";
       await page.reload();
-      await expect(warning).toContainText(locale === "vi" ? "Không kiểm tra được" : "Could not check");
+      const notice = app.locator(".editor-notice").filter({ hasText: locale === "vi" ? "Không kiểm tra được trạng thái" : "Could not check" });
+      await expect(notice).toBeVisible();
       state = "verified";
-      await warning.getByRole("button").click();
-      await expect(warning).toHaveCount(0);
+      await notice.getByRole("button", { name: locale === "vi" ? "Thử lại" : "Try again" }).click();
+      await expect(notice).toHaveCount(0);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     });
   }

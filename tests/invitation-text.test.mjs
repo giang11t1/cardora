@@ -4,6 +4,22 @@ import { textStyleSchema, textCss, editTextBinding, bindingValue } from "../src/
 import { mockWedding } from "../src/lib/wedding.ts";
 import { createInitialDraft } from "../src/lib/draft.ts";
 import { defaultPresentation, projectWeddingData, resolveWeddingDocument, weddingPresentationSchema } from "../src/lib/wedding-document.ts";
+import { textFontIds, textFonts } from "../src/lib/text-fonts.ts";
+import { createArtwork } from "../src/lib/atelier.ts";
+import { projectPublicArtwork, projectPublicPresentation } from "../src/lib/publication-allowlist.ts";
+
+test("font registry validates legacy and new styles through publication", () => {
+  for (const id of textFontIds) {
+    assert.equal(textStyleSchema.safeParse({ fontFamily: id }).success, true, id);
+    if (id !== "original") assert.equal(textCss({ fontFamily: id }).fontFamily, textFonts[id].css);
+  }
+  assert.equal(textStyleSchema.safeParse({ fontFamily: 'not-a-font' }).success, false);
+  const artwork = createArtwork();
+  artwork.layers[0].fontFamily = "great-vibes";
+  assert.equal(projectPublicArtwork(artwork).layers[0].fontFamily, "great-vibes");
+  const presentation = projectPublicPresentation({ textElements: { "story.heading": { styles: { fontFamily: "great-vibes" } } } });
+  assert.equal(presentation.textElements["story.heading"].styles.fontFamily, "great-vibes");
+});
 
 test("text overrides are optional and reject invalid CSS without changing template data", () => {
   const document = defaultPresentation("dear-love");

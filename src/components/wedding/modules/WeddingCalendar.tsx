@@ -4,7 +4,7 @@ import { InvitationText } from "../InvitationText";
 
 import { useRef } from "react";
 import { useInView } from "motion/react";
-import { Heart } from "lucide-react";
+import { Church, Glasses, Heart, House, MapPin } from "lucide-react";
 import { dateParts, lunarDateLabel, lunarWeddingDateLabel, monthCells } from "@/lib/wedding-calendar";
 import type { ResolvedWeddingDocument } from "@/lib/wedding-document";
 import { Countdown } from "../interactions";
@@ -37,11 +37,12 @@ export function WeddingCalendar({ document }: { document: ResolvedWeddingDocumen
     {document.weddingEvents.some((event) => event.visible) && <div className="calendar-schedule">
       <InvitationText as="h2" textId="calendar.schedule.heading" className="calendar-schedule-heading">Lịch trình ngày cưới</InvitationText>
       <ol className="calendar-event-timeline">{document.weddingEvents.filter((event) => event.visible).map((event) => <li key={event.id}>
+        {animation.slug === "the-vow" && <span className="vow-event-icon" aria-hidden="true">{event.kind === "bride" ? <House size={18} /> : event.kind === "groom" ? <Church size={18} /> : event.kind === "reception" ? <Glasses size={18} /> : <Heart size={18} />}</span>}
         <InvitationText as="time" textId={`calendar:event:${event.id}:date`} binding={`event:${event.id}:date`} generated dateTime={event.date}>
           <span className="calendar-event-time">{new Intl.DateTimeFormat(language, { timeZone: event.timezone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(event.date))}</span>
           <span className="calendar-event-date">{new Intl.DateTimeFormat(language, { timeZone: event.timezone, day: "2-digit", month: "2-digit" }).format(new Date(event.date))}</span>
         </InvitationText>
-        <div><InvitationText as="h3" textId={`calendar:event:${event.id}:title`} binding={`event:${event.id}:title`}>{event.title}</InvitationText><InvitationText as="p" textId={`calendar:event:${event.id}:venue`} binding={`event:${event.id}:venue`}>{event.venue}</InvitationText>{settings.lunar && <span className="event-lunar-date">{lunarWeddingDateLabel(event.date, event.timezone, true, locale)}</span>}</div>
+        <div><InvitationText as="h3" textId={`calendar:event:${event.id}:title`} binding={`event:${event.id}:title`}>{event.title}</InvitationText><InvitationText as="p" textId={`calendar:event:${event.id}:venue`} binding={`event:${event.id}:venue`}>{event.venue}</InvitationText>{animation.slug === "the-vow" && event.address && <p className="vow-event-address"><MapPin size={13} aria-hidden="true" />{event.address}</p>}{settings.lunar && <span className="event-lunar-date">{lunarWeddingDateLabel(event.date, event.timezone, true, locale)}</span>}</div>
       </li>)}</ol>
     </div>}
   </section>;

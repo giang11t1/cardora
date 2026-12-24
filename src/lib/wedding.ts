@@ -105,6 +105,7 @@ export function weddingForTemplate(template: TemplateInfo): WeddingData {
       ...mockWedding.couple,
       groom: { ...mockWedding.couple.groom, name: groom, fullName: groom, introduction: defaultGroomIntroduction },
       bride: { ...mockWedding.couple.bride, name: bride, fullName: bride },
+      ...(template.slug === "moonlit-garden" ? { heroImage: "/images/moonlit-couple.jpg" } : {}),
     },
     theme: template.theme,
   };

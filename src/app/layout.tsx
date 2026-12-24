@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Be_Vietnam_Pro, Cormorant_Garamond, Dancing_Script, Playfair_Display } from "next/font/google";
 import "./globals.css";
+import "./invitation-fonts.css";
 import "./storefront.css";
 import "./preview.css";
 import "./wedding-animation.css";

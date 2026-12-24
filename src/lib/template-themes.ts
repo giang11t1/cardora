@@ -17,7 +17,7 @@ const palettes: Record<TemplateSlug, [string, string, string, string, string][]>
   "love-letter": [["original", "Hồng thư tay", "#fff4ec", "#834551", "#50333a"], ["parchment", "Giấy ngà", "#fff4ec", "#785b35", "#473724"]],
   "our-film": [["original", "Phim đêm", "#222622", "#d0b886", "#f4ead8"], ["sepia", "Phim hoài niệm", "#e5d7bd", "#675332", "#352d22"]],
   "just-married": [["original", "Xanh hành trình", "#fff8e8", "#4c6658", "#364c40"], ["vanilla", "Kem vani", "#fff8e8", "#796037", "#453721"], ["terracotta", "Đất nung", "#fbefe8", "#95513c", "#542f25"]],
-  "the-vow": [["original", "Mực nâu", "#f2eee5", "#4d3e35", "#302b26"], ["oyster", "Trắng vỏ sò", "#faf7f0", "#726454", "#3d352c"]],
+  "the-vow": [["original", "Đỏ rượu", "#f8efe9", "#702d38", "#4c2b2b"], ["oyster", "Trắng vỏ sò", "#faf7f0", "#726454", "#3d352c"]],
   "secret-garden": [["original", "Vườn xanh", "#edf3e6", "#43664c", "#2c4935"], ["sage", "Lá xô thơm", "#edf3e6", "#596b48", "#34412b"], ["blossom", "Hoa hồng đất", "#f6e9e1", "#825b4a", "#49352c"]],
   amour: [["original", "Hồng tình yêu", "#fff0f2", "#8f344b", "#64313e"], ["blush", "Hồng phấn", "#fff0f2", "#915863", "#54343c"]],
 };

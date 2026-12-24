@@ -7,6 +7,7 @@ import type { AnimationSettings } from "@/config/animation-presets";
 import { defaultAnimation } from "@/config/animation-presets";
 import { EffectEntitlementLabel } from "@/components/PlanEntitlementLabel";
 import { effectMinimumPlan } from "@/lib/entitlement-labels";
+import { FontPicker } from "./FontPicker";
 
 type Props = {
   selection: TextSelection; override: TextElement; error: string;
@@ -46,8 +47,8 @@ export function TextEditorPanel({ selection, override, error, onContent, onStyle
         {toggle("S", decoration.includes("line-through"), () => decorate("line-through"), { textDecoration: "line-through" })}
       </div>
       <label><T text={"Chuyển đổi chữ"} /><select value={styles.textTransform ?? "none"} onChange={(event) => onStyle({ textTransform: event.target.value as TextStyle["textTransform"] }, "transform")}><option value="none"><T text={"Nguyên bản"} /></option><option value="uppercase"><T text={"CHỮ HOA"} /></option><option value="lowercase"><T text={"chữ thường"} /></option><option value="capitalize"><T text={"Viết Hoa Đầu Từ"} /></option></select></label>
-      <label><T text={"Phông chữ"} /><select value={styles.fontFamily ?? "original"} onChange={(event) => onStyle({ fontFamily: event.target.value as TextStyle["fontFamily"] }, "font")}>{Object.entries(textFonts).map(([key, font]) => <option key={key} value={key} style={{ fontFamily: font.css }}>{font.label}</option>)}</select></label>
-      <p className="text-font-preview" style={{ fontFamily: textFonts[styles.fontFamily ?? "original"].css || selection.fontFamilyCss }}><T text={"Ngày mình chung đôi · Ánh yêu thương"} /></p>
+      <FontPicker key={selection.id} value={styles.fontFamily ?? "original"} text={selection.value} originalCss={selection.fontFamilyCss} onChange={(fontFamily) => onStyle({ fontFamily }, "font")} />
+      <label><T text="Độ đậm chữ" /><select value={styles.fontWeight ?? 400} onChange={(event) => onStyle({ fontWeight: Number(event.target.value) }, "weight")}>{[...new Set([...textFonts[styles.fontFamily ?? "original"].weights, styles.fontWeight ?? 400])].sort((a, b) => a - b).map((weight) => <option key={weight} value={weight}>{weight}</option>)}</select></label>
       <label><T text={"Cỡ chữ"} /><div className="text-size-input"><button aria-label={t("Giảm cỡ chữ")} type="button" onClick={() => onStyle({ fontSize: Math.max(6, (styles.fontSize ?? 16) - 1) }, "size")}>−</button><input type="number" aria-label={t("Cỡ chữ")} min={6} max={200} step={1} value={styles.fontSize ?? 16} onChange={(event) => { if (event.target.value) onStyle({ fontSize: Number(event.target.value) }, "size"); }} /><button aria-label={t("Tăng cỡ chữ")} type="button" onClick={() => onStyle({ fontSize: Math.min(200, (styles.fontSize ?? 16) + 1) }, "size")}>+</button></div></label>
       <label><T text={"Căn chữ"} /><select value={styles.textAlign ?? "left"} onChange={(event) => onStyle({ textAlign: event.target.value as TextStyle["textAlign"] }, "align")}><option value="left"><T text={"Trái"} /></option><option value="center"><T text={"Giữa"} /></option><option value="right"><T text={"Phải"} /></option><option value="justify"><T text={"Đều"} /></option></select></label>
       {color("Màu chữ", "color")}{color("Màu nền", "backgroundColor")}

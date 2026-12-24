@@ -4,20 +4,15 @@ import { animationSchema } from "../config/animation-presets.ts";
 import type { WeddingDraft } from "./demo-store";
 import type { WeddingData } from "./wedding";
 import type { ResolvedWeddingDocument, WeddingPresentation } from "./wedding-document";
+import { textFontIds, textFonts } from "./text-fonts.ts";
 
-export const textFonts = {
-  original: { label: "Phông của mẫu", css: "" },
-  editorial: { label: "Playfair Display · Serif", css: "var(--font-editorial), serif" },
-  body: { label: "Be Vietnam Pro · Sans serif", css: "var(--font-body), sans-serif" },
-  handwritten: { label: "Dancing Script · Viết tay", css: "var(--font-handwritten), cursive" },
-  calligraphy: { label: "Cormorant Garamond · Thư pháp", css: "var(--font-marketing-editorial), serif" },
-} as const;
+export { textFonts };
 const color = z.string().regex(/^#[\da-f]{6}$/i);
 const length = z.string().regex(/^(?:auto|none|0|-?\d+(?:\.\d+)?(?:px|%|em|rem))$/);
 const spacing = z.string().max(100).refine((value) => value.split(/\s+/).length <= 4 && value.split(/\s+/).every((part) => length.safeParse(part).success));
 const dimension = z.string().regex(/^(?:auto|0|\d+(?:\.\d+)?(?:px|%|em|rem))$/);
 export const textStyleSchema = z.object({
-  fontFamily: z.enum(["original", "editorial", "body", "handwritten", "calligraphy"]).optional(),
+  fontFamily: z.enum(textFontIds).optional(),
   fontSize: z.number().min(6).max(200).optional(),
   fontWeight: z.number().int().min(100).max(900).optional(),
   fontStyle: z.enum(["normal", "italic"]).optional(),

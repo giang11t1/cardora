@@ -13,6 +13,7 @@ import { resolveThemeVariant, themeHref, themeVariables } from "@/lib/template-t
 import { ThemeSwatches, useVariantFrame } from "./templates/template-theme";
 import { TemplateEntitlementLabel } from "./PlanEntitlementLabel";
 import { useAppLocale } from "./i18n/LocaleProvider";
+import "./wedding/the-vow.css";
 
 export function TemplateCover({ template, data = weddingForTemplate(template), variant = "original" }: { template: TemplateInfo; data?: WeddingData; variant?: string }) {
   const { t, locale } = useAppLocale();

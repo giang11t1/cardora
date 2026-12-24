@@ -1,0 +1,198 @@
+.wedding-vow {
+  --vow-gold: #bc9a6b;
+  --vow-line: color-mix(in srgb, var(--template-accent) 28%, var(--vow-gold));
+  --vow-paper: var(--invitation-surface, #fffaf5);
+  --vow-serif: "Cardora Cormorant Garamond", serif;
+  --vow-script: "Cardora Dancing Script", cursive;
+  --vow-numerals: "Cardora Noto Serif Display", serif;
+  --vow-sans: "Cardora Be Vietnam Pro", sans-serif;
+  font-family: var(--vow-sans);
+  overflow: clip;
+}
+.collection-template.wedding-vow .vow-hero {
+  max-width: 1200px;
+  min-height: min(850px, 100svh);
+  margin: auto;
+  padding: clamp(24px, 4vw, 48px) clamp(24px, 5vw, 64px) 55px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.wedding-vow .vow-masthead {
+  align-self: flex-start;
+  margin: 0 0 16px;
+  padding: 0;
+  border: 0;
+  color: var(--template-accent);
+  font: 500 clamp(20px, 2.2vw, 30px)/1.2 var(--vow-serif) !important;
+  letter-spacing: -.02em;
+}
+.wedding-vow .vow-spread {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .94fr);
+  align-items: center;
+  gap: clamp(32px, 6vw, 85px);
+}
+.wedding-vow .vow-copy { min-width: 0; text-align: center; }
+.collection-template.wedding-vow .vow-kicker { color: var(--template-accent); font-family: var(--vow-sans); font-size: 12px; letter-spacing: .08em; }
+.collection-template.wedding-vow .vow-spread h1 {
+  margin: 20px 0 8px;
+  color: var(--template-accent);
+  font-family: var(--vow-serif);
+  font-size: clamp(42px, 5.8vw, 88px) !important;
+  line-height: 1.13;
+  letter-spacing: -.02em;
+}
+.wedding-vow .vow-spread h1 b { display: block; font-family: var(--vow-serif); font-weight: 600; overflow-wrap: anywhere; }
+.collection-template.wedding-vow .vow-spread h1 span {
+  margin: 0;
+  color: var(--template-accent);
+  font: 400 clamp(45px, 5.5vw, 72px)/1.05 "Cardora Great Vibes", cursive;
+  letter-spacing: 0;
+}
+.wedding-vow .vow-divider { display: block; margin: 15px auto 8px; color: var(--vow-gold); font-size: 27px; line-height: 1; }
+.collection-template.wedding-vow .vow-footnote {
+  max-width: 32ch;
+  margin: 0 auto 15px;
+  padding: 0;
+  border: 0;
+  font: italic 500 clamp(16px, 1.6vw, 22px)/1.5 var(--vow-serif);
+}
+.collection-template.wedding-vow .collection-date { margin: 10px 0 2px; font: 400 clamp(20px, 2vw, 26px)/1.35 var(--vow-numerals); letter-spacing: .03em; }
+.wedding-vow .hero-lunar-date { margin-top: 5px; }
+.collection-template.wedding-vow .wedding-hero-link {
+  display: inline-flex;
+  margin: 22px auto 0;
+  padding: 12px 25px;
+  background: var(--wedding-accent);
+  color: var(--wedding-button-text, #fff);
+  border: 1px solid var(--wedding-accent);
+  border-radius: 30px;
+  font-size: 12px;
+  text-decoration: none;
+  transition: filter .2s, transform .2s;
+}
+.wedding-vow .wedding-hero-link:hover { filter: brightness(.9); transform: translateY(-2px); }
+.wedding-vow .vow-portrait { position: relative; min-width: 0; padding: 7px; border: 1px solid var(--vow-gold); border-radius: 50% 50% 3px 3px / 36% 36% 3px 3px; }
+.wedding-vow .vow-portrait > .wedding-animated,
+.wedding-vow .vow-portrait > .wedding-animated > .wedding-animated { height: 100%; }
+.wedding-vow .vow-spread .photo {
+  height: clamp(440px, 56vw, 610px);
+  overflow: hidden;
+  border-radius: 50% 50% 1px 1px / 36% 36% 1px 1px;
+}
+.wedding-vow .vow-portrait .photo img { object-position: 67% center; }
+.wedding-vow .vow-portrait-ornament { position: absolute; right: -28px; bottom: -18px; width: clamp(95px, 13vw, 155px); aspect-ratio: 180 / 190; color: transparent; background: var(--vow-gold); mask: url("/images/eternity-floral.svg") center / contain no-repeat; transform: rotate(-20deg); pointer-events: none; }
+.wedding-vow .vow-scroll { align-self: center; display: grid; place-items: center; width: 36px; height: 36px; margin-top: 18px; border: 1px solid var(--template-accent); border-radius: 50%; color: var(--template-accent); }
+.wedding-vow .vow-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.wedding-vow :is(.wedding-section, .wedding-calendar) { padding-block: clamp(60px, 7vw, 95px); }
+.wedding-vow .wedding-section { padding-inline: max(24px, calc((100% - 1120px) / 2)); }
+.wedding-vow .wedding-section-heading { text-align: center; margin: 0 auto 38px; }
+.wedding-vow .wedding-section-heading h2, .wedding-vow .calendar-schedule-heading, .wedding-vow .wedding-closing h2 {
+  color: var(--template-accent);
+  font: 600 clamp(34px, 4.2vw, 58px)/1.3 var(--vow-script);
+  letter-spacing: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.wedding-vow .wedding-section-heading p { color: var(--invitation-muted-text, #756761); font: italic 500 clamp(16px, 1.7vw, 22px)/1.45 var(--vow-serif); }
+.wedding-vow .wedding-calendar {
+  max-width: 1168px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 30px clamp(30px, 5vw, 75px);
+  padding-inline: 24px;
+}
+.wedding-vow .wedding-calendar > .wedding-section-heading { grid-column: 1 / -1; text-align: center; }
+.wedding-vow .wedding-months { justify-content: center; }
+.wedding-vow .wedding-months:only-child, .wedding-vow .wedding-calendar:not(:has(> .wedding-countdown)) .wedding-months { grid-column: 1 / -1; }
+.wedding-vow .wedding-month { width: min(100%, 430px); padding: 28px clamp(20px, 4vw, 44px); border: 1px solid var(--vow-line); border-radius: 4px; background: var(--vow-paper); box-shadow: 0 12px 30px #633c4210; }
+.wedding-vow .wedding-month h3 { font: 400 26px/1.3 var(--vow-numerals); }
+.wedding-vow .wedding-month h3 span { display: inline; font: inherit; }
+.wedding-vow .calendar-day-special { color: var(--wedding-button-text, #fff); }
+.wedding-vow .calendar-day-special svg { fill: var(--template-accent); color: var(--template-accent); animation: none; }
+.wedding-vow .wedding-calendar > .wedding-countdown { grid-column: auto; width: 100%; padding: 28px 0; }
+.wedding-vow .wedding-countdown > p { font: italic 500 clamp(16px, 1.7vw, 22px)/1.5 var(--vow-serif); }
+.wedding-vow .countdown-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 24px; }
+.wedding-vow .countdown-grid > div { min-width: 0; padding: 15px 3px; border: 1px solid var(--vow-line); background: var(--vow-paper); }
+.wedding-vow .countdown-grid strong { font-family: var(--vow-numerals); font-size: clamp(26px, 3vw, 42px); }
+.wedding-vow .countdown-grid span { color: inherit; font: 400 clamp(11px, 1vw, 13px)/1.4 var(--vow-sans); }
+.wedding-vow .calendar-schedule { grid-column: 1 / -1; width: min(100%, 720px); max-width: none; margin: 34px auto 0; }
+.wedding-vow .calendar-schedule-heading { margin-bottom: 30px; text-align: center; }
+.wedding-vow .calendar-event-timeline { position: relative; }
+.wedding-vow .calendar-event-timeline::before { content: ""; position: absolute; top: 24px; bottom: 24px; left: 20px; width: 1px; background: var(--vow-gold); }
+.wedding-vow .calendar-event-timeline > li { position: relative; display: grid; grid-template-columns: 42px 75px minmax(0, 1fr); gap: 20px; align-items: start; padding: 18px 0; }
+.wedding-vow .vow-event-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; color: var(--wedding-button-text, #fff); background: var(--template-accent); }
+.wedding-vow .calendar-event-time { font: 400 22px/1.3 var(--vow-numerals); }
+.wedding-vow .calendar-event-timeline h3 { font: 600 24px/1.3 var(--vow-serif); }
+.wedding-vow .calendar-event-timeline p { font-size: 13px; line-height: 1.5; }
+.wedding-vow .vow-event-address { display: flex; align-items: flex-start; gap: 5px; }
+.wedding-vow .vow-event-address svg { flex: 0 0 13px; margin-top: 3px; }
+.wedding-vow .couple-grid { gap: clamp(28px, 6vw, 80px); }
+.wedding-vow .couple-grid article:nth-child(2) { margin-top: 0; }
+.wedding-vow .couple-grid .photo { height: clamp(300px, 34vw, 420px); border-radius: 48% 48% 0 0 / 35% 35% 0 0; }
+.wedding-vow .couple-grid h3 { color: var(--template-accent); font: 600 clamp(26px, 2.8vw, 40px)/1.25 var(--vow-serif); overflow-wrap: anywhere; }
+.wedding-vow .love-timeline h3 { color: var(--template-accent); font: 600 clamp(25px, 2.5vw, 34px)/1.25 var(--vow-serif); }
+.wedding-vow :is(.couple-grid p, .love-timeline p, .venue-details p) { font-family: var(--vow-sans); font-size: clamp(14px, 1.2vw, 16px); line-height: 1.8; }
+.wedding-vow .story-section, .wedding-vow .rsvp-section, .wedding-vow .gift-section { background: var(--invitation-secondary, #f3e5dc); }
+.wedding-vow .love-timeline article { gap: clamp(45px, 8vw, 90px); border-color: var(--vow-line); }
+.wedding-vow .love-timeline article::after { background: var(--vow-line); }
+.wedding-vow .timeline-heart { background: var(--invitation-secondary, #f3e5dc); }
+.wedding-vow .love-timeline .photo { height: clamp(260px, 30vw, 360px); }
+.wedding-vow .module-gallery.layout-grid .module-gallery-images { gap: 18px; align-items: start; }
+.wedding-vow .module-gallery.layout-grid .module-gallery-images > :nth-child(3n + 2) { margin-top: 35px; }
+.wedding-vow .wedding-venues .wedding-events { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px; }
+.wedding-vow .wedding-venues .venue-event { display: block; flex: 1 1 300px; max-width: 440px; min-width: min(100%, 280px); margin: 0; border: 1px solid var(--vow-line); outline: 1px solid var(--vow-line); outline-offset: -9px; background: var(--vow-paper); text-align: center; }
+.wedding-vow .venue-details { padding: 36px 25px; }
+.wedding-vow .venue-details h3 { color: var(--template-accent); font: 600 30px/1.25 var(--vow-serif); }
+.wedding-vow .venue-details h4 { font: 600 20px/1.3 var(--vow-serif); }
+.wedding-vow .venue-details time, .wedding-vow .wedding-closing > span { font-family: var(--vow-numerals); }
+.wedding-vow :is(button, input, select, textarea) { font-family: var(--vow-sans); }
+.wedding-vow .venue-details p { justify-content: center; overflow-wrap: anywhere; }
+.wedding-vow .module-actions { justify-content: center; }
+.wedding-vow .module-actions > :is(a, button) { color: var(--template-accent); }
+.wedding-vow .guestbook-entries blockquote, .wedding-vow .guestbook-entry, .wedding-vow .rsvp-event { border-color: var(--vow-line); background: var(--vow-paper); }
+.wedding-vow .wedding-closing { position: relative; isolation: isolate; min-height: 500px; display: flex; flex-direction: column; justify-content: center; overflow: hidden; }
+.wedding-vow .vow-closing-photo { position: absolute; inset: 0; z-index: -2; }
+.wedding-vow .vow-closing-photo .photo { height: 100%; }
+.wedding-vow .vow-closing-photo::after { content: ""; position: absolute; inset: 0; background: #351e24b8; }
+.invitation-theme .wedding-vow .wedding-closing :is(h2, h3, p, span, svg) { color: #fffaf5; text-shadow: 0 1px 8px #281216; }
+.wedding-vow .wedding-closing h3 { font: 600 clamp(26px, 3vw, 38px)/1.3 var(--vow-serif); }
+.wedding-vow .wedding-closing p { font: italic 500 clamp(16px, 1.7vw, 22px)/1.5 var(--vow-serif); }
+.template-cover.cover-the-vow { background: var(--invitation-background, #f8efe9); }
+.template-cover.cover-the-vow .photo { inset: 13% 7% 13% 48%; border: 3px double #bc9a6b; border-radius: 50% 50% 0 0 / 35% 35% 0 0; overflow: hidden; }
+.template-cover.cover-the-vow .photo img { object-position: 67% center; }
+.template-cover.cover-the-vow .cover-minimal { top: 28%; left: 6%; right: 54%; color: var(--invitation-heading, #702d38); text-align: center; }
+.template-cover.cover-the-vow .cover-minimal h3 { font: 400 clamp(17px, 2.1vw, 30px)/1.25 var(--font-editorial), serif; }
+.template-cover.cover-the-vow::before { border-color: #bc9a6b; }
+@media (max-width: 700px) {
+  .collection-template.wedding-vow .vow-hero { min-height: 0; padding: 28px 24px 35px; }
+  .wedding-vow .vow-masthead { margin-bottom: 20px; }
+  .wedding-vow .vow-spread { display: flex; flex-direction: column; gap: 28px; }
+  .wedding-vow .vow-copy { width: 100%; }
+  .collection-template.wedding-vow .vow-spread h1 { font-size: clamp(40px, 11vw, 52px) !important; }
+  .collection-template.wedding-vow .vow-spread .vow-footnote { font-size: var(--text-font-size, clamp(16px, 4.2vw, 18px)) !important; }
+  .collection-template.wedding-vow .vow-spread .vow-kicker { font-size: var(--text-font-size, 12px) !important; }
+  .collection-template.wedding-vow .vow-spread .collection-date { font-size: var(--text-font-size, 20px) !important; }
+  .wedding-vow .vow-portrait { width: min(100%, 370px); }
+  .wedding-vow .vow-spread .photo { height: clamp(390px, 115vw, 510px); }
+  .wedding-vow .wedding-calendar { display: flex; flex-direction: column; gap: 22px; }
+  .wedding-vow .wedding-months { width: 100%; }
+  .wedding-vow .wedding-calendar > .wedding-countdown { padding: 12px 0; }
+  .wedding-vow .calendar-schedule { margin-top: 20px; }
+  .wedding-vow .calendar-event-timeline > li { grid-template-columns: 38px 55px minmax(0, 1fr); gap: 12px; }
+  .wedding-vow .vow-event-icon { width: 38px; height: 38px; }
+  .wedding-vow .calendar-event-timeline::before { left: 19px; }
+  .wedding-vow .calendar-event-time { font-size: 19px; }
+  .wedding-vow .calendar-event-timeline h3 { font-size: 21px; }
+  .wedding-vow .love-timeline article { gap: 26px; }
+  .wedding-vow .module-gallery.layout-grid .module-gallery-images > :nth-child(3n + 2) { margin-top: 0; }
+  .wedding-vow .module-gallery.layout-grid .module-gallery-images > :nth-child(even) { margin-top: 25px; }
+  .wedding-vow .wedding-closing { min-height: 440px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wedding-vow .wedding-hero-link { transition: none; }
+  .wedding-vow .wedding-hero-link:hover { transform: none; }
+}

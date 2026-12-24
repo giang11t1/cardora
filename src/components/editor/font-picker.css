@@ -1,0 +1,29 @@
+.font-picker { display: grid; gap: 7px; min-width: 0; }
+.font-picker-label { font-size: 12px; }
+.font-picker-trigger {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  width: 100%; min-height: 42px; padding: 9px 11px; border: 1px solid #d9c9c6;
+  border-radius: 5px; background: #fff; color: #382d2e; text-align: left; cursor: pointer;
+}
+.font-picker-trigger:focus-visible, .font-picker-popover :focus-visible { outline: 2px solid #8a4555; outline-offset: 2px; }
+.font-picker .text-font-preview { margin: 0; padding: 10px 12px; overflow-wrap: anywhere; background: #faf6f3; font-size: 17px; line-height: 1.4; }
+.font-picker-popover {
+  position: fixed; z-index: 2147483000; display: flex; flex-direction: column; min-height: 0; box-sizing: border-box;
+  padding: 12px; border: 1px solid #dfcfca; border-radius: 8px; background: #fffdfa;
+  box-shadow: 0 16px 40px #33212633; color: #382d2e; font: 13px/1.4 var(--font-body), sans-serif;
+}
+.font-picker-search { display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid #d9c9c6; border-radius: 5px; background: #fff; }
+.font-picker-search input { width: 100%; min-width: 0; min-height: 40px; padding: 0; border: 0; background: transparent; color: inherit; outline: none; font: inherit; }
+.font-picker-categories { display: flex; flex-wrap: wrap; gap: 5px; padding: 10px 0; }
+.font-picker-categories button { padding: 5px 8px; border: 1px solid transparent; border-radius: 4px; background: #f5eeeb; color: #5a4548; cursor: pointer; font: inherit; font-size: 11px; }
+.font-picker-categories button[aria-pressed="true"] { border-color: #9c6270; background: #f1e0e1; color: #692f40; }
+.font-picker-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.font-picker-list [role="option"] { display: grid; gap: 2px; width: 100%; padding: 9px 10px; border: 0; border-radius: 4px; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.font-picker-list [role="option"].is-active, .font-picker-list [role="option"]:hover { background: #f6eae8; }
+.font-picker-list [aria-selected="true"] { color: #792e3d; }
+.font-picker-option-name { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; font-weight: 600; }
+.font-picker-sample { display: block; overflow: hidden; font-size: 17px; line-height: 1.4; text-overflow: ellipsis; white-space: nowrap; }
+.font-picker-group { padding: 10px 10px 4px; color: #7b6a6b; font-size: 11px; }
+.font-picker-empty { padding: 15px 10px; color: #67575a; }
+.font-picker-reset { flex: 0 0 auto; padding: 10px; border: 0; border-top: 1px solid #eadbd7; background: transparent; color: #792e3d; text-align: left; cursor: pointer; font: inherit; }
+.font-picker-popover .form-error { flex: 0 0 auto; padding: 8px; font-size: 11px; }

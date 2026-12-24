@@ -11,6 +11,7 @@ import { AnimatedElement } from "../wedding/animation/AnimatedElement";
 import { InvitationPhoto } from "../wedding/InvitationPhoto";
 import { InvitationText } from "../wedding/InvitationText";
 import { HeroLunarDate } from "../wedding/HeroLunarDate";
+import { textFonts } from "@/lib/text-fonts";
 
 export function layerStyle(layer: ArtworkLayer): CSSProperties {
   return {
@@ -20,7 +21,7 @@ export function layerStyle(layer: ArtworkLayer): CSSProperties {
     width: layer.width,
     fontSize: layer.size,
     color: layer.color,
-    fontFamily: layer.font === "handwritten" ? "var(--font-handwritten), cursive" : layer.font === "editorial" ? "var(--font-editorial), serif" : "var(--font-body), sans-serif",
+    fontFamily: (layer.fontFamily && textFonts[layer.fontFamily].css) || (layer.font === "handwritten" ? "var(--font-handwritten), cursive" : layer.font === "editorial" ? "var(--font-editorial), serif" : "var(--font-body), sans-serif"),
     transform: `rotate(${layer.rotation}deg)`,
     lineHeight: 1.25,
     textAlign: "center",

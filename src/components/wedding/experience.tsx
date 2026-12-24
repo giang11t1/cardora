@@ -34,6 +34,7 @@ import { CardoraBranding } from "./CardoraBranding";
 import { GiftPreviewContext } from "./gifts/GiftPreviewContext";
 import { liveDraftSchema, type WeddingDraft } from "@/lib/wedding-draft-schema";
 import "@/app/template-themes.css";
+import "./template-typography.css";
 import { InvitationLocaleProvider, InvitationLanguageSwitcher, useInvitationLocale, T } from "../i18n/LocaleProvider";
 import { localizeSampleWedding } from "@/lib/i18n/sample-wedding";
 import { localizeDefaultDocument, localizeDefaultWedding } from "@/lib/i18n/default-wedding";

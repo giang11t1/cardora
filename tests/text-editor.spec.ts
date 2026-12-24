@@ -153,7 +153,9 @@ test("all style groups render, animation can be disabled, and default styles ref
   await panel.getByRole("button", { name: "Nghiêng", exact: true }).click();
   await panel.getByRole("button", { name: "Gạch chân", exact: true }).click();
   await panel.getByRole("button", { name: "Gạch ngang", exact: true }).click();
-  await panel.getByRole("combobox", { name: "Phông chữ", exact: true }).selectOption("handwritten");
+  await panel.getByRole("button", { name: /Phông chữ/ }).click();
+  await page.getByRole("option", { name: /Dancing Script/ }).click();
+  await expect(page.getByRole("dialog", { name: "Chọn phông chữ" })).toHaveCount(0);
   await panel.getByLabel("Chuyển đổi chữ").selectOption("uppercase");
   await panel.getByRole("combobox", { name: "Căn chữ", exact: true }).selectOption("right");
   await panel.getByLabel("Giãn chữ (px)").fill("1.5");
@@ -188,7 +190,7 @@ test("all style groups render, animation can be disabled, and default styles ref
   await panel.getByText("Hiệu ứng chuyển động", { exact: true }).click();
   await panel.getByRole("combobox", { name: "Hiệu ứng", exact: true }).selectOption("typewriter");
   await expect(text).toHaveCSS("opacity", "0.65");
-  await panel.getByRole("combobox", { name: "Hiệu ứng", exact: true }).selectOption("none");
+  await panel.getByRole("combobox", { name: /^Hiệu ứng/ }).selectOption("none");
   await expect(text).toHaveCSS("clip-path", "none");
   await expect(text).toHaveCSS("opacity", "0.65");
   await panel.getByText("Khôi phục mặc định", { exact: true }).click();
@@ -196,6 +198,88 @@ test("all style groups render, animation can be disabled, and default styles ref
   await expect(text).toHaveCSS("font-size", originalSize);
   await expect(text).toHaveCSS("opacity", "1");
   await expect(panel.getByLabel("Cỡ chữ", { exact: true })).toHaveValue(String(parseFloat(originalSize)));
+});
+
+test("font picker filters, saves, undoes and resets individual fonts", async ({ page }) => {
+  const fontRequests: string[] = [];
+  page.on("request", (request) => { if (request.url().includes("/fonts/")) fontRequests.push(request.url()); });
+  await page.goto("/editor/dear-love");
+  await expect(preview(page).locator('[data-text-id="story.heading"]')).toHaveCount(1);
+  expect(fontRequests.every((url) => url.includes("/lora/") || url.includes("/cormorant-garamond/"))).toBe(true);
+  await select(page, "story.heading");
+  const panel = page.getByLabel("Trình chỉnh sửa văn bản");
+  const trigger = panel.getByRole("button", { name: /Phông chữ/ });
+  const text = preview(page).locator('[data-text-id="story.heading"]');
+  await panel.getByLabel("Nội dung văn bản", { exact: true }).fill("Hạnh phúc trăm năm");
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: "Chọn phông chữ" });
+  await expect(dialog.getByRole("option").first()).toContainText("Phông của mẫu");
+  await dialog.getByRole("button", { name: "Viết tay" }).click();
+  await expect(dialog.getByRole("option", { name: /Great Vibes/ })).toBeVisible();
+  await expect(dialog.getByRole("option", { name: /Noto Serif/ })).toHaveCount(0);
+  const search = dialog.getByRole("combobox", { name: "Tìm phông chữ" });
+  await search.fill("Great Vibes");
+  await search.press("Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect(text).toHaveCSS("font-family", /Cardora Great Vibes/);
+  await expect(panel.locator(".text-font-preview")).toHaveText("Hạnh phúc trăm năm");
+  await expect(preview(page).locator('[data-text-id="calendar.heading"]')).not.toHaveCSS("font-family", /Cardora Great Vibes/);
+  await panel.getByRole("button", { name: "Hoàn tác", exact: true }).click();
+  await expect(text).not.toHaveCSS("font-family", /Cardora Great Vibes/);
+  await panel.getByRole("button", { name: "Làm lại", exact: true }).click();
+  await expect(text).toHaveCSS("font-family", /Cardora Great Vibes/);
+  await page.reload();
+  await expect(text).toHaveCSS("font-family", /Cardora Great Vibes/);
+  await page.goto("/demo/dear-love");
+  await page.getByRole("button", { name: "Mở thiệp cưới" }).click();
+  await expect(page.locator('[data-text-id="story.heading"]:visible')).toHaveCSS("font-family", /Cardora Great Vibes/);
+  await page.goto("/editor/dear-love");
+  await expect(preview(page).locator('[data-text-id="story.heading"]')).toHaveCount(1);
+  await select(page, "story.heading");
+  await trigger.click();
+  await expect(dialog.getByText("Dùng gần đây")).toBeVisible();
+  await expect(dialog.getByRole("option").nth(1)).toContainText("Great Vibes");
+  await dialog.getByRole("combobox").press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await trigger.click();
+  await dialog.getByRole("button", { name: "Khôi phục phông của mẫu" }).click();
+  await expect(text).not.toHaveCSS("font-family", /Cardora Great Vibes/);
+  await expect(text).toHaveText("Hạnh phúc trăm năm");
+});
+
+test("font picker stays within a mobile viewport", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/editor/dear-love");
+  await expect(preview(page).locator('[data-text-id="story.heading"]')).toHaveCount(1);
+  await select(page, "story.heading");
+  await page.getByLabel("Trình chỉnh sửa văn bản").getByRole("button", { name: /Phông chữ/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Chọn phông chữ" });
+  const box = await dialog.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(390);
+  expect(box!.y).toBeGreaterThanOrEqual(0);
+  expect(box!.y + box!.height).toBeLessThanOrEqual(844);
+});
+
+test("a delayed font load cannot change a different selected element", async ({ page }) => {
+  await page.route("**/fonts/great-vibes/**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1200));
+    await route.continue();
+  });
+  await page.goto("/editor/dear-love");
+  await expect(preview(page).locator('[data-text-id="story.heading"]')).toHaveCount(1);
+  await select(page, "story.heading");
+  await page.getByLabel("Trình chỉnh sửa văn bản").getByRole("button", { name: /Phông chữ/ }).click();
+  const search = page.getByRole("combobox", { name: "Tìm phông chữ" });
+  await search.fill("Great Vibes");
+  await search.press("Enter");
+  await select(page, "calendar.heading");
+  const panel = page.getByLabel("Trình chỉnh sửa văn bản");
+  await panel.getByLabel("Cỡ chữ", { exact: true }).fill("31");
+  await page.waitForTimeout(1500);
+  await expect(preview(page).locator('[data-text-id="calendar.heading"]')).toHaveCSS("font-size", "31px");
+  await expect(preview(page).locator('[data-text-id="calendar.heading"]')).not.toHaveCSS("font-family", /Cardora Great Vibes/);
 });
 
 test("UUID drafts keep text, styles, saved cover layers and uploaded cover images across Demo navigation", async ({ page }) => {
@@ -311,7 +395,9 @@ test.describe("small-screen text editing", () => {
       const text = preview(page).locator(`[data-text-id="${id}"]`);
       const original = await text.evaluate((node) => getComputedStyle(node).fontSize);
       await panel.getByLabel("Cỡ chữ", { exact: true }).fill("33");
-      await panel.getByRole("combobox", { name: "Phông chữ", exact: true }).selectOption("body");
+      await panel.getByRole("button", { name: /Phông chữ/ }).click();
+      await page.getByRole("option", { name: /Be Vietnam Pro/ }).click();
+      await expect(page.getByRole("dialog", { name: "Chọn phông chữ" })).toHaveCount(0);
       await expect(text).toHaveCSS("font-size", "33px");
       await expect(text).toHaveCSS("font-family", /Be Vietnam Pro/);
       await panel.getByText("Khôi phục mặc định", { exact: true }).click();

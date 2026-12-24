@@ -4,6 +4,7 @@ import { immer } from "zustand/middleware/immer";
 import type { WeddingData } from "./wedding";
 import { formatWeddingDate } from "./wedding.ts";
 import { animationSchema } from "../config/animation-presets.ts";
+import { textFontIds } from "./text-fonts.ts";
 
 export const artworkSchema = z.object({
   version: z.literal(1),
@@ -21,6 +22,7 @@ export const artworkSchema = z.object({
     rotation: z.number().min(-180).max(180),
     color: z.string().regex(/^#[\da-f]{6}$/i),
     font: z.enum(["editorial", "handwritten", "interface"]),
+    fontFamily: z.enum(textFontIds).optional(),
     hidden: z.boolean(),
     animation: animationSchema.optional(),
   })).min(1).max(20),

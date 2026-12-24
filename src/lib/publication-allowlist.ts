@@ -62,7 +62,7 @@ export function projectPublicDraft(source: Record<string, unknown>, independentP
 export function projectPublicArtwork(source: unknown) {
   if (source === null) return null;
   const artwork = pick(source, ["version", "background", "photo", "layers"]);
-  artwork.layers = Array.isArray(artwork.layers) ? artwork.layers.map((layer) => pick(layer, ["id", "label", "text", "binding", "x", "y", "width", "size", "rotation", "color", "font", "hidden", "animation"])) : [];
+  artwork.layers = Array.isArray(artwork.layers) ? artwork.layers.map((layer) => pick(layer, ["id", "label", "text", "binding", "x", "y", "width", "size", "rotation", "color", "font", "fontFamily", "hidden", "animation"])) : [];
   return artwork;
 }
 

@@ -48,8 +48,17 @@ export function publicShareData(data: unknown) {
     day: "2-digit", month: "2-digit", year: "numeric", timeZone: theme.calendarSettings.timezone,
   }).format(new Date(theme.weddingDate ?? applyDraft(content.wedding, content.draft).couple.date));
   const colors = resolveInvitationTheme(template.slug, content.wedding.theme, theme.themeVariant).tokens;
-  const cover = (theme.heroBackground?.visible !== false ? content.images["hero-background"] : undefined)
-    || content.images.cover || content.images.hero || content.artwork?.photo || content.wedding.couple.heroImage;
-  const version = createHash("sha256").update(JSON.stringify(["photo-v2", row.template_id, row.publication_id, row.snapshot, row.bilingual])).digest("hex").slice(0, 24);
-  return { title, names, date, template, colors, cover, publicationId: row.publication_id, bilingual: row.bilingual === true, version };
+  const hero = [
+    theme.heroBackground?.visible !== false ? content.images["hero-background"] : undefined,
+    theme.useTemplateHero ? undefined : content.images.cover,
+    content.images.hero,
+    theme.useTemplateHero ? undefined : content.artwork?.photo,
+    content.wedding.couple.heroImage,
+  ];
+  const album = theme.galleryImages?.map((image) => image.src) ?? content.wedding.gallery.map((image, index) => content.images[`gallery:photo-${index}`] ?? image.src);
+  const sources = [...hero, ...album].filter((source): source is string => !!source);
+  const uploaded = sources.filter((source) => source.startsWith("/api/public-invitation-asset?") || /^https?:\/\//.test(source));
+  const candidates = [...new Set([...uploaded, ...hero.filter((source): source is string => !!source), ...album, template.image, "/brand/cardora-social-v2.png"])];
+  const version = createHash("sha256").update(JSON.stringify(["photo-v3", row.template_id, row.publication_id, row.snapshot, row.bilingual])).digest("hex").slice(0, 24);
+  return { title, names, bride: content.draft.brideName, groom: content.draft.groomName, date, template, colors, candidates, publicationId: row.publication_id, bilingual: row.bilingual === true, version };
 }

@@ -483,6 +483,7 @@ export const applicationDictionary: Record<string, string> = {
   "Thông tin tài khoản": "Account information",
   "Khu vườn riêng của hai người, nơi hoa nở cùng lời hẹn.": "A garden of your own, where flowers bloom alongside your promise.",
   "Một lời thề qua những trang tạp chí, tối giản và đầy cá tính.": "A vow told through magazine pages—minimal and full of personality.",
+  "Lời hẹn lãng mạn qua những trang tạp chí cưới, sang trọng như một bộ thiệp thiết kế riêng.": "A romantic vow told through the pages of a wedding magazine, as luxurious as bespoke stationery.",
   "Chuyến xe hạnh phúc đi qua hai mái nhà, cùng đến một ngày vui.": "A joyful journey between two families, leading to your special day.",
   "Thước phim của hai chúng mình, với từng khung hình đáng nhớ.": "Your story together, told in a film of unforgettable moments.",
   "Lá thư viết tay và cánh hồng, gửi một lời hẹn thật dịu dàng.": "A handwritten letter and rose petals, carrying a tender promise.",

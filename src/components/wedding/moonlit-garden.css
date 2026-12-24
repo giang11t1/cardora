@@ -1,60 +1,157 @@
-.moonlit-garden .moonlit-hero {
-  min-height: min(940px, 100svh);
-  overflow: hidden;
-  isolation: isolate;
-  color: #f7eedc;
-  background: #101e34;
+.moonlit-garden {
+  --moonlit-ivory: #f5f0e5;
+  --moonlit-gold: #c6ad7b;
+  --moonlit-ink: #172622;
+  background: var(--moonlit-ivory);
 }
-.moonlit-garden .moonlit-sky {
+.moonlit-garden .moonlit-hero {
+  position: relative;
+  isolation: isolate;
+  min-height: min(950px, 100svh);
+  overflow: hidden;
+  background: #101b25;
+}
+.moonlit-garden .moonlit-hero-media,
+.moonlit-garden .moonlit-hero-media > .photo,
+.moonlit-garden .moonlit-hero-media > .hero-background,
+.moonlit-garden .moonlit-hero-shade {
   position: absolute;
   inset: 0;
-  z-index: -1;
-  background: radial-gradient(ellipse at 70% 8%, #3c516a, transparent 38%), radial-gradient(ellipse at 30% 95%, #405b4e, transparent 46%), linear-gradient(150deg, #172c41, #0d182a 75%);
+  width: 100%;
+  height: 100%;
 }
-.moonlit-garden .moonlit-hero:has(.hero-background[data-image-visible="true"]) .moonlit-sky { opacity: .7; }
-.moonlit-garden .moonlit-moon {
-  position: absolute;
-  top: 8%;
-  right: 12%;
-  width: clamp(72px, 11vw, 150px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: #f6e8c8;
-  box-shadow: 0 0 65px 15px #e4d1aa55, inset -12px -8px 24px #cdbb98;
+.moonlit-garden .moonlit-hero-media > .photo img { object-fit: cover; object-position: center 43%; }
+.moonlit-garden .moonlit-hero-media > .hero-background { z-index: 1; }
+.moonlit-garden .moonlit-hero-media > .hero-background[data-image-visible="false"] { pointer-events: none; }
+.moonlit-garden .moonlit-hero-shade {
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(90deg, #091410db 0%, #0914108a 37%, #09141012 75%), linear-gradient(0deg, #0914109c, transparent 52%);
 }
 .moonlit-garden .moonlit-frame {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(230px, .75fr);
-  gap: clamp(25px, 5vw, 90px);
-  align-items: center;
-  max-width: 1050px;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
   width: 100%;
-  margin: auto;
-  padding: 100px clamp(35px, 9vw, 110px);
+  min-height: inherit;
+  padding: clamp(80px, 10vw, 150px) clamp(28px, 9vw, 145px);
+  pointer-events: none;
 }
-.moonlit-garden .moonlit-copy { position: relative; z-index: 1; text-align: center; }
-.moonlit-garden .moonlit-copy h1 { display: grid; gap: .05em; margin: .55em 0; font: 400 clamp(50px, 6vw, 88px)/1.08 var(--font-handwritten), cursive; }
+.moonlit-garden .moonlit-copy { width: min(650px, 100%); text-align: left; pointer-events: auto; }
+.moonlit-garden .moonlit-copy > p:first-child {
+  margin: 0 0 28px;
+  font: 500 11px/1.5 var(--font-body), sans-serif;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+}
+.moonlit-garden .moonlit-copy h1 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .05em .22em;
+  margin: 0;
+  font: 400 clamp(58px, 7.5vw, 118px)/1.02 var(--font-editorial), serif;
+  letter-spacing: -.035em;
+}
 .moonlit-garden .moonlit-copy h1 b { font-weight: 400; }
-.moonlit-garden .moonlit-copy h1 span { color: #c9b387; font: 400 .45em var(--font-editorial), serif; }
-.moonlit-garden .moonlit-copy p { margin: 15px 0; }
-.invitation-theme .moonlit-garden .moonlit-copy :is(p, h1, a) { color: #f7eedc; }
-.moonlit-garden .moonlit-copy .wedding-hero-link { color: inherit; border-color: #d7c39d; }
-.moonlit-garden .moonlit-portrait { position: relative; aspect-ratio: 3 / 4; border: 1px solid #cfbc8a; border-radius: 48% 48% 3px 3px; padding: 8px; }
-.moonlit-garden .moonlit-portrait .photo { height: 100%; border-radius: 48% 48% 1px 1px; overflow: hidden; }
-.moonlit-garden .moonlit-branches { position: absolute; z-index: 1; left: 0; bottom: 0; width: clamp(95px, 23vw, 310px); height: 80%; color: #b7c5a5; pointer-events: none; }
-.moonlit-garden .module-gallery-images figure { padding: 8px; background: #fffaf0; box-shadow: 0 12px 30px #18283a19; }
-.moonlit-garden .module-gallery-images figure:nth-child(even) { transform: translateY(18px); }
-.moonlit-garden .wedding-closing { position: relative; overflow: hidden; color: #f7eedc; background: radial-gradient(circle at 50% 0, #354b5f, #101e34 65%); }
-.template-cover.cover-moonlit-garden .cover-minimal { top: 29%; left: 18%; right: 18%; color: #fff3da; text-align: center; text-shadow: 0 2px 6px #081524; }
-.template-cover.cover-moonlit-garden .cover-minimal h3 { font-family: var(--font-handwritten), cursive; font-weight: 400; }
-.template-cover.cover-moonlit-garden .cover-minimal > span:last-child { display: block; position: static; text-align: center; margin-top: 12px; }
+.moonlit-garden .moonlit-copy h1 span { color: var(--moonlit-gold); font-size: .53em; font-style: italic; }
+.moonlit-garden .moonlit-hero-details { display: flex; flex-wrap: wrap; gap: 12px 30px; align-items: center; margin-top: 30px; }
+.moonlit-garden .moonlit-hero-details p { margin: 0; font-size: 13px; letter-spacing: .08em; }
+.invitation-theme .moonlit-garden .moonlit-copy :is(p, h1, a) { color: #fffaf0; text-shadow: 0 2px 14px #0009; }
+.moonlit-garden .moonlit-copy .wedding-hero-link {
+  justify-content: flex-start;
+  margin-top: 38px;
+  border-color: var(--moonlit-gold);
+  font-size: 11px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.moonlit-garden .wedding-section { padding-block: clamp(75px, 9vw, 140px); }
+.moonlit-garden .wedding-section-heading h2,
+.moonlit-garden :is(.couple-grid, .love-timeline, .wedding-calendar, .venue-details, .wedding-closing) h3 {
+  font-family: var(--font-editorial), serif;
+  font-weight: 400;
+}
+.moonlit-garden .wedding-section-heading h2 { font-size: clamp(42px, 5vw, 70px); letter-spacing: -.025em; }
+.moonlit-garden .couple-section { background: var(--moonlit-ivory); color: var(--moonlit-ink); }
+.moonlit-garden .couple-grid { max-width: 1080px; gap: clamp(28px, 9vw, 130px); }
+.moonlit-garden .couple-grid article { text-align: left; }
+.moonlit-garden .couple-grid article:nth-child(2) { margin-top: 110px; }
+.moonlit-garden .couple-grid .photo { height: auto; aspect-ratio: 4 / 5; }
+.moonlit-garden .couple-grid article > div:last-child { position: relative; width: 85%; margin: -35px 0 0 auto; padding: 28px; background: var(--moonlit-ivory); }
+.moonlit-garden .couple-grid h3 { font-size: clamp(30px, 3.2vw, 48px); }
+.moonlit-garden .couple-grid p, .moonlit-garden .love-timeline p { font-size: 14px; line-height: 1.9; }
+.moonlit-garden .story-section { background: #e6e5d9; color: var(--moonlit-ink); }
+.moonlit-garden .love-timeline { max-width: 1100px; }
+.moonlit-garden .love-timeline article { gap: clamp(32px, 7vw, 100px); padding-block: 35px; }
+.moonlit-garden .love-timeline .photo { height: auto; aspect-ratio: 4 / 3; }
+.moonlit-garden .love-timeline article::after, .moonlit-garden .timeline-heart { display: none; }
+.moonlit-garden .love-timeline h3 { font-size: clamp(30px, 3vw, 46px); }
+.moonlit-garden .wedding-calendar {
+  max-width: none;
+  padding: clamp(80px, 9vw, 140px) max(25px, 8vw);
+  color: #fffaf0;
+  background: linear-gradient(#0b1c17d9, #101b25eb), url("/images/moonlit-reception.jpg") center 48% / cover;
+}
+.invitation-theme .moonlit-garden .wedding-calendar :is(h2, h3, p, span, time, svg) { color: inherit; }
+.moonlit-garden .wedding-month { background: transparent; border: 1px solid #d5c09a75; color: #fffaf0; }
+.moonlit-garden .wedding-calendar .wedding-countdown { margin: 55px auto; padding-block: 55px; border-block: 1px solid #d5c09a75; }
+.moonlit-garden .wedding-countdown .countdown-grid > div { background: transparent; border: 0; box-shadow: none; }
+.moonlit-garden .calendar-event-timeline { max-width: 650px; margin-inline: auto; }
+.moonlit-garden .calendar-event-timeline li { border-color: #d5c09a80; }
+.moonlit-garden .gallery-section { background: #f7f3eb; }
+.moonlit-garden .module-gallery:not(.layout-carousel):not(.layout-filmstrip):not(.layout-slideshow) .module-gallery-images { gap: clamp(12px, 2vw, 28px); }
+.moonlit-garden .module-gallery-images figure { background: transparent; box-shadow: none; padding: 0; }
+.moonlit-garden .module-gallery.layout-editorial .module-gallery-images > :nth-child(3n) { width: 100%; }
+.moonlit-garden .wedding-venues { color: var(--moonlit-ink); background: #e6e5d9; }
+.moonlit-garden .wedding-venues::before {
+  content: "";
+  display: block;
+  width: min(100%, 1100px);
+  height: clamp(220px, 35vw, 440px);
+  margin: 0 auto clamp(55px, 7vw, 100px);
+  background: linear-gradient(#101b251a, #101b254d), url("/images/moonlit-reception.jpg") center 48% / cover;
+}
+.moonlit-garden .wedding-events { max-width: 1100px; gap: 30px; }
+.moonlit-garden .wedding-venues .venue-event { background: #f7f3eb; border: 0; }
+.moonlit-garden .venue-details { padding: clamp(28px, 4vw, 50px); }
+.moonlit-garden .venue-details h3 { font-size: clamp(30px, 3vw, 44px); }
+.moonlit-garden :is(.rsvp-section, .guestbook-section, .gift-section) { background: #142a25; color: #f5f0e5; }
+.moonlit-garden :is(.rsvp-form, .guestbook-form, .guestbook-entry, .wedding-form, .gift-qr) { color: #172622; }
+.invitation-theme .moonlit-garden :is(.rsvp-section, .guestbook-section, .gift-section) .wedding-section-heading :is(h2, p) { color: #f5f0e5; }
+.moonlit-garden .wedding-closing {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 70svh;
+  color: #fffaf0;
+  background: #101b25;
+}
+.moonlit-garden .moonlit-closing-photo, .moonlit-garden .moonlit-closing-photo .photo { position: absolute; inset: 0; width: 100%; height: 100%; z-index: -2; }
+.moonlit-garden .moonlit-closing-photo img { object-fit: cover; object-position: center 45%; }
+.moonlit-garden .wedding-closing::before { content: ""; position: absolute; inset: 0; z-index: -1; background: #07140bc9; }
+.invitation-theme .moonlit-garden .wedding-closing :is(h2, h3, p, span, svg) { color: #fffaf0; text-shadow: 0 2px 12px #000; }
+.moonlit-garden .wedding-closing h2 { font: 400 clamp(44px, 6vw, 80px)/1.1 var(--font-editorial), serif; }
 @media (max-width: 700px) {
   .moonlit-garden .moonlit-hero { min-height: 100svh; }
-  .moonlit-garden .moonlit-frame { grid-template-columns: 1fr; gap: 20px; padding: 78px 40px 65px; }
-  .moonlit-garden .moonlit-portrait { width: min(46vw, 190px); margin: auto; }
-  .moonlit-garden .moonlit-copy h1 { font-size: clamp(46px, 12vw, 65px); }
-  .moonlit-garden .moonlit-moon { width: 65px; top: 5%; right: 8%; }
+  .moonlit-garden .moonlit-hero-media > .photo img { object-position: center; }
+  .moonlit-garden .moonlit-hero-shade { background: linear-gradient(0deg, #091410ed, #09141050 55%, #09141025); }
+  .moonlit-garden .moonlit-frame { padding: 80px 28px 80px; }
+  .moonlit-garden .moonlit-copy h1 { font-size: clamp(51px, 12vw, 75px); }
+  .moonlit-garden .moonlit-copy > p:first-child { margin-bottom: 20px; font-size: 10px; }
+  .moonlit-garden .couple-grid { gap: 22px; }
+  .moonlit-garden .couple-grid article:nth-child(2) { margin-top: 55px; }
+  .moonlit-garden .couple-grid article > div:last-child { width: 94%; margin-top: -20px; padding: 16px 10px; }
+  .moonlit-garden .couple-grid h3 { font-size: 25px; }
+  .moonlit-garden .couple-grid p { font-size: 12px; }
+  .moonlit-garden .love-timeline article { grid-template-columns: 1fr; gap: 22px; margin: 0; padding: 0 0 50px; border: 0; }
+  .moonlit-garden .love-timeline article:nth-child(even) .photo { order: 0; }
+  .moonlit-garden .wedding-closing { min-height: 65svh; }
 }
 @media (prefers-reduced-motion: reduce) {
   .moonlit-garden *, .moonlit-garden *::before, .moonlit-garden *::after { scroll-behavior: auto; }

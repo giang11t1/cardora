@@ -1,6 +1,6 @@
 
 import { InvitationText } from "./InvitationText";
-import { Heart } from "lucide-react";
+import { ArrowDown, Heart } from "lucide-react";
 import { invitationAnchor } from "@/lib/wedding";
 import { InvitationDate } from "./InvitationDate";
 import { InvitationPhoto as Photo } from "./InvitationPhoto";
@@ -12,6 +12,7 @@ import { WeddingSections } from "./sections";
 import { HeroBackground } from "./HeroBackground";
 import { HeroLunarDate } from "./HeroLunarDate";
 import type { WeddingTemplateProps } from "./templates";
+import "./the-vow.css";
 
 function Names({ data }: Pick<WeddingTemplateProps, "data">) {
   return <HeroInvitation><h1><InvitationText as="b" textId="hero.groom" binding="groomName" className="hero-editable-text" data-hero-field="groomName">{data.couple.groom.name}</InvitationText><span>&</span><InvitationText as="b" textId="hero.bride" binding="brideName" className="hero-editable-text" data-hero-field="brideName">{data.couple.bride.name}</InvitationText></h1></HeroInvitation>;
@@ -42,7 +43,7 @@ export function JustMarriedTemplate({ data, storageKey }: WeddingTemplateProps) 
 }
 export function TheVowTemplate({ data, storageKey }: WeddingTemplateProps) {
   return <div className="wedding-template collection-template wedding-vow">
-    {data.sections.hero && <section className="wedding-hero vow-hero"><HeroBackground /><InvitationText as="p" textId="hero.title" className="vow-masthead">Lời hẹn trăm năm</InvitationText><div className="vow-spread"><div><InvitationText as="p" textId="hero.subtitle">Chúng mình cưới</InvitationText><Names data={data} /><DateLine data={data} /></div><ParallaxImage><AnimatedElement role="photo" animationId="hero-photo"><Photo src={data.couple.heroImage} alt="Trang ảnh cưới minh họa" preload /></AnimatedElement></ParallaxImage></div><InvitationText as="p" textId="hero.headline" binding="headline" className="vow-footnote">{data.couple.headline}</InvitationText></section>}
+    {data.sections.hero && <section className="wedding-hero vow-hero"><HeroBackground /><InvitationText as="p" textId="hero.title" className="vow-masthead">Lời hẹn trăm năm</InvitationText><div className="vow-spread"><div className="vow-copy"><InvitationText as="p" textId="hero.subtitle" className="vow-kicker">Chúng mình cưới</InvitationText><Names data={data} /><span className="vow-divider" aria-hidden="true">❧</span><InvitationText as="p" textId="hero.headline" binding="headline" className="vow-footnote">{data.couple.headline}</InvitationText><DateLine data={data} /></div><div className="vow-portrait"><ParallaxImage><AnimatedElement role="photo" animationId="hero-photo"><Photo src={data.couple.heroImage} alt="Trang ảnh cưới minh họa" preload /></AnimatedElement></ParallaxImage><span className="vow-portrait-ornament" aria-hidden="true">❧</span></div></div><a className="vow-scroll" href={data.sections.countdown ? "#wedding-calendar" : invitationAnchor(data)}><ArrowDown size={18} aria-hidden="true" /><InvitationText as="span" textId="hero.scroll" className="vow-visually-hidden">Cùng chung vui</InvitationText></a></section>}
     <Sections data={data} storageKey={storageKey} />
   </div>;
 }

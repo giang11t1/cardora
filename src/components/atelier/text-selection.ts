@@ -18,7 +18,7 @@ export function effectiveTextStyles(node: HTMLElement): TextStyle {
   const shadow = css.textShadow.match(/rgba?\(([^)]+)\)\s+(-?[\d.]+)px\s+(-?[\d.]+)px\s+([\d.]+)px/);
   const fontFamily = (Object.keys(textFonts) as (keyof typeof textFonts)[]).find((key) => {
     const variable = textFonts[key].css.match(/var\(([^)]+)\)/)?.[1];
-    return variable && css.getPropertyValue(variable).trim() === css.fontFamily;
+    return variable ? css.getPropertyValue(variable).trim() === css.fontFamily : !!textFonts[key].css && css.fontFamily === textFonts[key].css;
   }) ?? "original";
   return {
     fontFamily, fontSize: parseFloat(css.fontSize), fontWeight: parseInt(css.fontWeight) || 400,

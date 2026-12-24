@@ -8,9 +8,11 @@ import { X } from "lucide-react";
 import { visibleGiftRecipients, type GiftSettings } from "@/lib/wedding-gifts";
 import { WeddingGiftRecipientCard } from "./WeddingGiftRecipientCard";
 import { useInvitationLocale, T } from "@/components/i18n/LocaleProvider";
+import { useWeddingAnimation } from "../animation/AnimationProvider";
 
 export function WeddingGiftDialog({ settings, demo, preview = false, close, opener }: { settings: GiftSettings; demo: boolean; preview?: boolean; close: () => void; opener: RefObject<HTMLButtonElement | null> }) {
   const { t } = useInvitationLocale();
+  const { slug } = useWeddingAnimation();
   const dialog = useRef<HTMLDialogElement>(null);
   const recipients = preview
     ? (["bride", "groom"] as const).filter((side) => settings.recipients[side].enabled)
@@ -98,7 +100,7 @@ export function WeddingGiftDialog({ settings, demo, preview = false, close, open
       if (trigger?.isConnected) trigger.focus({ preventScroll: true });
     };
   }, [opener]);
-  return createPortal(<dialog ref={dialog} className={`wedding-gift-dialog gift-style-${settings.style}${settings.animation ? " gift-dialog-animated" : ""}`} aria-label={t("Hộp quà mừng cưới")}
+  return createPortal(<dialog ref={dialog} data-template={slug} className={`wedding-gift-dialog gift-style-${settings.style}${settings.animation ? " gift-dialog-animated" : ""}`} aria-label={t("Hộp quà mừng cưới")}
     onKeyDown={(event) => {
       if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); return; }
       if (event.key !== "Tab") return;

@@ -1,0 +1,108 @@
+.storefront .contact-widget {
+  position: fixed;
+  right: max(24px, env(safe-area-inset-right));
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  z-index: 29;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.contact-widget .contact-item {
+  animation: contact-enter 420ms cubic-bezier(.22, 1, .36, 1) backwards;
+}
+.contact-widget .contact-item-messenger { animation-delay: 100ms; }
+.contact-widget .contact-item-hotline { animation-delay: 200ms; }
+.storefront .contact-button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border: 2px solid var(--ivory, #f7f3eb);
+  border-radius: 50%;
+  color: white;
+  box-shadow: 0 4px 14px #40232826;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+  text-decoration: none;
+}
+.contact-button svg { width: 24px; height: 24px; }
+.contact-button.contact-zalo { background: #0068ff; }
+.contact-button.contact-messenger { background: #0866ff; }
+.contact-button.contact-hotline { background: var(--burgundy, #792e3d); }
+.storefront .contact-button:hover { transform: translateY(-3px) scale(1.1); box-shadow: 0 7px 22px #40232838; }
+.storefront .contact-button:active { transform: scale(.95); }
+.storefront .contact-button:focus-visible { outline: 2px solid var(--burgundy, #792e3d); outline-offset: 3px; }
+.contact-widget .contact-button:is(.contact-zalo, .contact-hotline)::before {
+  content: "";
+  position: absolute;
+  inset: -2px;
+  border: 1px solid #0068ff;
+  border-radius: inherit;
+  opacity: 0;
+  pointer-events: none;
+  animation: contact-ripple 6s ease-out 1s infinite;
+}
+.contact-widget .contact-button.contact-hotline::before {
+  border-color: var(--burgundy, #792e3d);
+  animation-delay: 5s;
+}
+.contact-widget .contact-messenger > svg { animation: contact-bounce 6s ease-in-out 3s infinite; }
+.contact-widget .contact-hotline > svg { animation: contact-ring 6s ease-in-out 5s infinite; }
+.contact-widget .contact-button:is(:hover, :focus-within, :active)::before,
+.contact-widget .contact-button:is(:hover, :focus-within, :active) > svg { animation-play-state: paused; }
+@keyframes contact-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes contact-ripple {
+  0% { opacity: .32; transform: scale(1); }
+  12% { opacity: 0; transform: scale(1.4); }
+  100% { opacity: 0; transform: scale(1.4); }
+}
+@keyframes contact-bounce {
+  0%, 10%, 100% { transform: translateY(0); }
+  3% { transform: translateY(-3px); }
+  6% { transform: translateY(1px); }
+}
+@keyframes contact-ring {
+  0%, 10%, 100% { transform: rotate(0); }
+  2%, 6% { transform: rotate(-10deg); }
+  4%, 8% { transform: rotate(10deg); }
+}
+.contact-tooltip {
+  position: absolute;
+  right: calc(100% + 6px);
+  padding: 9px 12px;
+  width: max-content;
+  max-width: min(240px, calc(100vw - 92px));
+  border: 1px solid var(--border, #d9bfc0);
+  border-radius: 6px;
+  background: var(--ivory, #f7f3eb);
+  color: var(--burgundy, #792e3d);
+  font: 12px/1.5 var(--font-body), sans-serif;
+  box-shadow: 0 3px 12px #40232814;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateX(4px);
+  transition: opacity 160ms ease, transform 160ms ease, visibility 160ms;
+}
+.contact-tooltip::after { content: ""; position: absolute; inset: 0 -10px 0 auto; width: 10px; }
+.contact-button:is(:hover, :focus-visible) .contact-tooltip { visibility: visible; opacity: 1; transform: translateX(0); }
+body:has(dialog[open], [aria-modal="true"]) .storefront .contact-widget,
+.storefront:has(.mobile-nav-panel.is-open) .contact-widget { display: none; }
+.storefront.marketing:has(.contact-widget) .back-to-top { right: max(24px, env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); }
+.footer-contact { margin-top: 22px; }
+.storefront .site-footer .footer-contact a { display: block; }
+@media (max-width: 700px) {
+  .storefront .contact-widget { right: max(16px, env(safe-area-inset-right)); bottom: calc(76px + env(safe-area-inset-bottom)); gap: 8px; }
+  .storefront .contact-button { width: 44px; height: 44px; }
+  .storefront.marketing:has(.contact-widget) .back-to-top { right: max(16px, env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .storefront .contact-button { transition: none; }
+  .contact-widget .contact-item,
+  .contact-widget .contact-button::before,
+  .contact-widget .contact-button > svg { animation: none; }
+  .contact-widget .contact-tooltip { transition: none; transform: none; }
+  .storefront .contact-button:is(:hover, :active) { transform: none; }
+}

@@ -9,6 +9,8 @@ import { MarketingReveal } from "./marketing-reveal";
 import { AccountNav } from "./auth/AccountNav";
 import { T, useAppLocale } from "@/components/i18n/LocaleProvider";
 import { HeaderLanguageSwitcher } from "@/components/i18n/HeaderLanguageSwitcher";
+import { FloatingContactWidget, FooterContactLinks } from "./support/ContactLinks";
+import { isContactPage } from "@/lib/contact";
 
 export function Brand() {
   const { t } = useAppLocale();
@@ -50,10 +52,11 @@ export function SiteHeader() {
 }
 
 export function SiteFooter() {
+  const path = usePathname();
   return <footer className="site-footer"><div className="container footer-top">
-    <div><Brand /><p><T text="Mỗi tấm thiệp, một câu chuyện." /><br /><T text="Làm nên từng khoảnh khắc đặc biệt." /></p></div>
+    <div><Brand /><p><T text="Mỗi tấm thiệp, một câu chuyện." /><br /><T text="Làm nên từng khoảnh khắc đặc biệt." /></p>{isContactPage(path) && <FooterContactLinks />}</div>
     <div><h3><T text="Khám phá" /></h3><Link href="/templates"><T text="Bộ sưu tập thiệp" /></Link><Link href="/pricing"><T text="Bảng giá" /></Link><Link href="/#how-it-works"><T text="Cách hoạt động" /></Link></div>
-    <div><h3>Cardora</h3><Link href="/#about"><T text="Về chúng mình" /></Link><Link href="/#faq"><T text="Câu hỏi thường gặp" /></Link><Link href="/templates"><T text="Trải nghiệm bản demo" /></Link></div>
+    <div><h3>Cardora</h3><Link href="/#about"><T text="Về chúng mình" /></Link><Link href="/#faq"><T text="Câu hỏi thường gặp" /></Link><Link href="/templates"><T text="Trải nghiệm bản demo" /></Link><Link href="/thiep-cuoi-online"><T text="Thiệp cưới online" /></Link><Link href="/cam-nang"><T text="Cẩm nang thiệp cưới" /></Link></div>
     <div className="footer-note"><Heart size={22} strokeWidth={1} /><p><T text="Được chăm chút cho" /><br /><T text="những ngày hạnh phúc." /></p><span><T text="Thiết kế tại Việt Nam" /></span></div>
   </div><div className="container footer-bottom"><span>© {new Date().getUTCFullYear()} Cardora</span><span><T text={process.env.NODE_ENV === "production" ? "Thanh toán an toàn qua payOS" : "Bản trải nghiệm · Thanh toán chỉ dành cho kiểm thử"} /></span><span><T text="Được viết bằng yêu thương ♡" /></span></div></footer>;
 }
@@ -61,5 +64,5 @@ export function SiteFooter() {
 export function SiteShell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const marketing = !path.startsWith("/editor/");
-  return <div className={`storefront${marketing ? " marketing" : ""}`}><SiteHeader />{marketing && <MarketingReveal />}{children}<SiteFooter /></div>;
+  return <div className={`storefront${marketing ? " marketing" : ""}`}><SiteHeader />{marketing && <MarketingReveal />}{children}<SiteFooter />{isContactPage(path) && <FloatingContactWidget />}</div>;
 }

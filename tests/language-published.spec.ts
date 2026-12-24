@@ -22,7 +22,7 @@ test.describe("published invitation viewing languages", () => {
   const firstPath = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/cccccccc-cccc-4ccc-8ccc-cccccccccccc/dddddddd-dddd-4ddd-8ddd-dddddddddddd.webp";
   const secondPath = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/cccccccc-cccc-4ccc-8ccc-cccccccccccc/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee.webp";
   test.beforeAll(async () => {
-    const coverImage = await sharp(await readFile("public/brand/cardora-icon-v2-192.png")).webp().toBuffer();
+    const coverImage = await sharp(await readFile("public/brand/cardora-icon-v3-192.png")).webp().toBuffer();
     const secondImage = await sharp({ create: { width: 1200, height: 630, channels: 3, background: "#147a55" } }).webp().toBuffer();
     server = createServer((request, response) => {
       response.setHeader("Content-Type", "application/json");

@@ -11,11 +11,13 @@ import { TemplatePreviewTrigger } from "@/components/templates/TemplatePreviewPr
 import { HeroMotion } from "@/components/hero-motion";
 import { T } from "@/components/i18n/LocaleProvider";
 import type { Metadata } from "next";
-import { siteOrigin } from "@/lib/site-metadata";
+import { pageMetadata } from "@/lib/seo";
+import { GuideLinks, SeoDiscoveryLinks } from "@/components/seo/Editorial";
 
 export const metadata: Metadata = {
-  alternates: { canonical: siteOrigin },
-  openGraph: { url: siteOrigin },
+  ...pageMetadata("/", "Thiệp Mời Online Đẹp – Tự Tạo Thiệp Cưới Online",
+    "Tự tạo thiệp mời online đẹp với Cardora: chỉnh ảnh, nhạc, lịch cưới và bản đồ. Thử miễn phí; xuất bản từ 129.000đ, RSVP từ Premium, song ngữ với Luxury."),
+  title: { absolute: "Thiệp Mời Online Đẹp – Tự Tạo Thiệp Cưới Online | Cardora" },
 };
 
 const features = [
@@ -30,7 +32,7 @@ const faqs = [
   ["Tạo thiệp miễn phí có cần đăng ký không?", "Bạn có thể chọn mẫu, thử editor và lưu bản demo ngay trên trình duyệt, không cần tài khoản hay thẻ thanh toán. Website chưa được xuất bản công khai."],
   ["Mình có thể sửa những gì trên thiệp?", "Bạn có thể đổi thông tin buổi lễ, tên hai bạn, địa điểm và các phần hiển thị. Bàn thiết kế còn cho phép kéo chữ, đổi kiểu chữ, màu giấy, ảnh, cỡ chữ, xoay và sắp xếp lớp trên trang bìa."],
   ["Lời mời có hiển thị đúng tên từng khách không?", "Có. Bản demo tạo link với tên khách trong URL để hiển thị lời chào riêng. Chỉ dùng tên hư cấu khi thử; link không đồng bộ dữ liệu thiệp giữa các thiết bị và chưa gửi tin nhắn tự động."],
-  ["Danh sách RSVP có phải dữ liệu khách thật không?", "Không. Bạn có thể xem dữ liệu minh họa hoặc phản hồi đã thử gửi trên chính trình duyệt này. Chưa có máy chủ để nhận phản hồi từ người khác."],
+  ["Danh sách RSVP có phải dữ liệu khách thật không?", "Demo chỉ dùng để thử phản hồi trên trình duyệt. Với thiệp đã xuất bản còn hiệu lực, gói Premium hoặc Luxury và RSVP được bật, khách có thể gửi xác nhận tham dự; bạn xem và xuất danh sách trong phần quản lý khách mời."],
   ["Làm thế nào để xuất bản thiệp?", process.env.NODE_ENV === "production" ? "Bạn có thể trải nghiệm miễn phí, sau đó chọn gói và thanh toán qua payOS để xuất bản thiệp." : "Bản demo miễn phí. Thanh toán trong môi trường phát triển chỉ dành cho kiểm thử."],
 ];
 
@@ -43,7 +45,7 @@ export default function Home() {
       <HeroMotion />
       <div className="container studio-hero-inner">
         <div className="studio-hero-copy"><span className="studio-kicker"><Heart size={15} strokeWidth={1.4} /> <T text="Một lời mời, thật nhiều yêu thương" /></span>
-          <h1><span><T text="Ngày mình chung đôi," /></span>{" "}<em><T text="gửi bằng một lời mời riêng." /></em></h1>
+          <h1><span><T text="Thiệp mời online," /></span>{" "}<em><T text="gửi trọn lời hẹn của bạn." /></em></h1>
           <p><T text="Không chỉ là thiệp cưới. Là câu chuyện của hai bạn, những lời thương và một ngày đáng nhớ — được gửi gắm trong một website thật đẹp." /></p>
           <div className="studio-hero-actions"><Link href="/templates" className="button"><T text="Tạo thiệp miễn phí" /> <ArrowUpRight size={18} /></Link><Link href="#collection" className="hero-secondary-link"><T text="Khám phá mẫu thiệp" /> <ArrowUpRight size={18} /></Link></div>
         </div>
@@ -86,6 +88,11 @@ export default function Home() {
       ] as const).map(([Icon, title, description]) => <div key={title}><span><Icon size={21} aria-hidden="true" /></span><div><h3><T text={title} /></h3><p><T text={description} /></p></div></div>)}</div>
     </div></section>
     <section className="faq-section container" id="faq"><div><span className="studio-kicker"><T text="Để bạn thêm yên tâm" /></span><h2><T text="Điều bạn" /><br /><T text="muốn biết." /></h2><p><T text="Một vài câu trả lời trước" /><br /><T text="khi bắt đầu lời mời của mình." /></p></div><div className="faq-list">{faqs.map(([question, answer]) => <details key={question}><summary><T text={question} /><span>+</span></summary><p><T text={answer} /></p></details>)}</div></section>
+    <section className="container seo-home-content" lang="vi"><h2>Thiệp mời online cho ngày vui, bắt đầu từ thiệp cưới</h2>
+      <p>Cardora hiện tập trung vào thiệp cưới dạng website: chọn mẫu, thêm tên và ảnh, chỉnh lịch trình cùng địa chỉ rồi xuất bản một đường dẫn để gửi cho khách. Bộ sưu tập có phong cách truyền thống, tối giản và sang trọng. Mẫu sinh nhật và họp lớp chưa được cung cấp; bạn không cần chọn nhầm một mẫu cưới cho sự kiện khác.</p>
+      <p>Thử thiết kế miễn phí trước khi đăng nhập và thanh toán. Basic từ 129.000đ có nhạc, album và bản đồ; Premium 249.000đ thêm RSVP và quản lý khách mời; Luxury 349.000đ hỗ trợ song ngữ Anh – Việt. <Link href="/pricing">Xem giá, thời hạn và giới hạn ảnh của từng gói</Link>.</p>
+      <SeoDiscoveryLinks /><GuideLinks slugs={["cach-tao-thiep-cuoi-online", "thiep-cuoi-online-la-gi", "cach-gui-thiep-cuoi-online"]} />
+    </section>
     <section className="studio-final-cta"><div className="container"><Heart size={30} strokeWidth={1} /><span className="handwritten"><T text="Ngày đẹp nhất, đang chờ." /></span><h2><T text="Bắt đầu lời mời" /><br /><T text="của hai bạn." /></h2><p><T text="Chọn một mẫu, thêm một chút yêu thương. Còn lại, để Cardora cùng bạn chăm chút." /></p><Link href="/templates" className="button"><T text="Tạo thiệp miễn phí" /> <ArrowUpRight size={18} /></Link><small><T text="Không cần tài khoản. Không cần thanh toán." /></small></div></section>
   </main></SiteShell>;
 }

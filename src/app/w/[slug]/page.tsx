@@ -10,13 +10,14 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const { slug } = await params;
   const { data, error } = await publishedRow(slug);
   const share = error ? null : publicShareData(data);
-  if (!share) return {};
+  if (!share) return { robots: { index: false, follow: false } };
   const title = share.names;
   const description = `${share.names} — ${share.date}. ${share.bilingual ? "Trân trọng kính mời bạn chung vui. You are warmly invited to celebrate with us." : "Trân trọng kính mời bạn chung vui."}`;
   const url = new URL(`/w/${encodeURIComponent(slug)}`, siteOrigin).href;
   const image = new URL(`/w/${encodeURIComponent(slug)}/social-image?v=${share.version}`, siteOrigin).href;
   return {
     title,
+    robots: { index: false, follow: false },
     description,
     alternates: { canonical: url },
     openGraph: { type: "website", siteName: "Cardora", url, title, description, images: [{ url: image, secureUrl: image, type: "image/jpeg", width: 1200, height: 630, alt: title }] },

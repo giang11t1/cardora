@@ -3,18 +3,25 @@ import { expect, test } from "@playwright/test";
 test("site icons and bilingual social card are shared across application routes", async ({ page, request }) => {
   for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
     await page.setViewportSize(viewport);
-    for (const route of ["/", "/editor/hy-su", "/dang-nhap", "/partner", "/admin"]) {
+    for (const route of ["/", "/templates", "/templates/the-eternity", "/pricing", "/demo/the-eternity",
+      "/editor/hy-su", "/dang-nhap", "/dang-ky", "/tai-khoan", "/partner", "/admin"]) {
       await page.goto(route);
-      await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute("href", "/brand/cardora-icon-v2.svg");
-      await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", "/brand/cardora-apple-v2.png");
-      await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /^https?:\/\/.+\/brand\/cardora-social-v2\.png$/);
+      await expect(page.locator('link[rel="icon"][type="image/x-icon"]')).toHaveAttribute("href", "/favicon.ico?v=3");
+      await expect(page.locator('link[rel="apple-touch-icon"]')).toHaveAttribute("href", "/apple-touch-icon.png?v=3");
+      await expect(page.locator('link[rel="icon"]')).toHaveCount(4);
+      await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", route === "/templates/the-eternity"
+        ? /^https?:\/\/.+\/images\/wedding-hero\.jpg$/ : /^https?:\/\/.+\/brand\/cardora-social-v2\.png$/);
       await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute("content", "summary_large_image");
-      await expect(page.locator('meta[property="og:locale:alternate"]')).toHaveAttribute("content", "en_US");
-      await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", /Tạo thiệp.*Create/);
+      if (["/editor/hy-su", "/dang-nhap", "/dang-ky", "/tai-khoan", "/partner", "/admin"].includes(route)) {
+        await expect(page.locator('meta[property="og:locale:alternate"]')).toHaveAttribute("content", "en_US");
+        await expect(page.locator('meta[property="og:description"]')).toHaveAttribute("content", /Tạo thiệp.*Create/);
+      }
     }
   }
-  for (const url of ["/favicon.ico?v=2", "/brand/cardora-icon-v2.svg", "/brand/cardora-icon-v2-32.png",
-    "/brand/cardora-icon-v2-192.png", "/brand/cardora-icon-v2-512.png", "/brand/cardora-apple-v2.png", "/brand/cardora-social-v2.png"]) {
-    expect((await request.get(url)).status(), url).toBe(200);
+  for (const url of ["/favicon.ico?v=3", "/brand/cardora-icon-v3-32.png",
+    "/brand/cardora-icon-v3-192.png", "/brand/cardora-icon-v3-512.png", "/icon.png?v=3", "/apple-touch-icon.png?v=3", "/brand/cardora-social-v2.png"]) {
+    const response = await request.get(url);
+    expect(response.status(), url).toBe(200);
+    expect(response.headers()["content-type"], url).toMatch(url.includes(".ico") ? /image\/(x-icon|vnd.microsoft.icon)/ : /image\/png/);
   }
 });

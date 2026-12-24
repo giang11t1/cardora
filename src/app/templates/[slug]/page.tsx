@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Check, Smartphone } from "lucide-react";
@@ -10,19 +11,36 @@ import { TemplateCollection } from "@/components/template-collection";
 import { Suspense } from "react";
 import { DetailPrice, DetailThemeProvider, DetailThemeSwatches } from "@/components/templates/template-theme";
 import { T } from "@/components/i18n/LocaleProvider";
-import { siteOrigin } from "@/lib/site-metadata";
+import { pageMetadata } from "@/lib/seo";
+import { Breadcrumbs, GuideLinks } from "@/components/seo/Editorial";
+import { getTemplatePackage } from "@/lib/catalog";
 
 export function generateStaticParams() { return templates.map(({ slug }) => ({ slug })); }
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const template = getTemplate((await params).slug);
-  return { title: template ? `Mẫu cưới ${template.name}` : "Không tìm thấy mẫu",
-    ...(template ? { alternates: { canonical: `${siteOrigin}/templates/${template.slug}` }, openGraph: { url: `${siteOrigin}/templates/${template.slug}` } } : {}) };
+  if (!template) notFound();
+  return pageMetadata(`/templates/${template.slug}`, `Mẫu thiệp cưới ${template.name} – Phong cách ${template.category.toLowerCase()}`,
+    `${template.description} Xem mẫu thiệp cưới ${template.name}, chỉnh ảnh và nội dung; xuất bản từ gói ${getTemplatePackage(template.slug).name}.`, template.image);
 }
 async function TemplateDetailContent({ params }: { params: Promise<{ slug: string }> }) {
   const template = getTemplate((await params).slug);
   if (!template) notFound();
-  return <DetailThemeProvider template={template}><main id="main-content" className="container detail-page"><Link className="text-link back-link" href="/templates"><ArrowLeft size={16} /> <T text="Bộ sưu tập thiệp" /></Link><div className="template-detail-grid"><div className="detail-cover"><DetailLivePreview template={template} /></div><div className="detail-copy"><div className="section-note"><T text={template.category} /></div><h1>{template.name}</h1><p><T text={template.description} /></p><DetailThemeSwatches template={template} /><div className="detail-price"><T text="Từ" /> <DetailPrice price={template.price} /><small><T text="Giá dự kiến · Trải nghiệm demo miễn phí" /></small></div><TemplateDetailActions template={template} /><div className="detail-features">{["Bố cục riêng, tối ưu trên điện thoại", "Giới thiệu cô dâu, chú rể & chuyện tình yêu", "Album ảnh & đếm ngược ngày cưới", "Lễ nhà trai, nhà gái & bản đồ địa điểm", "Xác nhận tham dự & sổ lưu bút", "Mã QR minh họa & nhạc nền tùy chọn"].map((item) => <span key={item}><Check size={16} /><T text={item} /></span>)}</div><p className="detail-hint"><Smartphone size={17} /> <T text="Bản xem trước trực tiếp với khung điện thoại." /></p></div></div><section className="related-templates"><h2><T text="Có thể bạn cũng thích" /></h2><TemplateCollection featured exclude={template.slug} previewEnabled={false} /></section></main></DetailThemeProvider>;
+  return <main id="main-content" className="container detail-page">
+    <Breadcrumbs items={[{ label: "Cardora", href: "/" }, { label: "Thiệp cưới online", href: "/thiep-cuoi-online" },
+      { label: "Mẫu thiệp cưới", href: "/templates" }, { label: template.name, href: `/templates/${template.slug}` }]} />
+    <Link className="text-link back-link" href="/templates"><ArrowLeft size={16} /> <T text="Bộ sưu tập thiệp" /></Link>
+    <Suspense fallback={<header className="seo-intro"><h1>{template.name}</h1><p>{template.description}</p>
+      <Link href={`/demo/${template.slug}`} className="button">Xem demo {template.name}</Link></header>}>
+    <DetailThemeProvider template={template}><div className="template-detail-grid"><div className="detail-cover"><DetailLivePreview template={template} /></div><div className="detail-copy"><div className="section-note"><T text={template.category} /></div><h1>{template.name}</h1><p><T text={template.description} /></p><DetailThemeSwatches template={template} /><div className="detail-price"><T text="Từ" /> <DetailPrice price={template.price} /><small><T text="Trải nghiệm demo miễn phí" /></small></div><TemplateDetailActions template={template} /><div className="detail-features">{["Bố cục riêng, tối ưu trên điện thoại", "Giới thiệu cô dâu, chú rể & chuyện tình yêu", "Album ảnh & đếm ngược ngày cưới", "Lễ nhà trai, nhà gái & bản đồ địa điểm", "Xác nhận tham dự & sổ lưu bút", "Mã QR minh họa & nhạc nền tùy chọn"].map((item) => <span key={item}><Check size={16} /><T text={item} /></span>)}</div><p className="detail-hint"><Smartphone size={17} /> <T text="Bản xem trước trực tiếp với khung điện thoại." /></p></div></div></DetailThemeProvider></Suspense>
+    <section className="seo-template-context" lang="vi"><div><h2>Thiệp cưới {template.name}: {template.category.toLowerCase()} và riêng biệt</h2>
+      <p>{template.description} Bạn có thể thử mẫu trên điện thoại và máy tính, thay tên, ảnh và thông tin buổi lễ trước khi quyết định xuất bản.</p>
+      <p>Mẫu này bắt đầu từ gói {getTemplatePackage(template.slug).name}. Nhạc, album, lịch cưới và bản đồ có từ Basic. RSVP và quản lý khách mời cần Premium trở lên; song ngữ Anh – Việt cần Luxury.</p>
+      <p><Link href="/pricing">Xem giá và quyền lợi xuất bản</Link>{" · "}<Link href="/thiep-cuoi-online">Hướng dẫn chọn và tạo thiệp cưới online</Link></p></div>
+      <Image src={template.image} width={600} height={400} sizes="(max-width: 700px) 100vw, 360px" alt={`Ảnh minh họa thiệp cưới ${template.name}, phong cách ${template.category.toLowerCase()}`} />
+    </section>
+    <GuideLinks slugs={["phong-cach-thiep-cuoi-online", "cach-tao-thiep-cuoi-online"]} />
+    <section className="related-templates"><h2><T text="Có thể bạn cũng thích" /></h2><TemplateCollection featured exclude={template.slug} previewEnabled={false} /></section></main>;
 }
-export default function TemplateDetailPage({ params }: { params: Promise<{ slug: string }> }) {
-  return <SiteShell><Suspense fallback={<p role="status"><T text="Đang mở mẫu thiệp…" /></p>}><TemplateDetailContent params={params} /></Suspense></SiteShell>;
+export default async function TemplateDetailPage({ params }: { params: Promise<{ slug: string }> }) {
+  return <SiteShell>{await TemplateDetailContent({ params })}</SiteShell>;
 }

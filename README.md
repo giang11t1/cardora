@@ -162,7 +162,90 @@ and select that publication in the owner's guest dashboard. Verify the response,
 guest count, and export, and confirm another publication does not include it.
 Existing customers do not need to pay again or republish for this fix.
 
+### Brand favicon assets
+
+The official C-and-sparkle icon is derived from
+`public/brand/cardora-icon-source.png` (the supplied artwork), not the header
+wordmark. Regenerate PNG sizes and the multi-size ICO using
+`node scripts/generate-brand-icons.mjs`. Root metadata uses fixed `v=3` cache
+versions for conventional filenames and versioned `cardora-icon-v3-*` PNGs.
+There is no PWA manifest or service worker; 192px and 512px assets are available
+without introducing installability. An SVG is deliberately omitted because the
+source is raster and substituting a font glyph or approximate tracing would
+change the C. Social images remain independently configured.
+
+### Organic search rollout
+
+Cardora's searchable marketing content uses the existing `siteOrigin`, sitemap
+and metadata infrastructure. Set `APP_BASE_URL` and `NEXT_PUBLIC_SITE_URL` to
+`https://cardora.vn` for the production build. Preview deployments are noindex.
+The root metadata defaults to noindex; intended marketing pages explicitly opt
+in. Published `/w/` invitations retain their personalized social previews but
+are noindex and omitted from the sitemap. Do not block `/w/` in robots.txt:
+Google needs to fetch the page to see noindex, and social crawlers need its metadata.
+
+| Page | Primary intent |
+| --- | --- |
+| `/` | Thiệp mời online |
+| `/thiep-cuoi-online` | Thiệp cưới online; tạo thiệp cưới online |
+| `/thiep-cuoi-song-ngu` | Thiệp cưới online song ngữ |
+| `/thiep-cuoi-online-co-nhac` | Thiệp cưới online có nhạc |
+| `/thiep-cuoi-online-rsvp` | Thiệp cưới online có xác nhận tham dự |
+| `/templates` | Browse and compare wedding invitation designs |
+| `/templates/[slug]` | Named template and its particular style |
+| `/pricing` | Publishing prices and plan comparison |
+| `/cam-nang` and its six articles | Practical how-to and planning questions |
+
+Birthday and reunion landing pages are deliberately deferred: the current
+product has wedding-specific templates and publishing flows. Do not advertise
+those categories as available until dedicated products exist. Editorial content
+is intentionally Vietnamese, marked `lang="vi"`; existing application and
+invitation language controls remain intact. Maintain descriptions and guides
+when product capabilities or package prices change.
+
+Manual Google Search Console steps after an approved deployment:
+
+1. Add a Domain property for `cardora.vn` and complete Google's DNS TXT verification
+   with your DNS provider. Do not put verification credentials in source code.
+2. Submit `https://cardora.vn/sitemap.xml`. Inspect the homepage, four landing pages,
+   guide hub, articles and sample template pages; confirm the live canonical,
+   successful fetch and indexing eligibility, then request indexing where needed.
+3. Confirm personalized invitations and private routes are excluded. Pages already
+   indexed may take time to disappear after Google observes noindex; use Search
+   Console's temporary removal tool only if an urgent privacy removal is needed.
+4. Monitor Page indexing for duplicate canonicals and exclusions, and Performance
+   by Vietnamese queries and landing page. Canonical tags are signals, not a
+   guaranteed selection; check whether Google chooses `cardora.vn` over legacy URLs.
+5. Review clicks and invitation creation/publication conversion through existing
+   reporting. No new analytics or consent mechanism is added by this change.
+
+Local checks cannot confirm Google indexing, real production HTTP responses,
+search impressions or ranking. Content, crawlability and internal linking improve
+eligibility and relevance; they do not guarantee a search position. Keep improving
+guides from real customer questions rather than publishing keyword-only variants.
+
 ### Application and invitation languages
+
+Public marketing pages share a floating support widget and footer contact links.
+Configure `NEXT_PUBLIC_CONTACT_ZALO_PHONE` and `NEXT_PUBLIC_CONTACT_HOTLINE` with
+phone numbers, `NEXT_PUBLIC_CONTACT_MESSENGER_URL` with
+`https://m.me/{pageUsername}`, and `NEXT_PUBLIC_CONTACT_FACEBOOK_URL` with an
+HTTPS Facebook page URL. Empty values hide individual links; invalid nonempty
+values report configuration errors. Rebuild after changing these public variables.
+The floating widget excludes Facebook's page link (available in the footer) and
+is limited to `/`, `/templates`, template details, and `/pricing`. It hides while
+marketing dialogs or mobile navigation are open and reserves space for back-to-top.
+Floating contacts use staggered six-second attention cycles with short blue/burgundy
+ripples and icon motion. Hover or keyboard focus pauses these cues; reduced-motion
+preferences disable the entrance, attention motion, and transform feedback.
+
+The Eternity uses the existing self-hosted Vietnamese Cormorant Garamond faces
+at medium weight for headings and couple names, Lora Italic for short section
+subtitles, and Be Vietnam Pro for body text and controls. Its responsive type
+scale is scoped to Eternity (including the gift dialog); saved text styles remain
+authoritative. Thumbnails reuse the already loaded Cormorant face without adding
+font downloads to the homepage. No publication snapshots or customer typography
+settings are rewritten.
 
 The header's **VI / EN** control selects the application language. Vietnamese is the default; the application preference is saved in `cardora:application-locale` and the `cardora_locale` cookie, without changing routes, slugs, authentication callbacks, or payment return URLs. The shared `ApplicationLocaleProvider` also synchronizes same-origin editor iframes without navigation or recreating the editor.
 

@@ -6,7 +6,7 @@ import { weddingForTemplate } from "../src/lib/wedding";
 
 const families: Record<string, { heading: string; hero: string }> = {
   "hy-su": { heading: "EB Garamond", hero: "EB Garamond" },
-  "the-eternity": { heading: "Noto Serif Display", hero: "Cormorant Garamond" },
+  "the-eternity": { heading: "Cormorant Garamond", hero: "Cormorant Garamond" },
   "dear-love": { heading: "Lora", hero: "Cormorant Garamond" },
   "love-letter": { heading: "Allura", hero: "EB Garamond" },
   "our-film": { heading: "Noto Serif Display", hero: "Playfair Display" },

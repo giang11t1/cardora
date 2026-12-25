@@ -3,7 +3,7 @@ import { templates } from "../src/lib/catalog";
 import { musicLibrary, templateDefaultMusic } from "../src/config/music-library";
 import { templateAnimationProfiles } from "../src/config/template-animation-profiles";
 
-import { activeCount, audioState, advancing, observeAudio } from "./wedding-music-fixture";
+import { activeCount, audioState, advancing, mockManagedMusic, observeAudio } from "./wedding-music-fixture";
 
 const errors = new WeakMap<Page, string[]>();
 test.beforeEach(async ({ page }) => {
@@ -163,32 +163,32 @@ for (const [index, template] of templates.entries()) {
     await expect.poll(() => activeCount(page)).toBe(0);
   });
 
-  test(`${template.slug}: catalogue previews remain silent when opening and switching templates`, async ({ page }) => {
+  test(`${template.slug}: catalogue previews play their tracks and release them when switching`, async ({ page }) => {
+    await mockManagedMusic(page, musicLibrary.map((item) => item.id));
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/templates");
     const card = page.locator(".template-card:visible").filter({ has: page.getByRole("link", { name: `Xem chi tiết mẫu ${template.name}`, exact: true }) });
     await card.getByRole("button", { name: "Xem trước", exact: true }).click();
     const modal = page.getByRole("dialog", { name: "Xem trước mẫu thiệp", exact: true });
-    const frame = page.frames().find((item) => item.url().includes(`demo/${template.slug}?embed=true`))!;
-    await expect(frame.locator(".wedding-music-toggle")).toBeVisible();
-    await expect.poll(() => page.evaluate(() => window.musicTestPlayCalls ?? 0)).toBe(0);
-    await expect.poll(() => activeCount(page)).toBe(0);
-    expect(await page.evaluate(() => window.musicTestPlayCalls ?? 0)).toBe(0);
+    await expect(modal.frameLocator("iframe").locator(".wedding-music-toggle")).toBeVisible();
+    await advancing(page);
+    expect((await audioState(page))!.src).toContain(encodeURIComponent(track.id));
+    const previous = await page.evaluateHandle(() => window.musicTestAudio!.find((audio) => !audio.paused)!);
     const next = templates[(index + 1) % templates.length];
     await modal.getByRole("button", { name: "Đóng bản xem trước", exact: true }).click();
     await expect(modal).toHaveCount(0);
     await expect.poll(() => activeCount(page), { timeout: 1000 }).toBe(0);
-    await page.goto("/templates");
     const nextCard = page.locator(".template-card:visible").filter({ has: page.getByRole("link", { name: `Xem chi tiết mẫu ${next.name}`, exact: true }) });
     await nextCard.getByRole("button", { name: "Xem trước", exact: true }).click();
     const nextModal = page.getByRole("dialog", { name: "Xem trước mẫu thiệp", exact: true });
-    const nextFrame = page.frames().find((item) => item.url().includes(`demo/${next.slug}?embed=true`))!;
-    await expect(nextFrame.locator(".wedding-music-toggle")).toBeVisible();
-    await expect.poll(() => page.evaluate(() => window.musicTestPlayCalls ?? 0)).toBe(0);
-    await expect.poll(() => activeCount(page)).toBe(0);
+    await expect(nextModal.frameLocator("iframe").locator(".wedding-music-toggle")).toBeVisible();
+    await advancing(page);
+    expect((await audioState(page))!.src).toContain(encodeURIComponent(templateDefaultMusic[next.slug]));
+    expect(await previous.evaluate((audio) => audio.paused)).toBe(true);
     await nextModal.getByRole("button", { name: "Đóng bản xem trước", exact: true }).click();
     await expect.poll(() => activeCount(page), { timeout: 1000 }).toBe(0);
     await expect(nextModal).toHaveCount(0);
+    await previous.dispose();
   });
 
   test(`${template.slug}: editor previews, selects and replaces real library music without losing saved choices`, async ({ page }) => {

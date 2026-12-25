@@ -10,7 +10,7 @@
   --inv-heading-weight: 500;
 }
 .wedding-dear {
-  --inv-heading-font: "Cardora Lora", serif;
+  --inv-heading-font: "Cardora Cormorant Garamond", serif;
   --inv-hero-font: "Cardora Cormorant Garamond", serif;
   --inv-heading-weight: 400;
 }
@@ -25,9 +25,9 @@
   --inv-heading-weight: 400;
 }
 .wedding-journey {
-  --inv-heading-font: "Cardora Raleway", sans-serif;
-  --inv-hero-font: "Cardora Lora", serif;
-  --inv-heading-weight: 500;
+  --inv-heading-font: "Cardora Great Vibes", cursive;
+  --inv-hero-font: "Cardora Great Vibes", cursive;
+  --inv-heading-weight: 400;
 }
 .wedding-garden {
   --inv-heading-font: "Cardora Dancing Script", cursive;

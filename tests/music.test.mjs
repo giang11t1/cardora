@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import { resolve, extname } from "node:path";
 import { chromium } from "@playwright/test";
 import ts from "typescript";
-import { musicLibrary, musicCategories, DEMO_MUSIC_TRACK_ID, templateDefaultMusic } from "../src/config/music-library.ts";
+import { bundledMusicTracks, musicLibrary, musicCategories, DEMO_MUSIC_TRACK_ID, templateDefaultMusic } from "../src/config/music-library.ts";
 import { defaultPresentation, weddingPresentationSchema } from "../src/lib/wedding-document.ts";
 import { templates } from "../src/lib/catalog.ts";
 import {
@@ -13,10 +13,10 @@ import {
   localMusicRepository, resolveMusicTrack,
 } from "../src/lib/wedding-audio.ts";
 
-test("the registry preserves original WAV licensing and registers all seven supplied MP3 files", async () => {
-  assert.equal(musicLibrary.length, 8);
-  assert.equal(new Set(musicLibrary.map((track) => track.id)).size, 8);
-  const mp3s = musicLibrary.filter((track) => track.audioUrl.endsWith(".mp3"));
+test("the registry preserves original WAV licensing and registers supplied and authorized bundled MP3 files", async () => {
+  assert.equal(musicLibrary.length, 10);
+  assert.equal(new Set(musicLibrary.map((track) => track.id)).size, 10);
+  const mp3s = musicLibrary.filter((track) => track.publication === "demo-only");
   assert.equal(mp3s.length, 7);
   for (const track of mp3s) {
     const bytes = await readFile(new URL(`../private/demo-music/${track.audioUrl.split("/").at(-1)}`, import.meta.url));
@@ -49,12 +49,12 @@ test("the registry preserves original WAV licensing and registers all seven supp
 
 test("all registered template defaults select demo music without overwriting legacy or customer settings", () => {
   const expectedFiles = {
-    "hy-su": "Beautiful-In-White.mp3", "love-letter": "i-do.mp3",
-    "dear-love": "cham-em-mot-doi.mp3", "our-film": "love-paradise.mp3",
-    "just-married": "ngay-dau-tien.mp3", "the-vow": "ta-la-cua-nhau.mp3",
-    "secret-garden": "When-You-Tell-Me-That-You-Love-Me.mp3",
-    amour: "Beautiful-In-White.mp3", "the-eternity": "love-paradise.mp3",
-    "moonlit-garden": "ngay-chung-doi.wav",
+    "hy-su": "/music/Đám Cưới Trên Đường Quê.mp3", "love-letter": "/music/demo/i-do.mp3",
+    "dear-love": "/music/demo/cham-em-mot-doi.mp3", "our-film": "/music/demo/love-paradise.mp3",
+    "just-married": "/music/demo/ngay-dau-tien.mp3", "the-vow": "/music/demo/ta-la-cua-nhau.mp3",
+    "secret-garden": "/music/demo/When-You-Tell-Me-That-You-Love-Me.mp3",
+    amour: "/music/demo/Beautiful-In-White.mp3", "the-eternity": "/music/demo/love-paradise.mp3",
+    "moonlit-garden": "/music/Marry You.mp3",
   };
   assert.deepEqual(Object.keys(expectedFiles).sort(), templates.map(({ slug }) => slug).sort());
   for (const template of templates) {
@@ -62,7 +62,7 @@ test("all registered template defaults select demo music without overwriting leg
     assert.equal(defaults.music.enabled, true);
     assert.equal(defaults.music.trackId, templateDefaultMusic[template.slug]);
     assert.ok(musicLibrary.some((track) => track.id === defaults.music.trackId));
-    assert.equal(musicLibrary.find((track) => track.id === defaults.music.trackId).audioUrl, `/music/demo/${expectedFiles[template.slug]}`);
+    assert.equal(decodeURI(musicLibrary.find((track) => track.id === defaults.music.trackId).audioUrl), expectedFiles[template.slug]);
     assert.equal(defaults.music.start, "automatic");
     assert.equal(defaults.music.volume, 1);
     assert.equal(defaults.music.loop, true);
@@ -75,6 +75,28 @@ test("all registered template defaults select demo music without overwriting leg
     assert.deepEqual(weddingPresentationSchema.parse({ ...defaults, music: defaultMusicSettings }).music, defaultMusicSettings);
     assert.equal(weddingPresentationSchema.parse({ ...defaults, music: { ...custom, trackId: DEMO_MUSIC_TRACK_ID } }).music.trackId, DEMO_MUSIC_TRACK_ID);
   }
+});
+
+test("bundled defaults resolve in all modes without depending on managed-library availability", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = () => { throw new Error("Bundled tracks must not fetch the managed registry"); };
+  try {
+    for (const track of bundledMusicTracks) {
+      const bytes = await readFile(new URL(`../public${track.audioUrl}`, import.meta.url));
+      assert.ok(bytes.length > 100000);
+      assert.equal(bytes.toString("ascii", 0, 3), "ID3");
+      assert.ok(track.duration > 120);
+      assert.equal(track.publication, "allowed");
+      assert.equal((await resolveMusicTrack(track.id)).track, track);
+      assert.equal((await resolveMusicTrack(track.id, true)).track, track);
+    }
+    assert.equal(defaultPresentation("moonlit-garden").music.trackId, "demo:marry-you");
+    assert.equal(defaultPresentation("hy-su").music.trackId, "demo:dam-cuoi-tren-duong-que");
+    for (const [slug, trackId] of [["moonlit-garden", DEMO_MUSIC_TRACK_ID], ["hy-su", "demo:beautiful-in-white"]]) {
+      const saved = { ...defaultPresentation(slug), music: { ...defaultMusicSettings, enabled: true, trackId } };
+      assert.deepEqual(weddingPresentationSchema.parse(saved).music, saved.music);
+    }
+  } finally { globalThis.fetch = originalFetch; }
 });
 
 test("settings validate bounded volume, new automatic mode and backwards compatible modes", () => {

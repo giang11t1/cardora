@@ -16,7 +16,7 @@ function metadata(env = {}) {
 test("production metadata and generated legacy links use the official HTTPS origin", () => {
   const site = metadata({ NODE_ENV: "production" });
   assert.equal(site.siteOrigin, "https://cardora.vn");
-  assert.equal(site.socialImageUrl, "https://cardora.vn/brand/cardora-social-v2.png");
+  assert.equal(site.socialImageUrl, "https://cardora.vn/images/social/cardora-homepage-v2.jpg");
   for (const current of ["https://cardora.vn", "https://www.cardora.vn", "https://cardora-brown.vercel.app"]) {
     assert.equal(site.publicSiteOrigin(current), "https://cardora.vn");
   }

@@ -29,17 +29,17 @@ for (const width of [390, 1440]) {
     await expect(zalo.getByRole("tooltip")).toHaveCount(0);
     await page.screenshot({ path: info.outputPath("contacts.png"), animations: "disabled" });
     await page.evaluate(() => scrollTo(0, 750));
-    const top = page.getByRole("button", { name: "Về đầu trang" });
+    const top = page.locator("body > .storefront > .back-to-top");
     await expect(top).toBeVisible();
     const widgetBox = await widget.boundingBox(), topBox = await top.boundingBox();
     expect(widgetBox!.y + widgetBox!.height).toBeLessThan(topBox!.y);
-    await expect(page.locator(".footer-contact a")).toHaveCount(4);
+    await expect(page.locator("body > .storefront .footer-contact a")).toHaveCount(4);
     await page.evaluate(() => {
       localStorage.setItem("cardora:application-locale", "en");
       window.dispatchEvent(new Event("cardora-app-locale"));
     });
     await expect(page.getByRole("navigation", { name: "Customer support" })).toBeVisible();
-    await expect(page.locator(".footer-contact")).toContainText("Contact Cardora");
+    await expect(page.locator("body > .storefront .footer-contact")).toContainText("Contact Cardora");
     await page.evaluate(() => {
       const dialog = document.createElement("dialog");
       document.body.append(dialog);

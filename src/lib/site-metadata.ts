@@ -25,6 +25,14 @@ export function publicSiteOrigin(currentOrigin: string): string {
 }
 
 export const siteOrigin = configuredSiteOrigin();
-export const socialImageUrl = new URL("/brand/cardora-social-v2.png", siteOrigin).href;
+export const socialImageUrl = new URL("/images/social/cardora-homepage-v2.jpg", productionOrigin).href;
+export const socialImage = {
+  url: socialImageUrl,
+  secureUrl: socialImageUrl,
+  width: 1200,
+  height: 630,
+  type: "image/jpeg",
+  alt: "Cardora — Thiệp mời online. Mỗi tấm thiệp, một câu chuyện. Các mẫu Hỷ Sự, Moonlit Garden và Dear Love trên điện thoại.",
+};
 export const siteTitle = "Cardora – Thiệp mời online | Online invitations";
 export const siteDescription = "Tạo thiệp mời online mang dấu ấn riêng. Create a beautiful, personal invitation with Cardora.";

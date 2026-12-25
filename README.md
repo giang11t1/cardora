@@ -174,6 +174,14 @@ without introducing installability. An SVG is deliberately omitted because the
 source is raster and substituting a font glyph or approximate tracing would
 change the C. Social images remain independently configured.
 
+The homepage and general marketing fallback use
+`public/images/social/cardora-homepage-v2.jpg`, a 1200 × 630 optimized JPEG
+showcasing Hỷ Sự, Moonlit Garden, and Dear Love in phone mockups. Metadata uses
+the fixed HTTPS URL `https://cardora.vn/images/social/cardora-homepage-v2.jpg`,
+including image dimensions, MIME type, alt text, secure URL, and a large Twitter
+card. Template-specific images and personalized `/w/` social-image routes remain
+independent. Use a new filename for future revisions to avoid stale crawler caches.
+
 ### Organic search rollout
 
 Cardora's searchable marketing content uses the existing `siteOrigin`, sitemap
@@ -852,7 +860,7 @@ The **Quà mừng cưới** panel configures the heading/description, style, ani
 
 QR and avatar uploads reuse the shared 50 MiB JPEG/PNG/WebP/HEIC/HEIF optimization pipeline and IndexedDB image repository. QR images render with `object-fit: contain`, preserve their margins and download as the stored optimized Blob bytes. This checks **image validity, not bank QR semantics or ownership**: customers must scan and verify their own code in their bank app, especially after image optimization. Local images are device/origin-only and can disappear if storage is cleared or evicted. Replaced successful assets are not automatically deleted because other local drafts may still reference them.
 
-The music registry includes seven demo-only MP3s and a generated CC0 test instrumental. The original template assignments apply to new invitations; existing selections remain intact. Publication does not change the selected track. Guests see one floating vinyl toggle; configuration remains in the editor.
+The music registry includes seven demo-only MP3s, two user-supplied bundled MP3s, and a generated CC0 test instrumental. Template assignments apply to new invitations; existing selections remain intact. Publication does not change the selected track. Guests see one floating vinyl toggle; configuration remains in the editor.
 
 ### Original test music
 
@@ -862,11 +870,12 @@ The music registry includes seven demo-only MP3s and a generated CC0 test instru
 node scripts/generate-demo-music.mjs
 ```
 
-`templateDefaultMusic` in `src/config/music-library.ts` assigns the supplied MP3s to the nine templates:
+`templateDefaultMusic` in `src/config/music-library.ts` assigns the following defaults:
 
 | Template | Default file |
 | --- | --- |
-| Hỷ Sự | `Beautiful-In-White.mp3` |
+| The Moonlit Garden | `public/music/Marry You.mp3` (Bruno Mars) |
+| Hỷ Sự | `public/music/Đám Cưới Trên Đường Quê.mp3` |
 | Love Letter | `i-do.mp3` |
 | Dear Love | `cham-em-mot-doi.mp3` |
 | Our Film | `love-paradise.mp3` |
@@ -878,11 +887,15 @@ node scripts/generate-demo-music.mjs
 
 The editor labels the seven MP3s “Chỉ dùng thử”. The original WAV remains registered under its existing ID and is available for Basic, Premium and Luxury. Existing documents, including disabled music and selected uploads, are not overwritten. Older saved documents without a music field still migrate to disabled/manual playback.
 
+The two bundled defaults use `demo:marry-you` and `demo:dam-cuoi-tren-duong-que`. Quick Preview, Detail, Demo, and new Editor invitations share these assignments; the Music panel selects them automatically. They resolve directly to the supplied local files, without requiring managed-library uploads or substituting another song. The supplier is responsible for recording usage rights; these files are not covered by the generated instrumental's CC0 dedication.
+
 **MP3 rights are not verified.** The seven supplied MP3s are kept outside the public directory and served only by the development server. Apply `20261217100000_admin_music_library.sql` before deployment, then use **Quản lý nhạc** in the admin dashboard to upload a recording for its existing ID, document and confirm distribution rights, and activate it. Active tracks are served from private storage through a no-store endpoint; deactivation takes effect on subsequent requests. Production deployments must not expose `private/demo-music`. No alternate soundtrack is substituted. The CC0 dedication applies only to the generated WAV. For customer uploads, the owner's permission confirmation is stored with the audio metadata.
 
 The renderer attempts playback once when a configured automatic track is prepared. If native policy rejects playback, the invitation remains visible and the player retries after a permitted interaction; the vinyl button can also start the track. There are no consent checkboxes, music popups, progress bars, guest volume controls or visible track credits. A deliberate guest pause is retained per template/draft for the current application session, including replacement iframes and Back/Forward navigation; only a direct music toggle resumes it. This runtime preference does not rewrite saved invitation music settings.
 
-The persistent app shell publishes committed route changes to the existing `MusicPlayback` registry. Eligibility uses the same-origin **top-level** Detail, Editor or Demo route and the owning template/draft, not an iframe's internal `/demo` URL. Homepage, collection and thumbnail routes are always silent. Retained inactive frames suspend without clearing their source, volume, position or playback intent; route return resumes only eligible, visible, non-manually-paused owners. All play/recovery paths and asynchronous completions recheck eligibility. Replaced or detached frame documents release obsolete registrations, observers and media resources. `tests/music-lifecycle.spec.ts` exercises native audio with client navigation, retained frames, tab recovery, manual pause, stale play completion and bounded owner/listener registrations.
+Standalone Demo music is prepared but remains paused behind the opening screen. The opening click unlocks its existing player once; animation completion and scroll-controller cleanup do not suspend or restart it. The music player owns temporary visibility interruptions and manual pause intent. A rejected Demo autoplay request is not retried by focus events; a valid interaction or the music button can recover it. Delayed source resolution may still require another interaction under native browser policies. `tests/demo-music-lifecycle.spec.ts` observes native media calls, opening, cleanup, rejection recovery, manual controls, navigation and 120 seconds of uninterrupted playback.
+
+The persistent app shell publishes committed route changes to the existing `MusicPlayback` registry. Eligibility uses the same-origin **top-level** Detail, Editor or Demo route and the owning template/draft, not an iframe's internal `/demo` URL. Homepage, collection and thumbnail routes remain silent except for a matching session-bound iframe inside an open Quick Preview modal. Closing that modal stops its player and invalidates eligibility. Retained inactive frames suspend without clearing their source, volume, position or playback intent; route return resumes only eligible, visible, non-manually-paused owners. All play/recovery paths and asynchronous completions recheck eligibility. Replaced or detached frame documents release obsolete registrations, observers and media resources. `tests/music-lifecycle.spec.ts` exercises native audio with client navigation, retained frames, tab recovery, manual pause, stale play completion and bounded owner/listener registrations.
 
 Playback requests use the configured audible volume when calling `audio.play()`; they do not exploit a muted/zero-volume request and subsequently unmute to circumvent policy. Fading begins only after the browser accepts playback. Rejected promises are handled, not repeatedly retried without interaction. Same-origin preview/editor iframes use `allow="autoplay"`; asynchronous `postMessage` is never treated as transferable user activation. Browsers and mobile power/data policies can still require a direct tap inside the frame.
 
@@ -1069,6 +1082,47 @@ Images are downloaded from Unsplash and reused under the [Unsplash License](http
 | `flowers.jpg` | https://images.unsplash.com/photo-1523438885200-e635ba2c371e |
 | `celebration.jpg` | https://images.unsplash.com/photo-1519225421980-715cb0215aed |
 | `table.jpg` | https://images.unsplash.com/photo-1511795409834-ef04bbd61622 |
+| `moonlit-editorial/couple.webp` | https://images.unsplash.com/photo-1537633552985-df8429e8048b |
+| `moonlit-editorial/horizon.webp` | https://images.unsplash.com/photo-1532712938310-34cb3982ef74 |
+| `moonlit-editorial/silk.webp` | https://images.unsplash.com/photo-1529636798458-92182e662485 |
+| `moonlit-editorial/moonlight.webp` | https://images.unsplash.com/photo-1519741497674-611481863552 |
+| `moonlit-editorial/garden-candles.webp` | Nathan Cowley, https://www.pexels.com/photo/selective-focus-of-candlesticks-on-table-with-wedding-set-up-1128783/ |
+
+The Moonlit Garden candlelight photograph is used under the
+[Pexels License](https://www.pexels.com/license/), which permits website and
+template use; it is downloaded locally, not hotlinked. The other Moonlit assets
+use the Unsplash License above.
+
+### Moonlit Garden: Korean Midnight Romance
+
+The existing `moonlit-garden` ID and slug now render an independent nine-chapter
+editorial design: a cinematic cover, offset portraits, oversized date typography,
+photographic storytelling, a mixed-proportion album, dark reception details,
+a personal RSVP letter, stationery-inspired gifts, and a photographic closing.
+The five local WebP assets above are sample photographs, not a claim about the
+subjects' nationality or endorsement. Existing customer photographs and text,
+section ordering/visibility, theme customization, and image transformations take
+precedence over sample defaults. Calendar, album gestures/lightbox, venues,
+RSVP, guestbook, gift QR, entitlements, effects and music use existing infrastructure.
+
+Cormorant Garamond and Great Vibes use the existing self-hosted invitation font
+faces, including Vietnamese coverage. Bodoni Moda is self-hosted for numeric
+date typography only, under the SIL Open Font License included at
+`public/fonts/bodoni-moda/OFL.txt`; Be Vietnam Pro remains the body font.
+
+**Compatibility:** publication snapshots preserve data, not a renderer version.
+The redesign therefore applies to both new and previously saved/published
+Moonlit Garden invitations when this code is released. This design change was
+explicitly approved; it does not migrate or alter saved invitation records.
+Other template renderers and the shared audio playback controller are unchanged.
+
+The continuous Editor preview sizes its iframe to the entire invitation document,
+not to the visible design canvas. Moonlit Garden's cinematic cover and closing
+use `--editor-viewport-height` in that mode; the closing minimum height is bounded
+at 420–720px (420–640px on mobile) and may grow for actual text content.
+Story, album, event and form sections remain content-sized. This prevents a
+viewport-height closing section from expanding with its own iframe and pushing
+the photograph and thank-you text far away from the visible lower canvas.
 
 Playfair Display, Be Vietnam Pro and Dancing Script are served through `next/font/google` under their upstream open font licenses. Wedding car, road, botanical wreath and ribbon illustrations are original SVGs. No third-party audio recording is bundled; the browser acceptance suite generates its own short sine-wave fixture.
 # Quản trị Cardora

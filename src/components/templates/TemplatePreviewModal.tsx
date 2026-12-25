@@ -21,6 +21,7 @@ export function TemplatePreviewModal({ template, variant = "original", onClose, 
     const previousPadding = document.body.style.paddingRight;
     document.body.style.paddingRight = `${window.innerWidth - document.documentElement.clientWidth}px`;
     document.body.style.overflow = "hidden";
+    if (element) element.dataset.previewRoute = window.location.pathname;
     element?.showModal();
     return () => {
       element?.close();
@@ -29,12 +30,18 @@ export function TemplatePreviewModal({ template, variant = "original", onClose, 
       if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus({ preventScroll: true });
     };
   }, []);
-  return <dialog ref={dialog} className="live-preview-modal" aria-labelledby="live-preview-title" onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => {
+  const close = useCallback(() => {
+    const element = dialog.current;
+    element?.querySelector("iframe")?.contentWindow?.dispatchEvent(new CustomEvent("hy-demo-music-command", { detail: "stop" }));
+    element?.close();
+    onClose();
+  }, [onClose]);
+  return <dialog ref={dialog} className="live-preview-modal" data-preview-slug={template.slug} aria-labelledby="live-preview-title" onCancel={(event) => { event.preventDefault(); close(); }} onClick={(event) => {
     if (event.target !== event.currentTarget) return;
     const rect = event.currentTarget.getBoundingClientRect();
-    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose();
+    if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) close();
   }}>
-    <PreviewContent key={template.slug} template={template} variant={variant} close={onClose} onSelect={onSelect} />
+    <PreviewContent key={template.slug} template={template} variant={variant} close={close} onSelect={onSelect} />
   </dialog>;
 }
 
@@ -78,7 +85,7 @@ function PreviewContent({ template, variant, close, onSelect }: { template: Temp
   return <div className="live-preview-layout">
     <header className="live-preview-header"><div><h2 id="live-preview-title"><T text="Xem trước mẫu thiệp" /></h2><span>{code}</span></div><button autoFocus className="icon-button" aria-label={t("Đóng bản xem trước")} onClick={close}><X size={21} /></button></header>
     <div className="live-preview-body"><section className="live-preview-stage" aria-label={t("Lời mời trực tiếp")}>
-      {session ? <MobilePreviewFrame key={session} iframe={iframe} src={`/demo/${template.slug}?embed=true&previewSession=${session}`} name={template.name} loading={!state} failed={failed} retry={retry} onLoad={() => send("ping")} onError={() => setFailed(true)} demoUrl={demoUrl} /> : <div className="live-phone-frame" role="status"><T text="Đang chuẩn bị bản xem trước…" /></div>}
+      {session ? <MobilePreviewFrame key={session} iframe={iframe} src={`/demo/${template.slug}?embed=true&quickPreview=true&previewSession=${session}`} name={template.name} loading={!state} failed={failed} retry={retry} onLoad={() => send("ping")} onError={() => setFailed(true)} demoUrl={demoUrl} /> : <div className="live-phone-frame" role="status"><T text="Đang chuẩn bị bản xem trước…" /></div>}
       <TemplatePreviewControls state={state} send={send} demoUrl={demoUrl} />
       <p className="live-preview-note"><T text={state?.reducedMotion ? "Giảm chuyển động đang bật. Bạn vẫn có thể cuộn thủ công." : "Cuộn trong thiệp để khám phá. Chạm vào thiệp sẽ dừng tự cuộn."} /></p>
     </section><details ref={info} className="live-template-info" open><summary>{t("Thông tin mẫu")} {template.name}</summary><div>

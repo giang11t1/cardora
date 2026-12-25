@@ -13,6 +13,7 @@ import { HeroBackground } from "./HeroBackground";
 import { HeroLunarDate } from "./HeroLunarDate";
 import type { WeddingTemplateProps } from "./templates";
 import "./the-vow.css";
+import "./just-married-typography.css";
 
 function Names({ data }: Pick<WeddingTemplateProps, "data">) {
   return <HeroInvitation><h1><InvitationText as="b" textId="hero.groom" binding="groomName" className="hero-editable-text" data-hero-field="groomName">{data.couple.groom.name}</InvitationText><span>&</span><InvitationText as="b" textId="hero.bride" binding="brideName" className="hero-editable-text" data-hero-field="brideName">{data.couple.bride.name}</InvitationText></h1></HeroInvitation>;

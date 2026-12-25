@@ -60,10 +60,15 @@ for (const template of templates) {
     }
     const rgb = (hex: string) => `rgb(${[1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16)).join(", ")})`;
     await expect(frame.locator(".wedding-template")).toHaveCSS("background-color", rgb(variant.tokens.background));
-    await expect(frame.locator(".story-section")).toHaveCSS("background-color", rgb(variant.tokens.secondary));
-    await expect(frame.locator(".wedding-month")).toHaveCSS("background-color", rgb(variant.tokens.surface));
-    await expect(frame.locator(".wedding-closing")).toHaveCSS("background-color", rgb(variant.tokens.secondary));
-    await expect(frame.locator(".wedding-closing h3")).toHaveCSS("color", rgb(variant.tokens.heading));
+    if (template.slug === "moonlit-garden") {
+      await expect(frame.locator(".moonlit-date-chapter")).toHaveCSS("background-color", rgb(variant.tokens.secondary));
+      await expect(frame.locator(".moonlit-finale h3")).toHaveCSS("color", "rgb(247, 245, 239)");
+    } else {
+      await expect(frame.locator(".story-section")).toHaveCSS("background-color", rgb(variant.tokens.secondary));
+      await expect(frame.locator(".wedding-month")).toHaveCSS("background-color", rgb(variant.tokens.surface));
+      await expect(frame.locator(".wedding-closing")).toHaveCSS("background-color", rgb(variant.tokens.secondary));
+      await expect(frame.locator(".wedding-closing h3")).toHaveCSS("color", rgb(variant.tokens.heading));
+    }
     await frame.getByRole("button", { name: "Mở hộp lời chúc", exact: true }).click();
     await frame.getByLabel("Tên trên lời chúc").fill("Khách chọn màu");
     await frame.getByLabel("Lời chúc nổi").fill("Chúc hai bạn hạnh phúc bên nhau!");

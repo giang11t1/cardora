@@ -1,0 +1,17 @@
+.cover-moonlit-garden .cover-moonlit-editorial {
+  position: absolute;
+  inset: 0;
+  padding: 9% 8%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  color: #f7f5ef;
+  text-align: left;
+  background: linear-gradient(180deg, #202a3540, transparent 30%, #202a35ed);
+}
+.cover-moonlit-garden .cover-moonlit-editorial > span { font: 400 20px/1.2 var(--font-display), serif; }
+.cover-moonlit-garden .cover-moonlit-editorial p { font-size: 10px; letter-spacing: .04em; margin-bottom: 14px; }
+.cover-moonlit-garden .cover-moonlit-editorial h3 { font: 400 clamp(28px, 3vw, 40px)/1.2 var(--font-display), serif; margin: 0 0 18px; color: inherit; }
+.cover-moonlit-garden .cover-moonlit-editorial h3 i { font-size: .7em; font-weight: 400; }
+.cover-moonlit-garden .cover-moonlit-editorial div > span { font-size: 11px; }
+.cover-moonlit-garden > .photo img { object-position: 50% 28%; }

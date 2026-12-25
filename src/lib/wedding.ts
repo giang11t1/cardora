@@ -103,10 +103,20 @@ export function weddingForTemplate(template: TemplateInfo): WeddingData {
     ...mockWedding,
     couple: {
       ...mockWedding.couple,
-      groom: { ...mockWedding.couple.groom, name: groom, fullName: groom, introduction: defaultGroomIntroduction },
-      bride: { ...mockWedding.couple.bride, name: bride, fullName: bride },
-      ...(template.slug === "moonlit-garden" ? { heroImage: "/images/moonlit-couple.jpg" } : {}),
+      groom: { ...mockWedding.couple.groom, name: groom, fullName: groom, introduction: defaultGroomIntroduction, ...(template.slug === "moonlit-garden" ? { photo: "/images/moonlit-editorial/moonlight.webp" } : {}) },
+      bride: { ...mockWedding.couple.bride, name: bride, fullName: bride, ...(template.slug === "moonlit-garden" ? { photo: "/images/moonlit-editorial/couple.webp" } : {}) },
+      ...(template.slug === "moonlit-garden" ? { heroImage: "/images/moonlit-editorial/couple.webp" } : {}),
     },
+    ...(template.slug === "moonlit-garden" ? {
+      loveStory: mockWedding.loveStory.map((moment, index) => ({ ...moment, image: `/images/moonlit-editorial/${["horizon", "silk", "moonlight"][index]}.webp` })),
+      gallery: [
+        { src: "/images/moonlit-editorial/couple.webp", alt: "Ảnh minh họa đôi uyên ương trong ngày cưới" },
+        { src: "/images/moonlit-editorial/silk.webp", alt: "Không gian lễ cưới ngoài trời" },
+        { src: "/images/moonlit-editorial/horizon.webp", alt: "Khoảnh khắc lãng mạn tại lễ cưới" },
+        { src: "/images/moonlit-editorial/moonlight.webp", alt: "Ảnh minh họa đôi uyên ương trong ngày cưới" },
+        { src: "/images/moonlit-editorial/garden-candles.webp", alt: "Bàn tiệc cưới được trang trí tinh tế" },
+      ],
+    } : {}),
     theme: template.theme,
   };
 }

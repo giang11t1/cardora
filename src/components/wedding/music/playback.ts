@@ -32,6 +32,25 @@ export function musicSessions() {
 export function musicRouteEligible(ownerPath: string, ownerDraft: string | null = null): boolean {
   const host = audioHost();
   const path = host.location.pathname;
+  if (window !== host) {
+    const own = new URL(window.location.href);
+    if (own.searchParams.get("quickPreview") === "true") {
+      const frame = window.frameElement;
+      const modal = frame?.closest<HTMLDialogElement>("dialog.live-preview-modal[open]");
+      const slug = own.pathname.match(/^\/demo\/([^/]+)\/?$/)?.[1];
+      const session = own.searchParams.get("previewSession");
+      if (!frame?.isConnected || !modal || !slug || !session || !/^\/(?:templates\/?)?$/.test(path) ||
+          path !== ownerPath || modal.dataset.previewRoute !== path || modal.dataset.previewSlug !== slug) return false;
+      const frameUrl = new URL((frame as HTMLIFrameElement).src, host.location.href);
+      if (frameUrl.origin !== host.location.origin || frameUrl.pathname !== own.pathname ||
+          frameUrl.searchParams.get("quickPreview") !== "true" || frameUrl.searchParams.get("previewSession") !== session) return false;
+      for (let node: Element | null = frame; node; node = node.parentElement) {
+        const css = host.getComputedStyle(node);
+        if (css.display === "none" || css.visibility === "hidden" || node.hasAttribute("hidden")) return false;
+      }
+      return true;
+    }
+  }
   const published = /^\/w\/([^/]+)\/?$/.exec(path);
   if (published) return window === host && path === ownerPath && isValidWeddingSlug(published[1]);
   if (!/^\/(?:editor|demo)\/[^/]+\/?$/.test(path) && !/^\/templates\/[^/]+\/?$/.test(path)) return false;
@@ -105,6 +124,7 @@ export class MusicPlayback {
   private intended = false;
   private suspended = false;
   private pending = false;
+  private autoplayBlocked = false;
   private savedTime = 0;
   private volume = 0.5;
   private muted = false;
@@ -116,7 +136,7 @@ export class MusicPlayback {
   private state: PlaybackState = { playing: false, loading: false, error: "", track: null };
   private notify: (state: PlaybackState) => void;
 
-  constructor(notify: (state: PlaybackState) => void, eligible?: () => boolean, private published = false) {
+  constructor(notify: (state: PlaybackState) => void, eligible?: () => boolean, private published = false, private demo = false) {
     this.notify = notify;
     const host = audioHost();
     const ownerPath = host.location.pathname;
@@ -263,7 +283,7 @@ export class MusicPlayback {
   }
 
   async resume(explicit = false) {
-    if (this.disposed || !this.canPlay() || !this.intended || !this.trackId || (!explicit && (this.muted || this.volume === 0)) || document.visibilityState === "hidden") return;
+    if (this.disposed || !this.canPlay() || !this.intended || !this.trackId || (!explicit && (this.muted || this.volume === 0 || this.demo && this.autoplayBlocked)) || document.visibilityState === "hidden") return;
     this.suspended = false;
     if (!this.audio.paused) { this.pending = false; return; }
     if (this.inFlight) return;
@@ -283,12 +303,14 @@ export class MusicPlayback {
           this.playTimer = setTimeout(() => reject(new Error("Playback timeout")), 15_000);
         }),
       ]);
+      if (this.demo && (this.disposed || attempt !== this.attempt)) return;
       if (!this.canPlay() || this.disposed || this.suspended || !this.intended) { this.audio.pause(); return; }
       if (this.disposed || attempt !== this.attempt) return;
       clearTimeout(this.playTimer);
       this.inFlight = false;
       if (!this.canPlay() || this.suspended || document.hidden || !this.intended) { this.audio.pause(); return; }
       this.pending = false;
+      this.autoplayBlocked = false;
       this.audio.volume = 0;
       this.emit({ playing: true, loading: false });
       this.ramp(this.muted ? 0 : this.volume);
@@ -297,6 +319,13 @@ export class MusicPlayback {
       clearTimeout(this.playTimer);
       this.inFlight = false;
       this.pending = true;
+      if (this.demo) {
+        this.autoplayBlocked = error instanceof DOMException && error.name === "NotAllowedError";
+        if (error instanceof DOMException && error.name === "AbortError") {
+          this.emit({ playing: !this.audio.paused, loading: false });
+          return;
+        }
+      }
       this.emit({ error: error instanceof DOMException && error.name === "NotAllowedError"
         ? "Trình duyệt chặn tự phát. Chạm nút đĩa nhạc để nghe."
         : "Chưa thể phát nhạc. Hãy chạm nút đĩa nhạc để thử lại hoặc kiểm tra tệp trong trình chỉnh sửa." });
@@ -319,6 +348,7 @@ export class MusicPlayback {
   stop() {
     this.intended = false;
     this.pending = false;
+    this.autoplayBlocked = false;
     this.suspended = false;
     this.savedTime = 0;
     this.attempt++;

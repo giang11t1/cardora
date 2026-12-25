@@ -103,7 +103,7 @@ function WeddingExperienceContent({ template, wedding, embed = false, detailPrev
     {opened && !embed && !editorPreview && !published && <DemoHeader template={template} storageId={storageId} returnTo={returnTo} themeVariant={settings.resolvedThemeVariant} />}
     {!showcase && storage.error && <div className="demo-storage-error form-error" role="alert"><T text={storage.error} /><button onClick={storage.reset}><T text="Xóa bản lưu" /></button></div>}
     {!showcase && artwork.error && <div className="demo-storage-error form-error" role="alert"><T text={artwork.error} /><button onClick={artwork.reset}><T text="Xóa trang bìa lỗi" /></button></div>}
-    {opened && <DemoPlaybackController slug={template.slug} session={previewSession} embed={embed} autoPreview={autoPreview} musicAvailable={data.music.enabled && settings.music.enabled && !!settings.music.trackId} suspendMusicOnCleanup={!published} />}
+    {opened && <DemoPlaybackController slug={template.slug} session={previewSession} embed={embed} autoPreview={autoPreview} musicAvailable={data.music.enabled && settings.music.enabled && !!settings.music.trackId} suspendMusicOnCleanup={!published && (embed || editorPreview)} />}
     <div className="invitation-theme" lang={locale} data-viewing-locale={locale} data-publication-id={publicationId} data-custom-palette={customPalette ? "true" : undefined} data-continuous-editor={editorPreview ? "true" : undefined} data-editor-opening-hidden={editorPreview && !data.sections.hero ? "true" : undefined} data-template={template.slug} data-rsvp-visible={rsvpVisible} data-theme-variant={settings.resolvedThemeVariant} data-live-wishes-enabled={settings.liveWishes.enabled && settings.effects.guestbook} style={{ ...themeVariables(customPalette ?? settings.themeTokens), "--wedding-accent": data.theme.accent, "--wedding-accent-text": customPalette?.heading ?? accent.text, "--wedding-button-text": customPalette?.buttonText ?? accent.buttonText, "--wedding-background": customPalette?.background ?? data.theme.background, "--wedding-text": customPalette?.text ?? data.theme.text } as React.CSSProperties}>
     {opened && <AmbientEffects />}
     {!embed && !editorPreview && bilingual && <InvitationLanguageSwitcher />}
@@ -116,7 +116,7 @@ function WeddingExperienceContent({ template, wedding, embed = false, detailPrev
         <Template data={cover || editorPreview ? { ...data, sections: { ...data.sections, hero: !cover } } : data} storageKey={demoInteractionKey(template.slug, data.id, showcase, storageId)} />
     </main>}
     </ImageTransformProvider></InvitationImageProvider>
-    {data.music.enabled && <WeddingMusicPlayer settings={settings.music} openingLocked={!opened} published={published} />}
+    {data.music.enabled && <WeddingMusicPlayer settings={settings.music} openingLocked={!opened} published={published} demo={!embed && !editorPreview && !published} />}
     {opened && data.guestbook.enabled && settings.liveWishes.enabled && settings.effects.guestbook && (editorPreview || (!published || legacyPublication) && settings.liveWishes.guestbookEnabled) && <FloatingGuestbook settings={customPalette && !presentation.value.liveWishes ? { ...settings.liveWishes, backgroundColor: customPalette.wishBubbleBackground, textColor: customPalette.wishBubbleText } : settings.liveWishes} rsvpVisible={rsvpVisible} editor={editorPreview} demo={!published} />}
     </div>
     {!showcase && presentation.error && <p className="demo-storage-error form-error" role="alert">{presentation.error}</p>}

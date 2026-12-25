@@ -36,7 +36,7 @@ async function TemplateDetailContent({ params }: { params: Promise<{ slug: strin
       <p>{template.description} Bạn có thể thử mẫu trên điện thoại và máy tính, thay tên, ảnh và thông tin buổi lễ trước khi quyết định xuất bản.</p>
       <p>Mẫu này bắt đầu từ gói {getTemplatePackage(template.slug).name}. Nhạc, album, lịch cưới và bản đồ có từ Basic. RSVP và quản lý khách mời cần Premium trở lên; song ngữ Anh – Việt cần Luxury.</p>
       <p><Link href="/pricing">Xem giá và quyền lợi xuất bản</Link>{" · "}<Link href="/thiep-cuoi-online">Hướng dẫn chọn và tạo thiệp cưới online</Link></p></div>
-      <Image src={template.image} width={600} height={400} sizes="(max-width: 700px) 100vw, 360px" alt={`Ảnh minh họa thiệp cưới ${template.name}, phong cách ${template.category.toLowerCase()}`} />
+      <div className="seo-template-image"><Image src={template.image} fill sizes="(max-width: 700px) 100vw, 360px" alt={`Ảnh minh họa thiệp cưới ${template.name}, phong cách ${template.category.toLowerCase()}`} /></div>
     </section>
     <GuideLinks slugs={["phong-cach-thiep-cuoi-online", "cach-tao-thiep-cuoi-online"]} />
     <section className="related-templates"><h2><T text="Có thể bạn cũng thích" /></h2><TemplateCollection featured exclude={template.slug} previewEnabled={false} /></section></main>;

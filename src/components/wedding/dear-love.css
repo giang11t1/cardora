@@ -1,0 +1,259 @@
+.invitation-theme .wedding-dear {
+  --inv-heading-font: "Cardora Cormorant Garamond", serif;
+  --inv-hero-font: "Cardora Cormorant Garamond", serif;
+  --dear-paper: var(--invitation-background, #f8f5ef);
+  --dear-ink: var(--invitation-text, #302c28);
+  --dear-olive: var(--invitation-primary, #525b43);
+  --dear-wash: var(--invitation-secondary, #e9e4d9);
+  --dear-line: var(--invitation-border, #a4a68c);
+  background: var(--dear-paper);
+  color: var(--dear-ink);
+  font-family: var(--font-body), sans-serif;
+}
+
+.invitation-theme .wedding-dear .wedding-section {
+  padding: clamp(56px, 7vw, 94px) max(24px, calc((100% - 1120px) / 2));
+}
+.invitation-theme .wedding-dear .wedding-section-heading {
+  max-width: 720px;
+  margin: 0 auto clamp(30px, 4vw, 48px);
+  text-align: center;
+}
+.invitation-theme .wedding-dear .wedding-section-heading > svg { margin-inline: auto; }
+.invitation-theme .wedding-dear :is(.wedding-section-heading h2, .calendar-schedule-heading, .wedding-closing > h2) {
+  font-family: var(--inv-heading-font);
+  font-size: clamp(38px, 4.5vw, 64px);
+  line-height: 1.12;
+  font-weight: 500;
+  text-wrap: balance;
+}
+.invitation-theme .wedding-dear .wedding-section-heading p {
+  margin-top: 12px;
+  font-size: clamp(14px, 1.2vw, 16px);
+  line-height: 1.75;
+}
+.invitation-theme .wedding-dear :is(.couple-grid p, .love-timeline p, .venue-details p, .wedding-closing > p) {
+  font-size: 15px;
+  line-height: 1.85;
+  overflow-wrap: break-word;
+}
+
+.invitation-theme .wedding-dear .dear-hero {
+  display: grid;
+  grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+  align-items: stretch;
+  gap: 0;
+  width: min(100%, 1440px);
+  min-height: min(760px, 90svh);
+  margin: 0 auto;
+  padding: 0;
+}
+.invitation-theme .wedding-dear .dear-invitation {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  padding: clamp(40px, 6vw, 90px);
+}
+.invitation-theme .wedding-dear .dear-invitation > p {
+  margin: 0 0 30px;
+  color: var(--dear-olive);
+  font-size: 12px;
+  letter-spacing: .08em;
+}
+.invitation-theme .wedding-dear .dear-invitation h1 {
+  margin: 0;
+  font-family: var(--inv-heading-font);
+  font-size: clamp(48px, 6vw, 88px);
+  line-height: 1.06;
+  letter-spacing: -.025em;
+}
+.invitation-theme .wedding-dear .dear-invitation h1 .hero-editable-text { font-family: var(--inv-heading-font); font-weight: 500; }
+.invitation-theme .wedding-dear :is(.couple-grid h3, .love-timeline h3, .calendar-event-timeline h3, .venue-details h3) { font-family: var(--inv-heading-font); font-weight: 500; }
+.invitation-theme .wedding-dear .dear-invitation h1 > span { display: block; font-size: .88em; }
+.invitation-theme .wedding-dear .dear-hero-note {
+  display: block;
+  width: min(100%, 360px);
+  margin-top: 30px;
+  padding-top: 22px;
+  border-top: 1px solid var(--dear-line);
+}
+.invitation-theme .wedding-dear .dear-hero-note svg { color: var(--dear-olive); margin: 0 0 12px; }
+.invitation-theme .wedding-dear .dear-hero-note p { font: 400 clamp(18px, 1.8vw, 23px)/1.4 var(--inv-heading-font); }
+.invitation-theme .wedding-dear .dear-hero-note > span { display: block; margin-top: 12px; font-size: 12px; letter-spacing: .05em; }
+.invitation-theme .wedding-dear .dear-invitation .wedding-hero-link {
+  min-height: 44px;
+  margin-top: 18px;
+  color: var(--dear-olive);
+  font-size: 12px;
+}
+.invitation-theme .wedding-dear .dear-hero > .photo {
+  width: 100%;
+  height: 100%;
+  min-height: 560px;
+}
+.invitation-theme .wedding-dear .dear-side-note {
+  top: auto;
+  right: 24px;
+  bottom: 20px;
+  padding: 8px 12px;
+  background: var(--dear-paper);
+  color: var(--dear-ink);
+  writing-mode: horizontal-tb;
+  font-size: 10px;
+}
+
+.invitation-theme .wedding-dear .wedding-calendar {
+  width: min(100%, 1120px);
+  max-width: none;
+  padding: clamp(56px, 7vw, 94px) 24px;
+}
+.invitation-theme .wedding-dear .calendar-ornament { color: var(--dear-olive); font-size: 32px; }
+.invitation-theme .wedding-dear .wedding-months { gap: 20px; }
+.invitation-theme .wedding-dear .wedding-month {
+  width: min(100%, 390px);
+  padding: 26px;
+  background: var(--invitation-surface);
+  border: 1px solid var(--dear-line);
+}
+.invitation-theme .wedding-dear .wedding-month h3 {
+  margin-bottom: 20px;
+  font: 500 32px/1.2 var(--inv-heading-font);
+}
+.invitation-theme .wedding-dear .calendar-week > span { min-height: 42px; font-size: 14px; }
+.invitation-theme .wedding-dear .calendar-week [role="columnheader"] { font-size: 12px; }
+.invitation-theme .wedding-dear .calendar-day-special svg { color: var(--invitation-calendar-accent); }
+.invitation-theme .wedding-dear .wedding-calendar .wedding-countdown { padding: 30px 0 20px; background: transparent; }
+.invitation-theme .wedding-dear .countdown-grid { gap: clamp(12px, 4vw, 46px); }
+.invitation-theme .wedding-dear .countdown-grid > div { min-width: 48px; }
+.invitation-theme .wedding-dear .countdown-grid strong { font: 500 clamp(32px, 4vw, 48px)/1.2 var(--inv-heading-font); color: var(--dear-olive); }
+.invitation-theme .wedding-dear .countdown-grid span { color: var(--dear-ink); font-size: 11px; }
+.invitation-theme .wedding-dear .calendar-schedule { max-width: 680px; margin-top: 30px; }
+.invitation-theme .wedding-dear .calendar-schedule-heading { margin-bottom: 20px; font-size: clamp(30px, 3vw, 42px); }
+.invitation-theme .wedding-dear .calendar-event-timeline > li { grid-template-columns: 90px minmax(0, 1fr); gap: 20px; padding: 18px 0; border-top: 1px solid var(--dear-line); }
+.invitation-theme .wedding-dear .calendar-event-timeline h3 { font-size: clamp(23px, 2.3vw, 30px); }
+.invitation-theme .wedding-dear .calendar-event-timeline p { font-size: 13px; }
+
+.invitation-theme .wedding-dear .story-section { background: var(--dear-wash); }
+.invitation-theme .wedding-dear .love-timeline { display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(32px, 5vw, 72px); max-width: 100%; }
+.invitation-theme .wedding-dear .love-timeline article,
+.invitation-theme .wedding-dear .love-timeline article:nth-child(n) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .9fr);
+  align-items: center;
+  gap: clamp(28px, 6vw, 90px);
+  margin: 0;
+  padding: 0;
+}
+.invitation-theme .wedding-dear .love-timeline article:nth-child(even) .photo { order: 2 !important; }
+.invitation-theme .wedding-dear .love-timeline .photo { height: auto; aspect-ratio: 4 / 3; }
+.invitation-theme .wedding-dear .love-timeline h3 { margin: 10px 0 14px; font-size: clamp(30px, 3.2vw, 44px); }
+.invitation-theme .wedding-dear .love-timeline article > div:not(.photo) > span { font-size: 12px; color: var(--dear-olive); }
+.invitation-theme .wedding-dear .love-timeline :is(article::after, .timeline-heart) { display: none; }
+
+.invitation-theme .wedding-dear .couple-grid { max-width: 960px; gap: clamp(28px, 6vw, 80px); }
+.invitation-theme .wedding-dear .couple-grid article { display: block; text-align: center; min-width: 0; }
+.invitation-theme .wedding-dear .couple-grid .photo { height: auto; aspect-ratio: 4 / 5; }
+.invitation-theme .wedding-dear .couple-grid article > div:last-child { padding: 24px 4px 0; }
+.invitation-theme .wedding-dear .couple-grid h3 { margin: 8px 0 12px; font-size: clamp(30px, 3.2vw, 44px); }
+.invitation-theme .wedding-dear .couple-grid article span { font-size: 12px; color: var(--dear-olive); }
+
+.invitation-theme .wedding-dear .layout-polaroid .module-gallery-images {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(14px, 2vw, 28px);
+}
+.invitation-theme .wedding-dear .layout-polaroid .module-gallery-images > :nth-child(6n + 1) { grid-column: span 2; }
+.invitation-theme .wedding-dear .layout-polaroid figure,
+.invitation-theme .wedding-dear .layout-polaroid .module-gallery-images > :nth-child(even) figure {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+.invitation-theme .wedding-dear .module-gallery .module-gallery-open,
+.invitation-theme .wedding-dear .module-gallery .module-gallery-open:nth-child(n) {
+  padding: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+.invitation-theme .wedding-dear .module-gallery figcaption { color: var(--dear-ink); font-size: 12px; text-align: left; }
+
+.invitation-theme .wedding-dear .wedding-venues .wedding-events {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr));
+  gap: 24px;
+}
+.invitation-theme .wedding-dear .wedding-venues .venue-event {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid var(--dear-line);
+  background: var(--invitation-surface);
+}
+.invitation-theme .wedding-dear .venue-details { padding: clamp(24px, 3vw, 38px); }
+.invitation-theme .wedding-dear .venue-details h3 { margin: 10px 0 12px; font-size: clamp(30px, 3vw, 40px); }
+.invitation-theme .wedding-dear .venue-details h4 { margin: 22px 0 8px; font-size: 16px; }
+.invitation-theme .wedding-dear .venue-details :is(time, .event-family) { font-size: 13px; line-height: 1.7; }
+.invitation-theme .wedding-dear .venue-details p { justify-content: flex-start; font-size: 14px; }
+.invitation-theme .wedding-dear .module-actions > :is(a, button) { min-height: 44px; font-size: 12px; }
+
+.invitation-theme .wedding-dear :is(.rsvp-section, .gift-section) { background: var(--dear-wash); }
+.invitation-theme .wedding-dear .guestbook-entries { max-width: 850px; }
+.invitation-theme .wedding-dear .guestbook-entries blockquote { background: var(--invitation-surface); border-color: var(--dear-line); }
+.invitation-theme .wedding-dear .wedding-form { max-width: 680px; gap: 20px; }
+.invitation-theme .wedding-dear .wedding-form label { font-size: 14px; line-height: 1.5; }
+.invitation-theme .wedding-dear .wedding-form :is(input:not([type="checkbox"]), select, textarea) {
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid var(--dear-line);
+  background: var(--invitation-surface);
+  color: var(--dear-ink);
+  font: 14px/1.5 var(--font-body), sans-serif;
+}
+.invitation-theme .wedding-dear .wedding-form textarea { min-height: 120px; }
+.invitation-theme .wedding-dear .wedding-form .wedding-button { min-height: 48px; padding-inline: 24px; }
+.invitation-theme .wedding-dear .wedding-gift-box {
+  --gift-paper: var(--invitation-surface);
+  --gift-ribbon: var(--dear-olive);
+  --gift-dark: var(--dear-ink);
+  --gift-light: var(--dear-paper);
+}
+.invitation-theme .wedding-dear .gift-box-trigger { width: min(100%, 250px); min-height: 44px; }
+.invitation-theme .wedding-dear .wedding-closing {
+  text-align: center;
+  background: var(--dear-paper);
+  border-top: 1px solid var(--dear-line);
+}
+.invitation-theme .wedding-dear .wedding-closing > svg { margin: 0 auto 20px; color: var(--dear-olive); }
+.invitation-theme .wedding-dear .wedding-closing > p { max-width: 590px; margin: 20px auto 28px; }
+.invitation-theme .wedding-dear .wedding-closing > h3 { font: 500 clamp(34px, 4vw, 54px)/1.2 var(--inv-heading-font); color: var(--dear-olive); }
+
+@media (max-width: 700px) {
+  .invitation-theme .wedding-dear .wedding-section { padding: 56px 22px; }
+  .invitation-theme .wedding-dear .dear-hero { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+  .invitation-theme .wedding-dear .dear-invitation { padding: 52px 25px 32px; }
+  .invitation-theme .wedding-dear .dear-invitation > p { margin-bottom: 20px; }
+  .invitation-theme .wedding-dear .dear-invitation h1 { font-size: clamp(46px, 11vw, 68px); }
+  .invitation-theme .wedding-dear .dear-invitation h1 > span { font-size: .88em; }
+  .invitation-theme .wedding-dear .dear-hero-note { margin-top: 22px; padding-top: 18px; }
+  .invitation-theme .wedding-dear .dear-hero > .photo { height: auto; min-height: 0; aspect-ratio: 4 / 3; }
+  .invitation-theme .wedding-dear .dear-side-note { right: 12px; bottom: 12px; font-size: 10px; }
+  .invitation-theme .wedding-dear .wedding-calendar { padding: 56px 22px; }
+  .invitation-theme .wedding-dear .wedding-calendar .wedding-countdown { padding: 26px 0; }
+  .invitation-theme .wedding-dear .calendar-event-timeline > li { grid-template-columns: 68px minmax(0, 1fr); gap: 14px; }
+  .invitation-theme .wedding-dear .love-timeline article,
+  .invitation-theme .wedding-dear .love-timeline article:nth-child(n) { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .invitation-theme .wedding-dear .love-timeline article:nth-child(even) .photo { order: 0 !important; }
+  .invitation-theme .wedding-dear .couple-grid { grid-template-columns: minmax(0, 1fr); gap: 40px; }
+  .invitation-theme .wedding-dear .couple-grid article { max-width: 460px; margin: 0 auto; }
+  .invitation-theme .wedding-dear .layout-polaroid .module-gallery-images { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  .invitation-theme .wedding-dear .layout-polaroid .module-gallery-images > :nth-child(6n + 1) { grid-column: span 2; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .invitation-theme .wedding-dear .module-gallery-open img { transition: none; }
+}

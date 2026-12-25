@@ -7,13 +7,13 @@ import { weddingForTemplate } from "../src/lib/wedding";
 const families: Record<string, { heading: string; hero: string }> = {
   "hy-su": { heading: "EB Garamond", hero: "EB Garamond" },
   "the-eternity": { heading: "Cormorant Garamond", hero: "Cormorant Garamond" },
-  "dear-love": { heading: "Lora", hero: "Cormorant Garamond" },
+  "dear-love": { heading: "Cormorant Garamond", hero: "Cormorant Garamond" },
   "love-letter": { heading: "Allura", hero: "EB Garamond" },
   "our-film": { heading: "Noto Serif Display", hero: "Playfair Display" },
-  "just-married": { heading: "Raleway", hero: "Lora" },
+  "just-married": { heading: "Great Vibes", hero: "Great Vibes" },
   "secret-garden": { heading: "Dancing Script", hero: "Lora" },
   "amour": { heading: "Cormorant Garamond", hero: "Dancing Script" },
-  "moonlit-garden": { heading: "Cormorant Garamond", hero: "Playfair Display" },
+  "moonlit-garden": { heading: "Cormorant Garamond", hero: "Cormorant Garamond" },
 };
 
 for (const template of templates.filter((item) => item.slug !== "the-vow")) {
@@ -137,10 +137,11 @@ test("long names and headings wrap within the viewport", async ({ page }) => {
   }
 });
 
-test("homepage does not load invitation typography assets", async ({ page }) => {
+test("homepage loads only the invitation font used by the Just Married cover", async ({ page }) => {
   const requests: string[] = [];
   page.on("request", (request) => { if (request.url().includes("/fonts/")) requests.push(request.url()); });
   await page.goto("/");
   await page.evaluate(() => document.fonts.ready);
-  expect(requests).toEqual([]);
+  expect(requests.length).toBeGreaterThan(0);
+  expect(requests.every((url) => url.includes("/fonts/great-vibes/"))).toBe(true);
 });

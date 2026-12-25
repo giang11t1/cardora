@@ -50,6 +50,7 @@ export function isPublicInvitationAssetUrl(value: string): boolean {
 export const imageSourceSchema = z.string().refine((value) => {
     if (
         /^\/images\/[\w-]+\.(jpg|jpeg|png|webp)$/.test(value) ||
+        /^\/images\/moonlit-editorial\/(?:couple|horizon|silk|moonlight|garden-candles)\.webp$/.test(value) ||
         /^local-image:[0-9a-f-]{36}$/.test(value)
     ) {
         return true;
@@ -112,7 +113,7 @@ export const calendarSettingsSchema = z.object({
 });
 export const venueSettingsSchema = z.object({ embed: z.boolean().default(true), photos: z.boolean().default(true) });
 export const moduleProfiles: Record<TemplateSlug, { gallery: GallerySettings["layout"]; music: string; venue: string }> = {
-  "moonlit-garden": { gallery: "masonry", music: "Romantic Piano", venue: "botanical" },
+  "moonlit-garden": { gallery: "editorial", music: "Romantic Piano", venue: "botanical" },
   "hy-su": { gallery: "grid", music: "Traditional Wedding", venue: "traditional" },
   "love-letter": { gallery: "scrapbook", music: "Romantic Piano", venue: "postcard" },
   "dear-love": { gallery: "polaroid", music: "Acoustic Love", venue: "minimal" },

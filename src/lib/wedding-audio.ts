@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { musicLibrary, type MusicTrack } from "../config/music-library.ts";
+import { bundledMusicTracks, musicLibrary, type MusicTrack } from "../config/music-library.ts";
 import { imageSourceSchema, isPublicInvitationAssetUrl } from "./wedding-modules.ts";
 
 export type { MusicTrack } from "../config/music-library.ts";
@@ -248,6 +248,8 @@ export const localMusicRepository = {
 };
 
 export async function resolveMusicTrack(id: string, published = false): Promise<{ track: MusicTrack; blob?: Blob }> {
+  const bundled = bundledMusicTracks.find((track) => track.id === id);
+  if (bundled) return { track: bundled };
   const publicAsset = isPublicInvitationAssetUrl(id) && /\.(?:mp3|wav|ogg|m4a)$/.test(id);
   const signedUrl = !published && /^https:\/\//.test(id) && imageSourceSchema.safeParse(id).success ? new URL(id) : null;
   const signedAsset = signedUrl && !signedUrl.username && !signedUrl.password && !signedUrl.hash &&

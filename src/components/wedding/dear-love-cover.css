@@ -1,0 +1,24 @@
+.template-cover.cover-dear-love {
+  background: var(--invitation-background, #f8f5ef);
+  color: var(--invitation-text, #302c28);
+}
+.template-cover.cover-dear-love .photo {
+  inset: 0 0 43%;
+}
+.template-cover.cover-dear-love .cover-minimal {
+  top: 60%;
+  right: 8%;
+  left: 8%;
+  color: var(--invitation-text, #302c28);
+  text-align: left;
+}
+.template-cover.cover-dear-love .cover-minimal h3 {
+  margin-top: 8px;
+  font: 500 clamp(20px, 2.4vw, 32px)/1.08 var(--font-marketing-editorial), Georgia, serif;
+}
+.template-cover.cover-dear-love .cover-minimal > span:last-child {
+  position: static;
+  display: block;
+  margin-top: 9px;
+  text-align: left;
+}

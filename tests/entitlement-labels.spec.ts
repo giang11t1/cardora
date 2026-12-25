@@ -14,7 +14,8 @@ test("template cards and detail pages show the advertised minimum plan", async (
         if (!plan) throw new Error(`Missing minimum plan for ${template.slug}`);
         const badge = card.locator(".template-preview-thumbnail > .template-plan-badge");
         await expect(badge).toHaveText(plan[0].toUpperCase() + plan.slice(1));
-        await expect(badge).toHaveAttribute("aria-label", new RegExp(`gói ${plan}`, "i"));
+        await expect(badge).toHaveAttribute("aria-hidden", "true");
+        await expect(card.getByRole("link", { name: `Xem chi tiết mẫu ${template.name}`, exact: true })).toHaveAccessibleDescription(new RegExp(`gói ${plan}`, "i"));
         await expect(card.locator(".template-meta .entitlement-label")).toHaveCount(0);
         const offset = await badge.evaluate((element) => {
           const badge = element.getBoundingClientRect();
@@ -79,15 +80,19 @@ test("overlay colors meet text contrast and stay fixed during thumbnail zoom", a
     });
     return colors;
   });
-  expect(styles.map((style) => style.background)).toEqual(["rgb(55, 102, 76)", "rgb(133, 46, 67)", "rgb(149, 111, 45)"]);
-  for (const style of styles) {
-    expect(style.color).toBe("rgb(255, 255, 255)");
+  expect(styles.map((style) => style.background)).toEqual(["rgb(227, 163, 46)", "rgb(133, 46, 67)", "rgb(149, 111, 45)"]);
+  for (const [index, style] of styles.entries()) {
+    expect(style.color).toBe(index === 0 ? "rgb(64, 38, 0)" : "rgb(255, 255, 255)");
     expect(style.size).toBe("12px");
     expect(style.weight).toBe("600");
     expect(style.padding).toBe("6px 12px");
     expect(style.radius).toBe("6px");
-    const components = style.background.match(/\d+/g)!.map((value) => Number(value) / 255).map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
-    expect(1.05 / (0.05 + 0.2126 * components[0] + 0.7152 * components[1] + 0.0722 * components[2])).toBeGreaterThanOrEqual(4.5);
+    const luminance = (color: string) => {
+      const components = color.match(/\d+/g)!.map((value) => Number(value) / 255).map((value) => value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4);
+      return 0.2126 * components[0] + 0.7152 * components[1] + 0.0722 * components[2];
+    };
+    const [light, dark] = [luminance(style.background), luminance(style.color)].sort((a, b) => b - a);
+    expect((light + 0.05) / (dark + 0.05)).toBeGreaterThanOrEqual(4.5);
   }
   await page.goto("/editor/hy-su");
   await expect(page.frameLocator('iframe[title="Xem trước hiệu ứng thiệp đang chỉnh sửa"]').locator(".template-plan-badge")).toHaveCount(0);

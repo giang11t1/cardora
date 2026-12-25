@@ -9,6 +9,7 @@ import { HeroInvitation as Entrance } from "./animation/HeroInvitation";
 import { WeddingSections } from "./sections";
 import { HeroBackground } from "./HeroBackground";
 import { HeroLunarDate } from "./HeroLunarDate";
+import "./dear-love.css";
 
 export interface WeddingTemplateProps { data: WeddingData; storageKey: string }
 

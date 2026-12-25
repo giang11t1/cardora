@@ -23,11 +23,10 @@
 .seo-link-list p { font-size: 14px; line-height: 1.8; max-width: 74ch; margin-top: 7px; }
 .seo-page a:not(.button), .seo-discovery a, .seo-link-list a { color: var(--burgundy, #792e3d); text-underline-offset: 4px; }
 .seo-page a:focus-visible { outline: 2px solid var(--burgundy, #792e3d); outline-offset: 4px; }
-.seo-home-content { padding-block: 45px; }
-.seo-home-content > p { max-width: 74ch; line-height: 1.9; }
-.seo-page, .seo-home-content { overflow-wrap: anywhere; }
+.seo-page { overflow-wrap: anywhere; }
 .seo-template-context { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 360px); align-items: center; gap: 30px; margin-top: 40px; }
 .seo-template-context h2 { font-family: var(--font-marketing-editorial), Georgia, serif; font-size: 32px; font-weight: 500; line-height: 1.35; }
 .seo-template-context p { line-height: 1.8; margin-top: 16px; }
-.seo-template-context img { width: 100%; height: auto; }
+.seo-template-image { position: relative; aspect-ratio: 3 / 2; overflow: hidden; }
+.seo-template-image img { object-fit: cover; }
 @media (max-width: 700px) { .seo-template-context { grid-template-columns: 1fr; } }

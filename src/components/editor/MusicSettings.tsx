@@ -4,7 +4,7 @@
 import { T, useAppLocale } from "@/components/i18n/LocaleProvider";
 import { useEffect, useId, useRef, useState } from "react";
 import { Check, Info, Music2, Pause, Play, Search, Trash2, Upload, RefreshCw } from "lucide-react";
-import { musicCategories, musicLibrary, type MusicTrack } from "../../config/music-library.ts";
+import { bundledMusicTracks, musicCategories, musicLibrary, type MusicTrack } from "../../config/music-library.ts";
 import {
   loadPublicMusicLibrary, localMusicRepository, musicError, subscribeMusicLibrary, type WeddingMusicSettings,
 } from "../../lib/wedding-audio.ts";
@@ -129,6 +129,7 @@ export function MusicSettings({ value, onChange }: MusicSettingsProps) {
   const duration = (track: MusicTrack) => `${Math.floor(track.duration / 60)}:${String(Math.floor(track.duration % 60)).padStart(2, "0")}`;
   const isPlaying = (track: MusicTrack) => (preview.playing || preview.loading) && previewId === track.id;
   const unavailable = (track: MusicTrack) => !track.id.startsWith("local:") &&
+    !bundledMusicTracks.some((bundled) => bundled.id === track.id) &&
     !availableTracks.some((active) => active.id === track.id) && (process.env.NODE_ENV === "production" || track.publication !== "demo-only");
 
   return <section className="hy-music-settings" aria-label={t("Cài đặt nhạc nền")} aria-busy={busy || loading}>

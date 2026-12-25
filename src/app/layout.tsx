@@ -8,12 +8,12 @@ import "./wedding-animation.css";
 import "./editor-workspace.css";
 import { TemplatePreviewProvider } from "@/components/templates/TemplatePreviewProvider";
 import { ApplicationLocaleProvider, T } from "@/components/i18n/LocaleProvider";
-import { siteDescription, siteOrigin, siteTitle, socialImageUrl } from "@/lib/site-metadata";
+import { siteDescription, siteOrigin, siteTitle, socialImage, socialImageUrl } from "@/lib/site-metadata";
 
-const sans = Be_Vietnam_Pro({ variable: "--font-body", subsets: ["latin", "vietnamese"], weight: ["400", "500", "600", "700"], display: "swap" });
-const serif = Playfair_Display({ variable: "--font-editorial", subsets: ["latin", "vietnamese"], weight: ["400", "500", "600"], display: "swap" });
-const marketingSerif = Cormorant_Garamond({ variable: "--font-marketing-editorial", subsets: ["latin", "vietnamese"], weight: ["400", "500"], style: ["normal", "italic"], display: "swap" });
-const handwritten = Dancing_Script({ variable: "--font-handwritten", subsets: ["latin", "vietnamese"], weight: ["400", "600"], display: "swap" });
+const sans = Be_Vietnam_Pro({ variable: "--font-body", subsets: ["latin", "vietnamese"], weight: ["400", "500", "600", "700"], display: "swap", preload: false });
+const serif = Playfair_Display({ variable: "--font-editorial", subsets: ["latin", "vietnamese"], weight: ["400", "500", "600"], display: "swap", preload: false });
+const marketingSerif = Cormorant_Garamond({ variable: "--font-marketing-editorial", subsets: ["latin", "vietnamese"], weight: ["400", "500"], style: ["normal", "italic"], display: "swap", preload: false });
+const handwritten = Dancing_Script({ variable: "--font-handwritten", subsets: ["latin", "vietnamese"], weight: ["400", "600"], display: "swap", preload: false });
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteOrigin),
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     apple: [{ url: "/apple-touch-icon.png?v=3", sizes: "180x180", type: "image/png" }],
   },
   openGraph: { type: "website", locale: "vi_VN", alternateLocale: ["en_US"], siteName: "Cardora", title: siteTitle, description: siteDescription,
-    images: [{ url: socialImageUrl, width: 1200, height: 630, alt: "Cardora — Mỗi tấm thiệp, một câu chuyện. Every invitation tells a story." }] },
+    images: [socialImage] },
   twitter: { card: "summary_large_image", title: siteTitle, description: siteDescription, images: [socialImageUrl] },
 };
 

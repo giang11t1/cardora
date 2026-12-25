@@ -4,7 +4,6 @@ import { SiteShell } from "@/components/site-shell";
 import { Photo } from "@/components/ui";
 import { TemplateCollection } from "@/components/template-collection";
 import { TemplateCover } from "@/components/template-card";
-import { PricingCards } from "@/components/pricing";
 import { EditorDemonstration, GuestInvitationDemonstration, RsvpManagementDemonstration } from "@/components/product-demos";
 import { templates } from "@/lib/catalog";
 import { TemplatePreviewTrigger } from "@/components/templates/TemplatePreviewProvider";
@@ -12,7 +11,7 @@ import { HeroMotion } from "@/components/hero-motion";
 import { T } from "@/components/i18n/LocaleProvider";
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/seo";
-import { GuideLinks, SeoDiscoveryLinks } from "@/components/seo/Editorial";
+import { HomeEditorial } from "@/components/seo/HomeEditorial";
 
 export const metadata: Metadata = {
   ...pageMetadata("/", "Thiệp Mời Online Đẹp – Tự Tạo Thiệp Cưới Online",
@@ -73,7 +72,6 @@ export default function Home() {
     <GuestInvitationDemonstration />
     <RsvpManagementDemonstration />
     <section className="studio-section studio-features" id="features"><div className="container"><div className="studio-centered-heading"><span className="studio-kicker"><T text="Đủ đầy cho một ngày đáng nhớ" /></span><h2><T text="Những điều nhỏ," /><br /><T text="làm nên sự trọn vẹn." /></h2></div><div className="studio-features-grid">{features.map(({ icon: Icon, title, text }) => <article key={title}><Icon size={27} strokeWidth={1.15} /><div><h3><T text={title} /></h3><p><T text={text} /></p></div></article>)}</div></div></section>
-    <section className="studio-section container" id="pricing"><div className="studio-centered-heading"><span className="studio-kicker"><T text="Thử miễn phí, chọn khi sẵn sàng" /></span><h2><T text="Một khoản nhỏ." /><br /><T text="Một kỷ niệm thật dài." /></h2><p><T text={process.env.NODE_ENV === "production" ? "Chọn gói phù hợp khi bạn sẵn sàng xuất bản thiệp." : "Các gói dự kiến cho ngày Cardora mở xuất bản. Hôm nay, cứ thoải mái thử và sáng tạo."} /></p></div><PricingCards /><p className="pricing-note"><T text={process.env.NODE_ENV === "production" ? "Thanh toán một lần · Không tự động gia hạn" : "Chưa mở bán · Không nhận thanh toán · Không tự động gia hạn"} /></p></section>
     <section className="home-partner container" id="partner"><div className="home-partner-panel">
       <div className="home-partner-copy"><span className="home-partner-mark"><HeartHandshake size={20} aria-hidden="true" /> Cardora Partner</span>
         <h2><T text="Cùng Cardora tạo nên những ngày vui." /></h2>
@@ -88,11 +86,7 @@ export default function Home() {
       ] as const).map(([Icon, title, description]) => <div key={title}><span><Icon size={21} aria-hidden="true" /></span><div><h3><T text={title} /></h3><p><T text={description} /></p></div></div>)}</div>
     </div></section>
     <section className="faq-section container" id="faq"><div><span className="studio-kicker"><T text="Để bạn thêm yên tâm" /></span><h2><T text="Điều bạn" /><br /><T text="muốn biết." /></h2><p><T text="Một vài câu trả lời trước" /><br /><T text="khi bắt đầu lời mời của mình." /></p></div><div className="faq-list">{faqs.map(([question, answer]) => <details key={question}><summary><T text={question} /><span>+</span></summary><p><T text={answer} /></p></details>)}</div></section>
-    <section className="container seo-home-content" lang="vi"><h2>Thiệp mời online cho ngày vui, bắt đầu từ thiệp cưới</h2>
-      <p>Cardora hiện tập trung vào thiệp cưới dạng website: chọn mẫu, thêm tên và ảnh, chỉnh lịch trình cùng địa chỉ rồi xuất bản một đường dẫn để gửi cho khách. Bộ sưu tập có phong cách truyền thống, tối giản và sang trọng. Mẫu sinh nhật và họp lớp chưa được cung cấp; bạn không cần chọn nhầm một mẫu cưới cho sự kiện khác.</p>
-      <p>Thử thiết kế miễn phí trước khi đăng nhập và thanh toán. Basic từ 129.000đ có nhạc, album và bản đồ; Premium 249.000đ thêm RSVP và quản lý khách mời; Luxury 349.000đ hỗ trợ song ngữ Anh – Việt. <Link href="/pricing">Xem giá, thời hạn và giới hạn ảnh của từng gói</Link>.</p>
-      <SeoDiscoveryLinks /><GuideLinks slugs={["cach-tao-thiep-cuoi-online", "thiep-cuoi-online-la-gi", "cach-gui-thiep-cuoi-online"]} />
-    </section>
+    <HomeEditorial />
     <section className="studio-final-cta"><div className="container"><Heart size={30} strokeWidth={1} /><span className="handwritten"><T text="Ngày đẹp nhất, đang chờ." /></span><h2><T text="Bắt đầu lời mời" /><br /><T text="của hai bạn." /></h2><p><T text="Chọn một mẫu, thêm một chút yêu thương. Còn lại, để Cardora cùng bạn chăm chút." /></p><Link href="/templates" className="button"><T text="Tạo thiệp miễn phí" /> <ArrowUpRight size={18} /></Link><small><T text="Không cần tài khoản. Không cần thanh toán." /></small></div></section>
   </main></SiteShell>;
 }

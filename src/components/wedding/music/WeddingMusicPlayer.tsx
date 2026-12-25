@@ -7,7 +7,7 @@ import { MusicPlayback, musicRouteEligible, musicSessions, publishMusicRoute, ty
 import "./music.css";
 import { useInvitationLocale } from "@/components/i18n/LocaleProvider";
 
-export interface WeddingMusicPlayerProps { settings: WeddingMusicSettings; openingLocked?: boolean; published?: boolean }
+export interface WeddingMusicPlayerProps { settings: WeddingMusicSettings; openingLocked?: boolean; published?: boolean; demo?: boolean }
 
 export function MusicRouteLifecycle() {
   const pathname = usePathname();
@@ -19,7 +19,7 @@ export function MusicRouteLifecycle() {
   return null;
 }
 
-export function WeddingMusicPlayer({ settings, openingLocked = false, published = false }: WeddingMusicPlayerProps) {
+export function WeddingMusicPlayer({ settings, openingLocked = false, published = false, demo = false }: WeddingMusicPlayerProps) {
   const { t } = useInvitationLocale();
   const locked = useRef(openingLocked);
   const openingRequested = useRef(false);
@@ -52,10 +52,11 @@ export function WeddingMusicPlayer({ settings, openingLocked = false, published 
     }
   };
   const commandToggle = useEffectEvent(() => toggle());
-  const recover = useEffectEvent(() => {
-    if (!locked.current && eligible && !pausedByGuest.current && musicRouteEligible(route.current, draft.current) && settings.volume > 0 && document.visibilityState === "visible") void engine.current?.resume();
+  const recover = useEffectEvent((interaction = false) => {
+    if (!locked.current && eligible && !pausedByGuest.current && musicRouteEligible(route.current, draft.current) && settings.volume > 0 && document.visibilityState === "visible") void engine.current?.resume(interaction && demo);
   });
   const opening = useEffectEvent(() => {
+    if (demo && openingRequested.current) return;
     locked.current = false;
     openingRequested.current = !published || settings.start !== "manual";
     if (openingRequested.current && !pausedByGuest.current && stateRef.current.track) attempt(true);
@@ -64,9 +65,10 @@ export function WeddingMusicPlayer({ settings, openingLocked = false, published 
     const url = new URL(window.location.href);
     draft.current = url.searchParams.get("draft");
     const slug = url.pathname.split("/").pop();
-    route.current = window === window.top ? url.pathname
+    const quickPreview = window !== window.top && url.searchParams.get("quickPreview") === "true";
+    route.current = quickPreview ? window.top!.location.pathname : window === window.top ? url.pathname
       : url.searchParams.get("editorPreview") === "true" ? `/editor/${url.searchParams.get("draft") ?? slug}` : `/templates/${slug}`;
-    sessionKey.current = `${url.pathname}:${url.searchParams.get("draft") ?? ""}`;
+    sessionKey.current = quickPreview ? `quick-preview:${url.searchParams.get("previewSession")}` : `${url.pathname}:${url.searchParams.get("draft") ?? ""}`;
     sessions.current = musicSessions();
     const saved = sessions.current.get(sessionKey.current);
     pausedByGuest.current = saved?.disabled ?? false;
@@ -78,11 +80,12 @@ export function WeddingMusicPlayer({ settings, openingLocked = false, published 
         ...current, disabled: sessions.current.get(sessionKey.current)?.disabled ?? pausedByGuest.current,
       });
       window.dispatchEvent(new CustomEvent("hy-demo-music-state", { detail: next.playing }));
-    }, () => !locked.current && musicRouteEligible(route.current, draft.current) && !sessions.current?.get(sessionKey.current)?.disabled, published);
+    }, () => !locked.current && musicRouteEligible(route.current, draft.current) && !sessions.current?.get(sessionKey.current)?.disabled, published, demo);
     engine.current = playback;
     const listener = (event: Event) => {
       const detail: unknown = (event as CustomEvent<unknown>).detail;
-      if (detail === "suspend") playback.suspend();
+      // Standalone Demo audio is owned here, not by the scroll controller's effect cleanup.
+      if (detail === "suspend" && (!demo || document.hidden || !musicRouteEligible(route.current, draft.current))) playback.suspend();
       if (detail === "stop") {
         if (musicRouteEligible(route.current, draft.current)) playback.stop();
         else playback.suspend();
@@ -96,7 +99,7 @@ export function WeddingMusicPlayer({ settings, openingLocked = false, published 
     const interaction = (event: Event) => {
       if (!event.isTrusted || !playback.recoveryPending) return;
       if (event.target instanceof Element && event.target.closest(".wedding-music-toggle")) return;
-      recover();
+      recover(true);
     };
     const stop = () => playback.stop();
     const unsubscribe = subscribeMusicLibrary(() => { stop(); setRevision((value) => value + 1); });
@@ -123,8 +126,9 @@ export function WeddingMusicPlayer({ settings, openingLocked = false, published 
         ...playback.session, disabled: sessions.current.get(sessionKey.current)?.disabled ?? pausedByGuest.current,
       });
       unsubscribe(); playback.destroy(); engine.current = null;
+      if (quickPreview) sessions.current?.delete(sessionKey.current);
     };
-  }, [published]);
+  }, [published, demo]);
   useEffect(() => {
     const playback = engine.current;
     if (!playback || !eligible || !settings.trackId) { playback?.stop(); return; }

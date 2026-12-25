@@ -28,6 +28,12 @@ test("public invitation asset URLs are canonical and cannot widen image sources"
     assert.equal(imageSourceSchema.safeParse(invalid).success, false, invalid);
   }
   assert.equal(imageSourceSchema.safeParse("/images/couple.jpg").success, true);
+  for (const name of ["couple", "horizon", "silk", "moonlight", "garden-candles"]) {
+    assert.equal(imageSourceSchema.safeParse(`/images/moonlit-editorial/${name}.webp`).success, true);
+  }
+  for (const path of ["/images/moonlit-editorial/unknown.webp", "/images/moonlit-editorial/../couple.webp", "/images/moonlit-editorial/couple.webp?extra=1"]) {
+    assert.equal(imageSourceSchema.safeParse(path).success, false);
+  }
   assert.equal(imageSourceSchema.safeParse("local-image:12345678-1234-1234-1234-123456789abc").success, true);
 });
 

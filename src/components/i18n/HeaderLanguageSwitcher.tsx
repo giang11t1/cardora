@@ -35,7 +35,7 @@ export function HeaderLanguageSwitcher({ editor = false }: { editor?: boolean })
 
   return <div ref={root} className={`header-language${editor ? " editor-language" : ""}`} role="group" aria-label="Application language">
     <button ref={trigger} type="button" className="header-language-trigger" aria-label={locale === "vi" ? "Ngôn ngữ: Tiếng Việt" : "Language: English"} aria-expanded={open} onClick={() => setOpen(!open)}>
-      {editor ? <LanguageFlag locale={locale} /> : <Globe2 size={16} aria-hidden="true" />}<span>{locale.toUpperCase()}</span><ChevronDown size={14} aria-hidden="true" className="header-language-chevron" />
+      {editor ? <LanguageFlag locale={locale} /> : <Globe2 size={16} aria-hidden="true" />}<span aria-hidden="true">{locale.toUpperCase()}</span><ChevronDown size={14} aria-hidden="true" className="header-language-chevron" />
     </button>
     {open && <div className="header-language-panel">
       {languages.map((language) => <button key={language.locale} type="button" lang={language.locale} aria-pressed={locale === language.locale} onClick={() => { setLocale(language.locale); setOpen(false); trigger.current?.focus(); }}>

@@ -37,7 +37,7 @@ for (const width of [390, 1440]) test(`homepage sections switch languages withou
   await expect(rsvp.getByLabel("Bride's ceremony", { exact: true })).toBeChecked();
   await expect(rsvp).toContainText("Recent responses");
   await expect(page.locator("#features:visible")).toContainText("Everything for an unforgettable day");
-  await expect(page.locator("#pricing:visible")).toContainText("Photo album");
+  await expect(page.locator("#pricing:visible")).toHaveCount(0);
   const partner = page.locator("#partner:visible");
   await expect(partner).toContainText("Create joyful celebrations together with Cardora.");
   await expect(partner).toContainText("Cardora will respond to withdrawal requests within 48 hours.");
@@ -50,7 +50,7 @@ for (const width of [390, 1440]) test(`homepage sections switch languages withou
   await expect(page.locator("#about:visible")).toContainText("Lựa chọn được yêu thích");
   await expect(page.locator("#how-it-works:visible")).toContainText("Ba bước nhỏ. Một ngày thật lớn.");
   await expect(page.locator("#features:visible")).toContainText("Đủ đầy cho một ngày đáng nhớ");
-  await expect(page.locator("#pricing:visible")).toContainText("Thử miễn phí, chọn khi sẵn sàng");
+  await expect(page.locator("#pricing:visible")).toHaveCount(0);
   await expect(partner).toContainText("Cùng Cardora tạo nên những ngày vui.");
   await expect(page.locator("#faq:visible")).toContainText("Tạo thiệp miễn phí có cần đăng ký không?");
   await expect(page.locator(".studio-final-cta:visible")).toContainText("Ngày đẹp nhất, đang chờ.");

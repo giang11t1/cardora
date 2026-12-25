@@ -535,7 +535,7 @@
 .marketing .mobile-nav { min-height: 0; overflow: hidden; padding-block: 0; background: var(--ivory); box-shadow: 0 12px 22px rgba(64, 35, 40, .08); }
 .marketing .mobile-nav a { min-height: 48px; display: flex; align-items: center; padding-inline: 12px; font-size: 16px; font-weight: 500; }
 .marketing .mobile-nav-panel.is-open .mobile-nav { padding-block: 12px 18px; }
-.marketing .back-to-top { position: fixed; right: 24px; bottom: 24px; z-index: 30; display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid #d9bfc0; border-radius: 50%; background: var(--ivory); color: var(--burgundy); box-shadow: 0 5px 20px #4023281a; opacity: 0; visibility: hidden; transform: translateY(10px); transition: opacity .3s, transform .3s var(--marketing-ease), visibility .3s; }
+.marketing .back-to-top { position: fixed; right: max(24px, env(safe-area-inset-right)); bottom: calc(24px + env(safe-area-inset-bottom)); z-index: 30; display: grid; place-items: center; width: 48px; height: 48px; border: 1px solid #d9bfc0; border-radius: 50%; background: var(--ivory); color: var(--burgundy); box-shadow: 0 5px 20px #4023281a; opacity: 0; visibility: hidden; transform: translateY(10px); transition: opacity .3s, transform .3s var(--marketing-ease), visibility .3s; }
 .marketing .back-to-top.is-visible { opacity: 1; visibility: visible; transform: translateY(0); }
 .marketing .button, .marketing .text-link { font-size: 16px; font-weight: 500; }
 .marketing .button { transition: background .25s, border-color .25s, transform .3s var(--marketing-ease), box-shadow .3s; }
@@ -607,8 +607,7 @@
   .marketing .button, .marketing .text-link { font-size: 15px; }
   .marketing .header-cta { font-size: 12px; }
   .marketing .studio-section-heading h2, .marketing .studio-centered-heading h2, .marketing .popular-story-grid h2, .marketing .guest-demo-copy h2, .marketing .faq-section h2, .marketing .studio-final-cta h2 { font-size: clamp(32px, 8vw, 40px); }
-  .marketing .footer-top > div:first-child p { font-size: 14px; }
-  .marketing .back-to-top { right: 16px; bottom: 16px; }
+  .marketing .back-to-top { right: max(16px, env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom)); }
 }
 @media (max-width: 360px) {
   .marketing .header-inner .header-cta { font-size: 14px; }
@@ -1117,7 +1116,7 @@
 .home-rsvp-progress progress::-webkit-progress-value { background: #792e3d; border-radius: 9px; }
 .home-rsvp-progress progress::-moz-progress-bar { background: #792e3d; border-radius: 9px; }
 .home-rsvp-recent li span { align-self: start; padding: 4px 8px; border-radius: 20px; background: #f8eeeb; font-size: 11px; }
-.home-partner { padding-block: 10px 80px; }
+.home-partner { padding-block: 60px 80px; }
 .home-partner-panel { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .85fr); gap: clamp(30px, 6vw, 90px); padding: clamp(28px, 5vw, 64px); border-radius: 22px; background: #792e3d; color: #fffaf5; }
 .home-partner-mark { display: inline-flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 650; }
 .home-partner-copy h2 { max-width: 17ch; margin-top: 22px; color: #fffaf5; font: 400 clamp(36px, 4vw, 52px)/1.14 var(--font-editorial), serif; }
@@ -1138,7 +1137,7 @@
   .home-sharing-grid, .home-rsvp-grid { grid-template-columns: 1fr; }
   .home-rsvp-heading { display: block; }
   .home-share-preview iframe { height: 320px; }
-  .home-partner { padding-block: 0 48px; }
+  .home-partner { padding-block: 45px 48px; }
   .home-partner-panel { grid-template-columns: minmax(0, 1fr); gap: 30px; }
 }
 @media (max-width: 400px) {
@@ -1156,3 +1155,48 @@
 .publication-list-item > div { min-width: 0; }
 .publication-list-item p { overflow-wrap: anywhere; }
 .publication-list-item .invitation-card-actions { flex-wrap: wrap; }
+
+.storefront .site-footer { padding-top: 40px; }
+.storefront .site-footer .container { width: min(1280px, calc(100% - 80px)); }
+.storefront .footer-top { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1fr; align-items: start; gap: 32px; padding-bottom: 32px; }
+.storefront .footer-top > div { min-width: 0; }
+.storefront .footer-brand .brand { display: inline-flex; }
+.storefront .footer-brand .cardora-logo { width: 140px; height: auto; }
+.storefront .footer-brand p { margin: 8px 0 0; color: var(--muted); font-size: 14px; line-height: 1.75; }
+.storefront .footer-top h3 { margin: 0 0 16px; color: var(--burgundy); font: 600 16px/1.4 var(--font-body), sans-serif; }
+.storefront .footer-nav > a, .storefront .footer-contact-list > a { color: var(--muted); font-size: 14px; line-height: 1.5; text-decoration: none; transition: color .2s ease; }
+.storefront .footer-nav > a { display: block; width: fit-content; margin: 0 0 10px; }
+.storefront .footer-nav > a:hover, .storefront .footer-contact-list > a:hover, .storefront .footer-back-to-top:hover { color: var(--burgundy); }
+.storefront .footer-top a:focus-visible, .storefront .footer-back-to-top:focus-visible { outline: 2px solid var(--burgundy); outline-offset: 3px; }
+.storefront .footer-contact-list { display: grid; gap: 10px; }
+.storefront .footer-contact-list > a { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.storefront .footer-contact-icon { display: grid; flex: 0 0 30px; place-items: center; width: 30px; height: 30px; border: 1px solid var(--border); border-radius: 50%; color: var(--burgundy); }
+.storefront .footer-contact-icon svg { width: 16px; height: 16px; }
+.storefront .footer-contact-short { display: none; }
+.storefront .footer-bottom { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; padding-block: 18px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; line-height: 1.5; }
+.storefront .footer-back-to-top { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0; border: 0; background: transparent; color: var(--muted); font: inherit; cursor: pointer; transition: color .2s ease; }
+@media (min-width: 768px) and (max-width: 1023px) {
+  .storefront .footer-top { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px 48px; }
+}
+@media (max-width: 767px) {
+  .storefront .site-footer { padding-top: 32px; }
+  .storefront .site-footer .container { width: calc(100% - 40px); }
+  .storefront .footer-top { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 20px; padding-bottom: 28px; }
+  .storefront .footer-top > .footer-brand { grid-column: 1 / -1; display: block; text-align: center; }
+  .storefront .footer-brand .cardora-logo { width: 132px; height: auto; }
+  .storefront .footer-top > .footer-brand p { margin: 8px 0 0; text-align: center; font-size: 14px; }
+  .storefront .footer-top h3 { font-size: 16px; }
+  .storefront .footer-nav > a { font-size: 14px; }
+  .storefront .footer-contact { grid-column: 1 / -1; text-align: center; }
+  .storefront .footer-contact-list { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px 20px; }
+  .storefront .footer-contact-list > a { flex-direction: column; gap: 6px; font-size: 12px; }
+  .storefront .footer-contact-icon { flex-basis: 44px; width: 44px; height: 44px; background: #fffaf6; }
+  .storefront .footer-contact-icon svg { width: 20px; height: 20px; }
+  .storefront .footer-contact-full { display: none; }
+  .storefront .footer-contact-short { display: inline; }
+  .storefront .footer-bottom { flex-direction: column; gap: 8px; text-align: center; padding-bottom: calc(18px + env(safe-area-inset-bottom)); font-size: 12px; }
+  .storefront .footer-bottom > span:nth-child(2) { order: initial; width: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .storefront .footer-nav > a, .storefront .footer-contact-list > a, .storefront .footer-back-to-top { transition: none; }
+}

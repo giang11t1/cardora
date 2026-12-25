@@ -1,16 +1,15 @@
-.color-swatches { gap: 14px; }
+.storefront .color-swatches { gap: 0; }
 .color-swatches .theme-swatch, .detail-palette .theme-swatch {
-  position: relative; display: inline-grid; place-items: center; flex: 0 0 10px;
-  width: 10px; height: 10px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer;
+  position: relative; display: inline-grid; place-items: center; flex: 0 0 28px;
+  width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer;
 }
-.theme-swatch::before { content: ""; position: absolute; inset: -7px; border-radius: 50%; }
 .color-swatches .theme-swatch > span, .detail-palette .theme-swatch > span {
   display: block; width: 10px; height: 10px; margin: 0; border-radius: 50%; border: 1px solid #0002;
   transition: box-shadow 250ms ease;
 }
 .theme-swatch[aria-pressed=true] > span { box-shadow: 0 0 0 2px #fff, 0 0 0 3px #792e3d; }
 .theme-swatch:focus-visible { outline: 2px solid #792e3d; outline-offset: 5px; }
-.detail-palette .theme-swatch { flex-basis: 18px; width: 18px; height: 18px; margin-right: 8px; }
+.detail-palette .theme-swatch { flex-basis: 28px; width: 28px; height: 28px; margin-right: 0; }
 .detail-palette .theme-swatch > span { width: 18px; height: 18px; }
 .detail-palette .theme-variant-name { width: auto; height: auto; border: 0; border-radius: 0; background: none; font-size: 12px; }
 

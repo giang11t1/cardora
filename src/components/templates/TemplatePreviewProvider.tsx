@@ -1,10 +1,12 @@
 "use client";
 
 import { createContext, Suspense, useCallback, useContext, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import type { TemplateInfo } from "@/lib/catalog";
-import { TemplatePreviewModal } from "./TemplatePreviewModal";
 import { MusicRouteLifecycle } from "../wedding/music/WeddingMusicPlayer";
 import { useAppLocale } from "../i18n/LocaleProvider";
+
+const TemplatePreviewModal = dynamic(() => import("./TemplatePreviewModal").then((module) => module.TemplatePreviewModal));
 
 const PreviewContext = createContext<((template: TemplateInfo, variant?: string) => void) | null>(null);
 

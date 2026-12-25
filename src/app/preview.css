@@ -3,7 +3,7 @@
 .template-card .template-image-wrap { aspect-ratio: 3 / 4; overflow: hidden; }
 .template-card .template-preview-thumbnail { position: absolute; inset: 10px; width: auto; overflow: hidden; border-radius: 10px; }
 .template-plan-badge.entitlement-label { position: absolute; z-index: 5; top: 16px; right: 16px; padding: 6px 12px; border: 0; border-radius: 6px; color: #fff; font: 600 12px/1.35 var(--font-body), sans-serif; letter-spacing: 0; box-shadow: 0 2px 8px #0003; pointer-events: none; }
-.template-plan-badge.entitlement-label-basic { background: #e3a32e; }
+.template-plan-badge.entitlement-label-basic { background: #e3a32e; color: #fff; }
 .template-plan-badge.entitlement-label-premium { background: #852e43; }
 .template-plan-badge.entitlement-label-luxury { background: #956f2d; }
 .detail-live-preview > .template-plan-badge { left: 16px; right: auto; }

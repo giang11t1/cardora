@@ -37,8 +37,8 @@ export const DEMO_MUSIC_TRACK_ID = "demo:ngay-chung-doi";
 export const DEMO_TEMPLATE_MUSIC_ENABLED = true;
 
 export const templateDefaultMusic = {
-  "moonlit-garden": DEMO_MUSIC_TRACK_ID,
-  "hy-su": "demo:beautiful-in-white",
+  "moonlit-garden": "demo:marry-you",
+  "hy-su": "demo:dam-cuoi-tren-duong-que",
   "love-letter": "demo:i-do",
   "dear-love": "demo:cham-em-mot-doi",
   "our-film": "demo:love-paradise",
@@ -68,7 +68,25 @@ const suppliedTracks: readonly MusicTrack[] = ([
   publication: "demo-only" as const,
 }));
 
-export const musicLibrary: readonly MusicTrack[] = Object.freeze([...suppliedTracks, {
+/** Authorized files supplied for these template defaults; independent of managed uploads. */
+export const bundledMusicTracks: readonly MusicTrack[] = Object.freeze([
+  {
+    id: "demo:marry-you", title: "Marry You", artist: "Bruno Mars",
+    category: "Happy Wedding", audioUrl: "/music/Marry%20You.mp3", duration: 230.164898,
+    coverImage: null, license: "Tệp nhạc do người dùng cung cấp",
+    attribution: "Người cung cấp chịu trách nhiệm về quyền sử dụng bản thu.",
+    availablePlans: ["basic", "premium", "luxury", "demo"], publication: "allowed",
+  },
+  {
+    id: "demo:dam-cuoi-tren-duong-que", title: "Đám cưới trên đường quê", artist: "Tệp nhạc được cung cấp",
+    category: "Vietnamese Wedding", audioUrl: "/music/%C4%90%C3%A1m%20C%C6%B0%E1%BB%9Bi%20Tr%C3%AAn%20%C4%90%C6%B0%E1%BB%9Dng%20Qu%C3%AA.mp3", duration: 340.68898,
+    coverImage: null, license: "Tệp nhạc do người dùng cung cấp",
+    attribution: "Người cung cấp chịu trách nhiệm về quyền sử dụng bản thu.",
+    availablePlans: ["basic", "premium", "luxury", "demo"], publication: "allowed",
+  },
+]);
+
+export const musicLibrary: readonly MusicTrack[] = Object.freeze([...suppliedTracks, ...bundledMusicTracks, {
   id: DEMO_MUSIC_TRACK_ID,
   title: "Ngày chung đôi · Nhạc thử nghiệm",
   artist: "Cardora · Hòa tấu tổng hợp",

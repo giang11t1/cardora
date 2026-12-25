@@ -32,7 +32,7 @@ export function projectPublicWedding(source: Record<string, unknown>, publicId: 
   const sections = pick(source.sections, ["hero", "countdown", "couple", "story", "gallery", "events", "rsvp", "guestbook", "gift", "closing"]);
   sections.rsvp = Boolean((source.rsvp && typeof source.rsvp === "object" ? source.rsvp as Record<string, unknown> : {}).enabled);
   const guestbookSource = source.guestbook && typeof source.guestbook === "object" ? source.guestbook as Record<string, unknown> : {};
-  const guestbookEnabled = independentPublication && guestbookSource.enabled === true && sections.guestbook === true;
+  const guestbookEnabled = guestbookSource.enabled === true && sections.guestbook === true;
   sections.guestbook = guestbookEnabled;
   const rsvpSource = source.rsvp && typeof source.rsvp === "object" ? source.rsvp as Record<string, unknown> : {};
   return {
@@ -50,11 +50,11 @@ export function projectPublicWedding(source: Record<string, unknown>, publicId: 
   };
 }
 
-export function projectPublicDraft(source: Record<string, unknown>, independentPublication = false) {
+export function projectPublicDraft(source: Record<string, unknown>) {
   const result = pick(source, ["brideName", "groomName", "date", "headline", "customHeadline", "events", "accent", "music", "rsvpEnabled", "visibleSections"]);
   result.events = Array.isArray(source.events) ? source.events.map((event) => pick(event, ["id", "venue", "address"])) : [];
   result.visibleSections = Array.isArray(source.visibleSections)
-    ? source.visibleSections.filter((section) => independentPublication || section !== "guestbook")
+    ? source.visibleSections
     : [];
   return result;
 }
@@ -71,18 +71,18 @@ export function projectPublicImages(source: unknown) {
   return Object.fromEntries(Object.entries(source).filter(([key]) => allowedImages.test(key)));
 }
 
-export function projectPublicPresentation(source: Record<string, unknown>, independentPublication = false) {
+export function projectPublicPresentation(source: Record<string, unknown>) {
   const output = pick(source, ["version", "sections", "continuousSections", "heroBackground", "imageTransforms", "useTemplateHero", "textElements", "textFields", "elements", "effects", "music", "weddingDate", "weddingEvents", "rsvpCeremonySelectionEnabled", "calendarSettings", "venueSettings", "gallerySettings", "galleryLimit", "galleryImages", "sectionOrder", "giftSettings", "liveWishes", "themeVariant", "removeBranding"]);
   if (output.imageTransforms) output.imageTransforms = Object.fromEntries(Object.entries(filterMap(output.imageTransforms, allowedImages))
     .map(([id, transform]) => [id, pick(transform, ["scale", "positionX", "positionY", "fit", "source"])]));
-  output.sections = filterMap(output.sections, /^(?:hero|countdown|couple|story|gallery|events|rsvp|gift|closing)$/);
-  output.continuousSections = filterMap(output.continuousSections, /^(?:hero|countdown|couple|story|gallery|events|rsvp|gift|closing)$/);
+  output.sections = filterMap(output.sections, /^(?:hero|countdown|couple|story|gallery|events|rsvp|guestbook|gift|closing)$/);
+  output.continuousSections = filterMap(output.continuousSections, /^(?:hero|countdown|couple|story|gallery|events|rsvp|guestbook|gift|closing)$/);
   output.textElements = filterMap(output.textElements, allowedTextIds);
   output.textFields = filterMap(output.textFields, allowedTextIds);
   output.elements = filterMap(output.elements, allowedAnimationElements);
   if (output.effects && typeof output.effects === "object") {
     const effects = pick(output.effects, ["opening", "hearts", "petals", "sparkles", "butterflies", "background", "guestbook", "scroll", "intensity", "falling"]);
-    output.effects = { ...effects, guestbook: independentPublication && effects.guestbook === true };
+    output.effects = effects;
   }
   if (output.music && typeof output.music === "object") output.music = pick(output.music, ["enabled", "trackId", "volume", "loop", "start", "showTitle", "appearance"]);
   if (output.giftSettings && typeof output.giftSettings === "object") {
@@ -96,12 +96,7 @@ export function projectPublicPresentation(source: Record<string, unknown>, indep
   }
   if (output.liveWishes && typeof output.liveWishes === "object") {
     const wishes = pick(output.liveWishes, ["guestbookEnabled", "enabled", "allowSubmissions", "hearts", "backgroundColor", "textColor", "backgroundOpacity", "maxVisible", "displayDuration", "animationDuration"]);
-    output.liveWishes = {
-      ...wishes,
-      guestbookEnabled: independentPublication && wishes.guestbookEnabled === true,
-      enabled: independentPublication && wishes.enabled === true,
-      allowSubmissions: independentPublication && wishes.allowSubmissions === true,
-    };
+    output.liveWishes = wishes;
   }
   return output;
 }

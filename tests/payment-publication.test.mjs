@@ -10,14 +10,14 @@ function harness(navigator = {}) {
   const code = ts.transpileModule(readFileSync(new URL("../src/lib/payment-publication.ts", import.meta.url), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  const module = { exports: {} };
+  const loaded = { exports: {} };
   const context = vm.createContext({ navigator, URL });
   vm.runInContext(`(function(require,module,exports){${code}\n})`, context)((name) => {
     if (name === "@/lib/wedding-slug") return { isValidWeddingSlug };
     if (name === "@/lib/site-metadata") return { publicSiteOrigin };
     throw new Error(name);
-  }, module, module.exports);
-  return module.exports;
+  }, loaded, loaded.exports);
+  return loaded.exports;
 }
 
 test("only exact same-origin invitation paths are accepted", () => {

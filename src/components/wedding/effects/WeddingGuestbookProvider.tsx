@@ -18,17 +18,17 @@ interface GuestbookContextValue {
 }
 const GuestbookContext = createContext<GuestbookContextValue | null>(null);
 
-/** All current invitation routes are demos; submissions live only in this renderer session. */
 const publicEntrySchema = z.object({
   id: z.string().uuid(),
   name: z.string().max(150),
   message: z.string().max(2000),
 });
 
-export function WeddingGuestbookProvider({ initialEntries, publicationId, publicationSlug, allowSubmissions = true, editor = false, children }: {
+export function WeddingGuestbookProvider({ initialEntries, publicationId, publicationSlug, published = false, allowSubmissions = true, editor = false, children }: {
   initialEntries: GuestbookEntry[];
   publicationId?: string;
   publicationSlug?: string;
+  published?: boolean;
   allowSubmissions?: boolean;
   editor?: boolean;
   children: React.ReactNode;
@@ -40,7 +40,7 @@ export function WeddingGuestbookProvider({ initialEntries, publicationId, public
   const pending = useRef(false);
   const records = useRef<GuestbookEntry[]>([]);
   const lastSent = useRef(0);
-  const persistent = !!publicationId && !!publicationSlug;
+  const persistent = published || !!publicationId && !!publicationSlug;
   useEffect(() => {
     if (!persistent || !publicationId || !publicationSlug) return;
     let active = true;
@@ -53,9 +53,10 @@ export function WeddingGuestbookProvider({ initialEntries, publicationId, public
       if (!parsed.success) throw new Error("Dữ liệu lời chúc không hợp lệ.");
       if (!active) return;
       const entries = parsed.data.entries.map((entry) => ({ id: entry.id, name: entry.name, message: entry.message }));
-      records.current = entries;
-      setSubmitted(entries);
-      setLatest(entries[0] ?? null);
+      const merged = [...new Map([...entries, ...records.current].map((entry) => [entry.id, entry])).values()];
+      records.current = merged;
+      setSubmitted(merged);
+      setLatest((previous) => previous ?? entries[0] ?? null);
     }).catch((failure: unknown) => {
       if (active) setError(failure instanceof Error ? failure.message : "Không tải được lời chúc.");
     });
@@ -63,9 +64,10 @@ export function WeddingGuestbookProvider({ initialEntries, publicationId, public
   }, [persistent, publicationId, publicationSlug]);
   const submit = async (name: string, message: string, website = "") => {
     if (!allowSubmissions || editor) { setError("Tính năng gửi lời chúc hiện không khả dụng."); return false; }
+    if (persistent && (!publicationId || !publicationSlug)) { setError("Tính năng gửi lời chúc hiện không khả dụng."); return false; }
     if (pending.current) return false;
     const entry = { id: crypto.randomUUID(), name: name.trim(), message: message.trim() };
-    const validation = website ? "Không thể gửi lời chúc. Hãy thử lại." : validateWishSubmission(entry, records.current.length, lastSent.current);
+    const validation = website ? "Không thể gửi lời chúc. Hãy thử lại." : validateWishSubmission(entry, persistent ? 0 : records.current.length, lastSent.current);
     if (validation) { setError(validation); return false; }
     pending.current = true;
     setBusy(true);

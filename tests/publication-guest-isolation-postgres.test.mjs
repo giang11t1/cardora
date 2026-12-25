@@ -162,6 +162,20 @@ before(() => {
       new URL("../supabase/migrations/20261224140000_publication_rsvp_resolution.sql", import.meta.url).pathname],
     { stdio: "pipe" });
     assert.equal(sql("select jsonb_agg(to_jsonb(r) order by id) from public.invitation_rsvps r"), existingRecords);
+    const protectedTables = ["invitation_publications", "invitation_publication_entitlements", "payment_orders", "invitation_guestbook_entries"];
+    const beforeMigration = protectedTables.map((table) => sql(`select jsonb_agg(to_jsonb(r) order by to_jsonb(r)::text) from public.${table} r`));
+    const metadataQuery = `select jsonb_agg(jsonb_build_object('identity', pg_get_function_identity_arguments(p.oid),
+      'result', pg_get_function_result(p.oid), 'owner', p.proowner, 'security_definer', p.prosecdef,
+      'configuration', p.proconfig, 'acl', p.proacl::text) order by p.proname)
+      from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+      where n.nspname='public' and p.proname in ('get_publication_guestbook','submit_publication_guestbook')`;
+    const originalMetadata = sql(metadataQuery);
+    execFileSync(pg.psql, ["-X", "-v", "ON_ERROR_STOP=1", "-h", socket, "-p", String(pg.port),
+      "-U", "postgres", "-d", "postgres", "-f",
+      new URL("../supabase/migrations/20261225120000_publication_guestbook_compatibility.sql", import.meta.url).pathname],
+    { stdio: "pipe" });
+    assert.deepEqual(protectedTables.map((table) => sql(`select jsonb_agg(to_jsonb(r) order by to_jsonb(r)::text) from public.${table} r`)), beforeMigration);
+    assert.equal(sql(metadataQuery), originalMetadata);
   } catch (error) {
     const log = readFileSync(join(dir, "log"), "utf8");
     execFileSync(pg.ctl, ["-D", join(dir, "data"), "-m", "immediate", "stop"], { stdio: "ignore" });
@@ -284,12 +298,81 @@ test("guestbook reads and writes stay publication-bound and only expose safe mes
   assert.equal(sql(trustedSql(`select public.get_publication_guestbook('${ids.basic}','guest-basic') is null`)), "t");
   assert.equal(sql(trustedSql(`select public.get_publication_guestbook('${ids.unpaid}','guest-unpaid') is null`)), "t");
   assert.throws(() => sql(trustedSql(`select public.submit_publication_guestbook('${ids.expired}','guest-expired','Name','Message')`)),
-    /Published publication not found|Publication entitlement is unavailable/);
+    /Published Guestbook is unavailable/);
   sql(`update public.invitation_publications
     set published_snapshot = jsonb_set(published_snapshot,'{title}','\"Updated A\"')
     where id='${ids.a}'`);
   assert.equal(sql(`select count(*) from public.invitation_guestbook_entries where publication_id='${ids.a}'`), "1");
   assert.equal(sql(`select count(*) from public.invitation_rsvps where publication_id='${ids.a}'`), "3");
+});
+
+test("legacy Premium and Luxury wishes persist without republishing or changing payment rows", () => {
+  const snapshotBefore = sql(`select published_snapshot from public.invitation_publications where id='${ids.legacy}'`);
+  const paymentBefore = sql(`select jsonb_agg(to_jsonb(o) order by id) from public.payment_orders o`);
+  for (const plan of ["premium", "luxury"]) {
+    if (plan === "luxury") sql(`update public.invitation_publication_entitlements set package_id='luxury' where publication_id is null;
+      update public.payment_orders set plan_key='luxury' where publication_id='${ids.legacy}'`);
+    sql(trustedSql(`select public.submit_publication_guestbook('${ids.legacy}','guest-legacy','Legacy ${plan}','Legacy wishes')`));
+    assert.equal(JSON.parse(sql(trustedSql(`select public.get_publication_guestbook('${ids.legacy}','guest-legacy')`))).length, plan === "premium" ? 1 : 2);
+  }
+  assert.equal(sql(`select published_snapshot from public.invitation_publications where id='${ids.legacy}'`), snapshotBefore);
+  sql(`update public.invitation_publication_entitlements set package_id='premium' where publication_id is null;
+    update public.payment_orders set plan_key='premium' where publication_id='${ids.legacy}'`);
+  assert.equal(sql(`select jsonb_agg(to_jsonb(o) order by id) from public.payment_orders o`), paymentBefore);
+});
+
+test("missing historical flags and disabled floating effects retain Guestbook; explicit disabling remains authoritative", () => {
+  const original = sql(`select published_snapshot from public.invitation_publications where id='${ids.a}'`);
+  try {
+    sql(`update public.invitation_publications set published_snapshot=published_snapshot
+      #- '{theme_configuration,liveWishes}' #- '{content,wedding,guestbook}' #- '{content,wedding,sections,guestbook}'
+      where id='${ids.a}'`);
+    sql(trustedSql(`select public.submit_publication_guestbook('${ids.a}','guest-a','Old config','Default enabled')`));
+    sql(`update public.invitation_publications set published_snapshot=jsonb_set(published_snapshot,'{theme_configuration,liveWishes}',
+      '{"guestbookEnabled":true,"enabled":false,"allowSubmissions":true}') where id='${ids.a}'`);
+    sql(trustedSql(`select public.submit_publication_guestbook('${ids.a}','guest-a','Static','No floating effects')`));
+    sql(trustedSql(`select public.submit_publication_guestbook('${ids.a}','guest-a','Multiline',E'First line\\nSecond line\\tWith tab')`));
+    assert.ok(JSON.parse(sql(trustedSql(`select public.get_publication_guestbook('${ids.a}','guest-a')`))).some((entry) => entry.message === "First line\nSecond line\tWith tab"));
+    for (const path of ["{theme_configuration,liveWishes,guestbookEnabled}", "{content,wedding,guestbook,enabled}", "{content,wedding,sections,guestbook}"]) {
+      sql(`update public.invitation_publications set published_snapshot=${json(JSON.parse(original))} where id='${ids.a}';
+        update public.invitation_publications set published_snapshot=jsonb_set(published_snapshot,'${path}','false') where id='${ids.a}'`);
+      assert.equal(sql(trustedSql(`select public.get_publication_guestbook('${ids.a}','guest-a') is null`)), "t");
+      assert.throws(() => sql(trustedSql(`select public.submit_publication_guestbook('${ids.a}','guest-a','Disabled','Must reject')`)), /unavailable/);
+    }
+    sql(`update public.invitation_publications set published_snapshot=${json(JSON.parse(original))} where id='${ids.a}';
+      update public.invitation_publications set published_snapshot=jsonb_set(published_snapshot,'{content,draft}',
+      '{"visibleSections":["rsvp"]}') where id='${ids.a}'`);
+    assert.equal(sql(trustedSql(`select public.get_publication_guestbook('${ids.a}','guest-a') is null`)), "t");
+    sql(`update public.invitation_publications set published_snapshot=${json(JSON.parse(original))} where id='${ids.a}';
+      update public.invitation_publications set published_snapshot=jsonb_set(published_snapshot,'{theme_configuration,liveWishes,allowSubmissions}','false') where id='${ids.a}'`);
+    assert.ok(Array.isArray(JSON.parse(sql(trustedSql(`select public.get_publication_guestbook('${ids.a}','guest-a')`)))));
+    assert.throws(() => sql(trustedSql(`select public.submit_publication_guestbook('${ids.a}','guest-a','Read only','Must reject')`)), /not accepting/);
+  } finally { sql(`update public.invitation_publications set published_snapshot=${json(JSON.parse(original))} where id='${ids.a}'`); }
+});
+
+test("Guestbook blocks Basic, unpaid, expired, unpublished, mismatched and untrusted calls; upgrade uses exact publication", () => {
+  for (const key of ["basic", "unpaid", "expired", "hidden"]) {
+    assert.throws(() => sql(trustedSql(`select public.submit_publication_guestbook('${ids[key]}','guest-${key}','Name','Rejected')`)), /unavailable/);
+  }
+  assert.throws(() => sql(trustedSql(`select public.submit_publication_guestbook('${ids.a}','guest-b','Name','Rejected')`)), /unavailable/);
+  assert.throws(() => sql(`set request.jwt.claim.role='anon'; select public.submit_publication_guestbook('${ids.a}','guest-a','Name','Rejected')`), /trusted server boundary/);
+  for (const message of ["<script>", "\u0001message"]) {
+    assert.throws(() => sql(trustedSql(`select public.submit_publication_guestbook('${ids.a}','guest-a','Name','${message}')`)), /Invalid guestbook/);
+  }
+  const original = sql(`select published_snapshot from public.invitation_publications where id='${ids.basic}'`);
+  try {
+    sql(`update public.invitation_publications set published_snapshot=${json(snapshot("Upgrade"))} where id='${ids.basic}';
+      update public.invitation_publication_entitlements set package_id='premium' where publication_id='${ids.basic}';
+      update public.payment_orders set plan_key='premium' where publication_id='${ids.basic}'`);
+    sql(trustedSql(`select public.submit_publication_guestbook('${ids.basic}','guest-basic','Upgraded','Premium now')`));
+    const messages = JSON.parse(sql(trustedSql(`select public.get_publication_guestbook('${ids.basic}','guest-basic')`)));
+    assert.equal(messages.length, 1);
+    assert.equal(messages[0].name, "Upgraded");
+  } finally {
+    sql(`update public.invitation_publications set published_snapshot=${json(JSON.parse(original))} where id='${ids.basic}';
+      update public.invitation_publication_entitlements set package_id='basic' where publication_id='${ids.basic}';
+      update public.payment_orders set plan_key='basic' where publication_id='${ids.basic}'`);
+  }
 });
 
 test("public resolver exposes only the safe publication plan and existing publication snapshot", () => {
@@ -303,4 +386,16 @@ test("public resolver exposes only the safe publication plan and existing public
   assert.equal(legacy.publication_id, ids.legacy);
   assert.equal(legacy.plan, "premium");
   assert.equal(sql(`select public.get_published_invitation('guest-unpaid') is null`), "t");
+});
+
+test("release preflight and postflight scripts execute strictly read-only with compatible function fingerprints", () => {
+  for (const file of ["guestbook-preflight.sql", "guestbook-postflight.sql"]) {
+    const script = readFileSync(new URL(`../supabase/verification/${file}`, import.meta.url), "utf8");
+    assert.match(script, /begin transaction read only;/i);
+    assert.match(script, /rollback;/i);
+    const output = sql(script);
+    assert.match(output, /PASS/);
+    assert.match(output, /d3544d41ecabe50a1a9aa7894c8b59d6/);
+    assert.match(output, /33ed714018f6358563355bca18c92093/);
+  }
 });

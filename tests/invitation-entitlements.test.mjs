@@ -162,7 +162,7 @@ function withClassifiedFixtures() {
   const code = ts.transpileModule(readFileSync(new URL("../src/lib/invitation-entitlements.ts", import.meta.url), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText;
-  const module = { exports: {} };
+  const loaded = { exports: {} };
   const imports = {
     "../config/payment-entitlement-metadata.ts": {
       templatePlanMetadata: { fixture: { minimumPlan: "premium" }, luxury: { minimumPlan: "luxury" } },
@@ -174,8 +174,8 @@ function withClassifiedFixtures() {
   vm.runInThisContext(`(function(require,module,exports){${code}\n})`)((name) => {
     if (Object.hasOwn(imports, name)) return imports[name];
     throw new Error(`Unexpected dependency ${name}`);
-  }, module, module.exports);
-  return module.exports;
+  }, loaded, loaded.exports);
+  return loaded.exports;
 }
 
 test("classified metadata combines with module inheritance and image limits", () => {

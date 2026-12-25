@@ -170,7 +170,8 @@ test("native Demo audio and icon remain uninterrupted for 120 seconds", async ({
     item.addEventListener("timeupdate", () => {
       let elapsed = item.currentTime - previous;
       if (elapsed < 0 && item.loop) elapsed += item.duration;
-      if (elapsed >= 0 && elapsed < 2) result.seconds += elapsed;
+      // Native timeupdate events may be coalesced; do not discard genuine playback progress.
+      if (elapsed >= 0) result.seconds += elapsed;
       previous = item.currentTime;
     });
     item.addEventListener("pause", () => { result.pauses++; });

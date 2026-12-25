@@ -913,7 +913,7 @@ Template demos and editor previews render the invitation directly; saved opening
 
 The shared invitation renderer provides a viewport-anchored feed, send-wish bottom sheet, show/hide control and optional floating hearts. Detail phone previews, Demo and the continuous Editor canvas use the same component. Five sample messages rotate every 3.5 seconds; up to four bubbles are shown by default for eight seconds, with a 350ms entrance and 500ms exit. Reduced motion removes positional animation and heart particles. Test submissions appear immediately in both the feed and full guestbook, close the sheet without changing the invitation scroll position, and never write production or persistent guestbook records.
 
-The editor canvas hides live wishes and their controls; Effects → **Lời chúc** offers an eight-second sample-only preview. Changing tools or entering RSVP stops that preview. The settings independently control the guestbook, floating feed, submissions and animation speed; older settings retain their previous defaults. On demo invitations and showcases the floating controls temporarily disappear while RSVP is visible, without changing the guest's hide/show preference. The inline guestbook also respects the guestbook and submission switches.
+The editor canvas hides live wishes and their controls; Effects → **Lời chúc** offers an eight-second sample-only preview. Changing tools or entering RSVP stops that preview. The settings independently control the guestbook, floating feed, submissions and animation speed; older settings retain their previous defaults. Floating wishes temporarily disappear while RSVP or the inline Guestbook is visible, without changing the guest's hide/show preference. The inline guestbook also respects the guestbook and submission switches.
 
 Template Detail mounts no parent playback toolbar, fullscreen control or invitation “Dừng hiệu ứng” button. Its single existing `WeddingMusicPlayer` toggle sits 12px inside the phone viewport's top-right; wishes occupy the bottom with safe-area spacing. Removing the parent toolbar, rather than hiding it, prevents it from intercepting iframe wish clicks. Cinematic scrolling temporarily suspends for the native wish dialog and resumes only if it was previously intended to run; typing, heart reactions and music toggling do not convert this temporary suspension into a manual pause. A prior manual pause remains paused after closing the form. Editor and standalone Demo navigation controls are unchanged. `tests/detail-cinematic.spec.ts` verifies actual pointer hit testing, input focus, Vietnamese composition events, submission, automatic-scroll recovery, music ownership, looping and reduced motion.
 
@@ -923,7 +923,102 @@ Activity is gated by the top-level route, invitation/draft identity, visible fra
 
 Run `npm run test:preview -- tests/live-wishes.spec.ts` for all-nine-template Detail/Demo coverage, temporary submission/history and spam-validation checks, animation/heart bounds, settings persistence, workspace positioning, publishing-dialog isolation and repeated retained-route/tab navigation.
 
-**Published-invitation limitation:** this project has no public publishing route, guestbook backend, database or realtime service. Actual published wish persistence, cross-guest synchronization, server-side sanitization/rate limiting and moderation cannot be connected here yet. All currently implemented invitation routes are explicitly demos; do not expose this temporary client-only submission path as a production guestbook.
+### Published Guestbook compatibility audit
+
+Published wishes use `/api/publication-guestbook` and the existing publication-scoped database entries, not the temporary preview store. Basic publications cannot read or submit wishes or render RSVP. Premium and Luxury publications may display enabled Guestbook/RSVP; bilingual invitations remain Luxury-only. The empty Guestbook still renders its form. Static Guestbook access does not require floating wishes to be enabled; read-only Guestbooks retain their history without a submission form. Public history reads return the latest 100 messages, without imposing the demo's 100-submission cap. Retrieval is on mount/reload, not realtime polling.
+
+The audit found shared suppression, not missing template integrations: the public renderer discarded `guestbook` from the section list, legacy publications were excluded from persistence, new publications were excluded from floating wishes, and database RPCs required nonlegacy publication and explicit floating-wish flags. Snapshot allowlists also discarded legacy Guestbook settings. The corrected renderer applies authoritative paid-plan gates after draft projection and passes exact publication identity to the shared provider. The database compatibility functions delegate entitlement resolution to `get_published_invitation`; they do not trust client plan claims or source-invitation upgrades.
+
+| Template | Quick Preview / Detail / Demo / Editor, before → after | Eligible published Guestbook, before → after | Published Basic, after | Premium / Luxury RSVP, after |
+|---|---|---|---|---|
+| Hỷ Sự (`hy-su`) | Present → present | Suppressed → enabled when configured | Guestbook/RSVP unavailable | Enabled when configured |
+| The Eternity (`the-eternity`) | Present → present | Suppressed → enabled when configured | Guestbook/RSVP unavailable | Enabled when configured |
+| Dear Love (`dear-love`) | Present → present | Suppressed → enabled when configured | Guestbook/RSVP unavailable | Enabled when configured |
+| Love Letter (`love-letter`) | Present → present | Suppressed → enabled when configured | Guestbook/RSVP unavailable | Enabled when configured |
+| Our Film (`our-film`) | Present → present | Suppressed → enabled when configured | Guestbook/RSVP unavailable | Enabled when configured |
+| Just Married (`just-married`) | Present → present | Suppressed → enabled when configured | Guestbook/RSVP unavailable | Enabled when configured |
+| The Vow (`the-vow`) | Present → present | Suppressed → enabled when configured | Guestbook/RSVP unavailable | Enabled when configured |
+| Secret Garden (`secret-garden`) | Present → present | Suppressed → enabled when configured | Guestbook/RSVP unavailable | Enabled when configured |
+| Amour (`amour`) | Present → present | Suppressed → enabled when configured | Guestbook/RSVP unavailable | Enabled when configured |
+| The Moonlit Garden (`moonlit-garden`) | Present → present | Suppressed → enabled when configured | Guestbook/RSVP unavailable | Enabled when configured |
+
+Editor forms remain demonstration-only, with submission disabled. Showcase/Demo submissions remain temporary. Template designs and audio controllers are unchanged. Shared gift QR rendering is now also gated by the existing Premium entitlement; Basic music, galleries, schedules and maps retain their existing rules. Effects retain saved settings and existing publication entitlement validation.
+
+**Migration and safety:** after approval, apply only `20261225120000_publication_guestbook_compatibility.sql`, after the existing publication guest-isolation and RSVP migrations and before releasing these application changes. It replaces two functions with unchanged signatures and service-role-only grants. It does not alter tables, RLS, snapshots, payment records, entitlements, URLs or existing messages. No republication or payment is required for eligible missing-field snapshots. Existing explicit `false` settings and hidden draft sections remain authoritative. Old snapshots where prior projection wrote `false` cannot safely be distinguished from a user's disabled Guestbook: do not automatically backfill or re-enable those records.
+
+Before applying to production, use an authorized read-only connection to inventory eligible publications; this query has **not** been executed against production:
+
+```sql
+with eligible as (
+  select p.*, public.get_published_invitation(p.slug) as resolved
+  from public.invitation_publications p
+  where p.status = 'published'
+    and (p.expires_at is null or p.expires_at > now())
+)
+select legacy, resolved->>'plan' as plan, count(*) as publications,
+  count(*) filter (where published_snapshot#>'{theme_configuration,liveWishes,guestbookEnabled}' is null) as missing_live_flag,
+  count(*) filter (where published_snapshot#>'{content,wedding,guestbook,enabled}' is null) as missing_guestbook_flag,
+  count(*) filter (where published_snapshot#>'{content,wedding,guestbook,enabled}' = 'false'::jsonb
+    or published_snapshot#>'{content,wedding,sections,guestbook}' = 'false'::jsonb
+    or published_snapshot#>'{theme_configuration,liveWishes,guestbookEnabled}' = 'false'::jsonb) as explicitly_disabled
+from eligible
+where resolved->>'publication_id' = id::text
+  and resolved->>'plan' in ('premium', 'luxury')
+group by legacy, resolved->>'plan';
+```
+
+Capture the previous function definitions for rollback and compare snapshots, payment/entitlement records, URLs and message counts before/after the function-only migration. Verify exact-publication read/write, paid legacy access, explicit disable, Basic/expired/unpaid rejection and grants in staging. Local PostgreSQL regression checks verify unchanged protected records during migration. No historical-data backfill is required or included; affected production record counts remain unknown.
+
+`tests/guestbook-template-consistency.spec.ts` uses local publication fixtures for all ten templates at 390px/1440px across Basic/Premium/Luxury, empty/populated and disabled/read-only histories, legacy/missing settings, Vietnamese/English, anonymous application-API submissions and reload retrieval. It also checks showcase integrations, floating-control input hit-testing, late-fetch races and publication navigation isolation. Build and run with dummy local Supabase credentials pointing to `http://127.0.0.1:3197`; the suite manages its own mock backend. The mock is not evidence of database authorization: `tests/publication-guest-isolation-postgres.test.mjs` separately installs real migrations in an ephemeral local PostgreSQL cluster and verifies persistence, paid resolution, grants, isolation and upgrades. Production has not been inspected or mutated.
+
+The initial focused audit passed Chromium 110/110, WebKit Guestbook 82/82 and publication RSVP presentation 6/6. The subsequent release validation expanded coverage and exposed older regression-test issues; final results are recorded below rather than treating the initial focused run as full release sign-off.
+
+The initial older live-wishes/RSVP/visibility/gift browser batch passed 16/23. All seven failures were independently reproduced against both the current tree and an isolated archive of pre-Guestbook commit `1c0066a`, without replacing current files. Stabilization corrections:
+
+- Standalone RSVP and Quick/Detail tests now exercise the approved name/count/select controls. Ceremony checkboxes remain opt-in; the tests verify their absence when not enabled instead of expecting an obsolete stepper.
+- The editor suppression test uses The Eternity, whose fresh preview enables RSVP. Fresh Basic templates intentionally start with RSVP disabled. Current `Lời chúc trực tiếp` tools replace obsolete tab labels.
+- Editor form visibility now reads `--editor-visible-top` and `--editor-viewport-height` from the actual continuous invitation root, not `<html>`. The full-height iframe is not the visible workspace viewport. This preserves sample positioning and prevents offscreen lower forms from incorrectly suppressing effects.
+- The editor settings test verifies native modal suppression/restoration and the approved unauthenticated publishing redirect to login, rather than expecting an unauthenticated checkout dialog. It also establishes a non-form workspace position after reload: WebKit restored the viewport to 7961px, legitimately making the Guestbook visible and suppressing floating samples.
+- Retained-frame tests maintain an aggregate timer ledger in the active host. Evaluating script inside a browser-frozen iframe never completed; the trace showed a pending frame evaluation, not a leaked timer. The ledger still verifies zero timers across all retained documents, handles document disposal/pageshow, and checks visible overlays through host DOM. Returning to an already-open retained Demo does not require clicking a nonexistent opening control. Opening readiness handles both the standalone opening overlay and the visible invitation main; the opening overlay is not necessarily inside `.invitation-theme`. History assertions wait for the intended URL.
+- Narrow embedded forms reserve a stable right-hand gutter for the existing music toggle. This fixes a genuine Quick Preview input overlap uncovered after correcting obsolete RSVP assertions, without changing audio ownership or template sections.
+- The 120-second native Demo audio test no longer discards valid progress when native `timeupdate` events are coalesced more than two seconds apart. Its original duration, greater-than-110-second progress threshold, zero-pause, unchanged-play-call and continuously-active-icon assertions remain intact. The shared playback controller was not changed.
+
+The untouched lint baseline was 30 errors/seven warnings. Two related test-harness variable names and the two unused shared-renderer values were corrected. Final repository-wide lint is 28 errors/five warnings, with zero new findings after normalizing checkout paths in both filenames and diagnostic messages. The remaining 13 source errors, 15 test-harness errors and five warnings are unrelated existing technical debt: admin screens/API, atelier gallery/initial-state tooling, other payment/account/admin test harnesses, preview tools and a temporary Playwright configuration. All directly related files pass focused lint. Do not rewrite unrelated modules as part of this release.
+
+Final local validation:
+
+| Check | Actual result |
+| --- | --- |
+| Expanded Chromium release browser batch | 138/139 passed before the retained-opening test correction |
+| Expanded WebKit release browser batch | 136/139 passed before the restored-viewport, opening-selector and audio-accounting test corrections |
+| Final seven stabilization cases plus 120-second native audio | Chromium 8/8 and WebKit 8/8 passed; no skips or relaxed assertions |
+| Broad feature/API/RSVP/payment/entitlement/music/database units | 258 passed, zero failed, two existing full-Supabase integration skips |
+| Final migration, record/metadata invariance and read-only SQL scripts | 13/13 passed |
+| Real local PostgREST/PostgreSQL/application integration | 7/7 passed; browser persistence/reload subtest passed in both Chromium and WebKit |
+| Focused lint and whitespace checks | Passed |
+| Normal-environment TypeScript and production build | Passed |
+
+The full 139-case engine batches were not rerun after the final test-only corrections; the final targeted runs cover every failed case and all seven original stabilization cases. The two skipped tests require disposable full Supabase databases configured through `CARDORA_PAYMENT_TEST_DATABASE_URL` and `CARDORA_ENTITLEMENT_TEST_DATABASE_URL`; they are not counted as passing. On macOS, the broad local PostgreSQL harnesses ran with `TMPDIR=/tmp` to avoid the Unix socket path-length limit.
+
+The real backend integration verifies anonymous submission, actual persistence and reload retrieval, legacy Premium/Luxury, missing and static settings, disabled/read-only/Basic/expired denial, sibling-publication isolation, floating visibility, RSVP persistence, execution grants and rate limiting. It uses generated local JWTs and disposable containers, with cleanup also verified after deliberate startup failure. It does not prove compatibility with a complete production Supabase schema or substitute for staging:
+
+```sh
+CARDORA_GUESTBOOK_BROWSER=1 CARDORA_GUESTBOOK_ENGINES=both \
+  node --experimental-strip-types --test tests/local-guestbook-postgrest.integration.mjs
+```
+
+### Safe Guestbook production release
+
+**Production status remains NOT READY until authorized production preflight results and staging checks are reviewed.** No production database was accessed, migrated or used for test records.
+
+1. Manually run [`supabase/verification/guestbook-preflight.sql`](supabase/verification/guestbook-preflight.sql) in the Supabase SQL Editor. It runs in a read-only transaction and rolls back; it returns only schema/function/security metadata, aggregate configuration counts and protected-record fingerprints. Export all result sets. Save `function_definition`, `owner`, `execution_acl`, RLS policies and generated `rollback_sql` securely outside the repository. The generated rollback SQL is returned as text, not executed. Fingerprinting large tables may require an off-peak window or a read-only database snapshot; legitimate concurrent writes can change fingerprints.
+2. Share the PASS/FAIL/WARN results for review, omitting private row data. Exact body fingerprints and security PASS mean the compatibility functions are already effectively installed even if migration history is absent. Different bodies are WARN, not proof they need replacement: inspect definitions and any extra overloads. Missing dependencies, unsafe permissions/search paths, or RLS failures block release. Do not blindly rerun earlier migrations.
+3. Restore a disposable staging copy and validate its deployed application against the compatible functions. Local end-to-end integration is available through `tests/local-guestbook-postgrest.integration.mjs`: real Supabase JS, PostgREST, disposable PostgreSQL and an isolated Next application, without production secrets or records. Its minimal schema fixture is not a full production Supabase clone.
+4. If required and approved, execute **only** the complete contents of `supabase/migrations/20261225120000_publication_guestbook_compatibility.sql`, wrapped in `BEGIN;` and `COMMIT;`, as a role authorized to replace the existing functions and set their grants. Keep the currently deployed application serving during the function-only migration. Required publication-isolation and latest RSVP-resolution functions must already exist. This change adds compatible paid legacy/missing-field support and does not change function signatures or mutate protected rows.
+5. Run [`supabase/verification/guestbook-postflight.sql`](supabase/verification/guestbook-postflight.sql) manually before application deployment. It is read-only, verifies exact function bodies/security, RLS, RSVP signatures and aggregate publication authorization, and emits no message content. Compare owners, ACLs, RLS policies and protected-table fingerprints with preflight. Investigate mismatches; do not treat fingerprint differences during concurrent customer writes as proof the migration changed rows. Re-run preflight to compare full policy/definition metadata.
+6. Deploy the reviewed application only after database checks pass. Verify representative eligible legacy/new publications, disabled/static/missing settings, Basic/expired denial, anonymous persistence/reload, exact-publication isolation, mobile forms and existing audio in staging. Production smoke checks should be read-only unless specifically approved; do not insert synthetic customer wishes. Never backfill explicit false settings automatically.
+
+**Rollback:** retain the previous application release and exported original SQL before step 4. If the application fails, roll back the application first; the expanded database compatibility is compatible with the previous application's more restrictive renderer, so database rollback is not automatically necessary. If database rollback is explicitly approved, execute both captured original function definitions, ownership and grant-restoration statements in one transaction, then verify original definitions/ACLs and RLS. Do not drop functions, delete messages, replace snapshots or edit payment/entitlement records. If preflight showed functions were absent, stop: this restoration strategy requires existing definitions and must be reviewed rather than improvised. A database rollback can deny newly supported legacy/static Guestbook access, so do not retain the new application with old functions.
 
 The editor offers per-cover-layer animation controls without changing Moveable's positioning surface, per-section settings, global effects and an actual wedding renderer iframe. Section/effect/music edits auto-save under `hy:presentation:<slug-or-draft-id>:v1`; layer settings save with the existing artwork document and participate in undo/redo. The live iframe receives browser storage events, not unvalidated parent-document scroll coordinates. “Chạy thử hiệu ứng” and “Mở lại thiệp từ đầu” recreate the preview, stopping old resources. Embedded marketplace previews always use isolated template defaults, never customer-uploaded audio or customer presentation settings.
 

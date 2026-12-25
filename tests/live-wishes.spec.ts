@@ -6,6 +6,7 @@ declare global {
   interface Window {
     liveWishTimers: Set<number>;
     liveWishListeners: Set<EventListenerOrEventListenerObject>;
+    liveWishTimerRegistry: Map<Window, Set<number>>;
   }
 }
 
@@ -14,6 +15,16 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => {
     window.liveWishTimers = new Set<number>();
     window.liveWishListeners = new Set<EventListenerOrEventListenerObject>();
+    const host = window.top ?? window;
+    host.liveWishTimerRegistry ??= new Map();
+    host.liveWishTimerRegistry.set(window, window.liveWishTimers);
+    const ownTimers = window.liveWishTimers;
+    window.addEventListener("pagehide", (event) => {
+      if (!event.persisted && host.liveWishTimerRegistry.get(window) === ownTimers) {
+        host.liveWishTimerRegistry.delete(window);
+      }
+    });
+    window.addEventListener("pageshow", () => host.liveWishTimerRegistry.set(window, ownTimers));
     const add = EventTarget.prototype.addEventListener;
     const remove = EventTarget.prototype.removeEventListener;
     EventTarget.prototype.addEventListener = function(type, callback, options) {
@@ -28,7 +39,10 @@ test.beforeEach(async ({ page }) => {
     const nativeClear = window.clearInterval.bind(window);
     window.setInterval = ((handler: TimerHandler, delay?: number, ...args: unknown[]) => {
       const id = nativeSet(handler, delay, ...args);
-      if (delay === 3500) window.liveWishTimers.add(id);
+      if (delay === 3500) {
+        host.liveWishTimerRegistry.set(window, ownTimers);
+        window.liveWishTimers.add(id);
+      }
       return id;
     }) as typeof window.setInterval;
     window.clearInterval = (id?: ReturnType<typeof setInterval> | number | string) => {
@@ -47,11 +61,8 @@ async function frameFor(page: Page) {
 }
 
 async function timers(page: Page) {
-  let count = 0;
-  for (const frame of page.frames()) {
-    if (!frame.isDetached()) count += await frame.evaluate(() => window.liveWishTimers?.size ?? 0);
-  }
-  return count;
+  // Retained iframe execution can be frozen, so inspect its timer ledger from the active host.
+  return page.evaluate(() => [...window.liveWishTimerRegistry.values()].reduce((count, timers) => count + timers.size, 0));
 }
 
 async function visibility(target: Page | Frame, hidden: boolean) {
@@ -59,6 +70,14 @@ async function visibility(target: Page | Frame, hidden: boolean) {
     Object.defineProperty(document, "hidden", { configurable: true, get: () => value });
     document.dispatchEvent(new Event("visibilitychange"));
   }, hidden);
+}
+
+async function openInvitation(page: Page) {
+  await expect(page.locator(".wedding-opening:visible, .invitation-theme:visible main#main-content")).toBeVisible();
+  if (await page.locator(".wedding-opening:visible").count()) {
+    await page.getByRole("button", { name: "Mở thiệp cưới", exact: true }).click();
+  }
+  await expect(page.locator(".invitation-theme:visible main#main-content")).toBeVisible();
 }
 
 for (const [index, template] of templates.entries()) {
@@ -149,7 +168,7 @@ test("bubbles advance and expire; hide/show, bounded hearts and reduced motion w
   await expect(page.locator(".floating-wishes")).toBeVisible();
 });
 
-test("Editor settings autosave and sample-only preview suspends behind publishing dialog", async ({ page }) => {
+test("Editor settings autosave, modal suppression and publishing authentication preserve preview lifecycle", async ({ page }) => {
   await page.goto("/editor/dear-love");
   await page.getByRole("button", { name: "Lời chúc trực tiếp", exact: true }).click();
   const settings = page.getByRole("region", { name: "Cài đặt lời chúc trực tiếp" });
@@ -175,10 +194,20 @@ test("Editor settings autosave and sample-only preview suspends behind publishin
     return !!controls && controls.y > viewport!.y && controls.y + controls.height <= viewport!.y + viewport!.height;
   }).toBe(true);
   await expect(frame.locator(".wish-controls")).toHaveCount(0);
-  await page.getByRole("button", { name: "Xuất bản", exact: true }).click();
+  await page.evaluate(() => {
+    const dialog = document.createElement("dialog");
+    dialog.id = "preview-regression-modal";
+    dialog.textContent = "Preview modal";
+    document.body.append(dialog);
+    dialog.showModal();
+  });
   await expect(frame.locator(".floating-wishes")).toBeHidden();
   await expect.poll(() => timers(page)).toBe(0);
-  await page.locator(".publishing-dialog").getByRole("button", { name: "Đóng", exact: true }).click();
+  await page.evaluate(() => {
+    const dialog = document.querySelector<HTMLDialogElement>("#preview-regression-modal")!;
+    dialog.close();
+    dialog.remove();
+  });
   await expect(frame.locator(".floating-wishes")).toBeVisible();
   await settings.getByRole("checkbox", { name: "Bật lời chúc trực tiếp" }).uncheck();
   await page.reload();
@@ -189,6 +218,13 @@ test("Editor settings autosave and sample-only preview suspends behind publishin
   await expect(settings.getByLabel("Thời gian chuyển động (giây)", { exact: false })).toHaveValue("0.6");
   await settings.getByRole("checkbox", { name: "Bật lời chúc trực tiếp" }).check();
   await expect((await frameFor(page)).locator(".floating-wishes")).toHaveCount(0);
+  await workspace.evaluate((element) => { element.scrollTop = 1700; });
+  await settings.getByRole("button", { name: "Xem thử hiệu ứng" }).click();
+  await expect((await frameFor(page)).locator(".floating-wishes")).toBeVisible();
+  await page.getByRole("button", { name: "Xuất bản", exact: true }).click();
+  await expect(page).toHaveURL(/\/dang-nhap\?next=/);
+  await expect.poll(() => timers(page)).toBe(0);
+  await expect.poll(() => activeCount(page)).toBe(0);
 });
 
 for (const route of ["/editor/the-eternity", "/templates/dear-love", "/demo/hy-su"]) {
@@ -196,7 +232,7 @@ for (const route of ["/editor/the-eternity", "/templates/dear-love", "/demo/hy-s
     test.setTimeout(120000);
     await page.goto(route);
     for (let cycle = 0; cycle < 5; cycle++) {
-      if (route.startsWith("/demo/")) await page.getByRole("button", { name: "Mở thiệp cưới" }).click();
+      if (route.startsWith("/demo/")) await openInvitation(page);
       const frame = route.startsWith("/demo/") ? page : await frameFor(page);
       if (route.startsWith("/editor/")) await expect(frame.locator(".floating-wishes")).toHaveCount(0);
       else await expect(frame.locator(".floating-wishes")).toBeVisible();
@@ -209,27 +245,40 @@ for (const route of ["/editor/the-eternity", "/templates/dear-love", "/demo/hy-s
       if (!route.startsWith("/editor/")) await expect(frame.locator(".floating-wishes")).toBeVisible();
       await page.locator('a[href="/"]:visible').first().click();
       await expect(page).toHaveURL("/");
-      await expect.poll(() => timers(page)).toBe(0);
+      await expect.poll(() => timers(page), { message: `Homepage must release wish timers (${route}, cycle ${cycle})` }).toBe(0);
       await expect.poll(() => activeCount(page)).toBe(0);
       await visibility(page, true);
       await visibility(page, false);
       await page.locator(".template-card:visible").first().hover();
       await expect(page.locator(".template-hover-frame")).toBeAttached();
       await expect.poll(() => timers(page)).toBe(0);
-      for (const retained of page.frames()) await expect(retained.locator(".floating-wishes:visible")).toHaveCount(0);
+      await expect.poll(() => page.evaluate(() => {
+        const visible = (node: Element) => {
+          for (let element: Element | null = node; element; element = element.parentElement) {
+            const style = element.ownerDocument.defaultView!.getComputedStyle(element);
+            if (element.hasAttribute("hidden") || style.display === "none" || style.visibility === "hidden") return false;
+          }
+          return node.getBoundingClientRect().width > 0 && node.getBoundingClientRect().height > 0;
+        };
+        return [...document.querySelectorAll(".floating-wishes")].filter(visible).length
+          + [...document.querySelectorAll("iframe")].filter(visible).reduce((count, iframe) =>
+            count + [...(iframe.contentDocument?.querySelectorAll(".floating-wishes") ?? [])].filter(visible).length, 0);
+      })).toBe(0);
       expect(await page.evaluate(() => getComputedStyle(document.body).overflowY)).not.toBe("hidden");
       await page.mouse.wheel(0, 500);
       await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);
       await page.goBack();
       await expect(page).toHaveURL(route);
-      if (route.startsWith("/demo/")) await page.getByRole("button", { name: "Mở thiệp cưới" }).click();
+      if (route.startsWith("/demo/")) await openInvitation(page);
       const returned = route.startsWith("/demo/") ? page : await frameFor(page);
       if (route.startsWith("/editor/")) await expect(returned.locator(".floating-wishes")).toHaveCount(0);
       else await expect(returned.locator(".floating-wishes")).toBeVisible();
       await expect.poll(() => timers(page)).toBe(route.startsWith("/editor/") ? 0 : 1);
       await page.goForward();
+      await expect(page).toHaveURL("/");
       await expect.poll(() => timers(page)).toBe(0);
       await page.goBack();
+      await expect(page).toHaveURL(route);
     }
   });
 }

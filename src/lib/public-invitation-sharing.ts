@@ -9,6 +9,7 @@ import { getTemplate } from "@/lib/catalog";
 import { resolveInvitationTheme } from "@/lib/invitation-palette";
 import { serverSupabase } from "@/lib/supabase/server";
 import { applyDraft } from "@/lib/draft";
+import { normalizePublishedGuestbook } from "@/lib/public-invitation-features";
 
 export const publishedRow = cache(async (slug: string) => {
   await io();
@@ -28,7 +29,7 @@ export function hydrateSnapshot(value: unknown, publicationId: unknown): unknown
   }
   if (Array.isArray(value)) return value.map((child) => hydrateSnapshot(child, publicationId));
   if (value && typeof value === "object") return Object.fromEntries(
-    Object.entries(value).map(([key, child]) => [key, hydrateSnapshot(child, publicationId)]),
+    Object.entries(normalizePublishedGuestbook(value) as Record<string, unknown>).map(([key, child]) => [key, hydrateSnapshot(child, publicationId)]),
   );
   return value;
 }

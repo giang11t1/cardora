@@ -20,7 +20,6 @@ import { FloatingGuestbook } from "./effects/FloatingGuestbook";
 import { useRsvpVisible } from "./effects/use-rsvp-visible";
 import { WeddingGuestbookProvider } from "./effects/WeddingGuestbookProvider";
 import { WeddingMusicPlayer } from "./music/WeddingMusicPlayer";
-import { WeddingMotionControl } from "./animation/WeddingMotionControl";
 import { invitationImageKey, invitationImageOverridesSchema } from "@/lib/invitation-images";
 import { InvitationImageProvider } from "./InvitationPhoto";
 import { ImageTransformProvider } from "./image-transforms";
@@ -45,7 +44,7 @@ export function WeddingExperience(props: React.ComponentProps<typeof WeddingExpe
   return <InvitationLocaleProvider bilingual={bilingual} editor={props.editorPreview || props.embed} initialFromApplication={!props.published && !props.editorPreview && !props.embed}><WeddingExperienceContent {...props} bilingual={bilingual} /></InvitationLocaleProvider>;
 }
 
-function WeddingExperienceContent({ template, wedding, embed = false, detailPreview = false, themeVariant, readOnly = false, autoPreview = false, previewSession = null, storageId, returnTo, editorPreview = false, freshEditor = false, published = false, legacyPublication = false, publicationId, publicationSlug, legacyBranding = false, bilingual = false }: { template: TemplateInfo; wedding: WeddingData; embed?: boolean; detailPreview?: boolean; themeVariant?: string | null; readOnly?: boolean; autoPreview?: boolean; previewSession?: string | null; storageId?: string; returnTo?: string | null; editorPreview?: boolean; freshEditor?: boolean; published?: boolean; legacyPublication?: boolean; publicationId?: string; publicationSlug?: string; legacyBranding?: boolean; bilingual?: boolean }) {
+function WeddingExperienceContent({ template, wedding, embed = false, themeVariant, readOnly = false, autoPreview = false, previewSession = null, storageId, returnTo, editorPreview = false, freshEditor = false, published = false, legacyPublication = false, publicationId, publicationSlug, legacyBranding = false, bilingual = false }: { template: TemplateInfo; wedding: WeddingData; embed?: boolean; detailPreview?: boolean; themeVariant?: string | null; readOnly?: boolean; autoPreview?: boolean; previewSession?: string | null; storageId?: string; returnTo?: string | null; editorPreview?: boolean; freshEditor?: boolean; published?: boolean; legacyPublication?: boolean; publicationId?: string; publicationSlug?: string; legacyBranding?: boolean; bilingual?: boolean }) {
   const { locale } = useInvitationLocale();
   const [opened, setOpened] = useState(embed || editorPreview);
   const [liveDraft, setLiveDraft] = useState<WeddingDraft | null>(null);
@@ -66,7 +65,7 @@ function WeddingExperienceContent({ template, wedding, embed = false, detailPrev
     window.dispatchEvent(new Event("hy-editor-preview-hydrated"));
     return () => { delete previewRoot.dataset.editorPreviewHydrated; };
   }, [editorPreview]);
-  const rsvpVisible = useRsvpVisible();
+  const rsvpVisible = useRsvpVisible(true);
   const showcase = embed || readOnly;
   const baseWedding = useMemo(() => freshEditor && !storageId && !showcase && !published ? freshInvitationWedding(template) : wedding, [freshEditor, storageId, showcase, published, template, wedding]);
   const initial = useMemo(() => {
@@ -94,11 +93,12 @@ function WeddingExperienceContent({ template, wedding, embed = false, detailPrev
   const accent = readableAccent(data.theme.accent);
   const customPalette = settings.invitationTheme.custom ? settings.themeTokens : null;
   const Template = templateRegistry[template.slug];
-  return <GiftPreviewContext.Provider value={!published && !showcase && (editorPreview || autoPreview)}><PublicationGuestIdentityProvider publicationId={publicationId} independentPublication={published && !!publicationId && !legacyPublication}><WeddingGuestbookProvider
+  return <GiftPreviewContext.Provider value={!published && !showcase && (editorPreview || autoPreview)}><PublicationGuestIdentityProvider publicationId={publicationId} independentPublication={published && !!publicationId && !legacyPublication}><WeddingGuestbookProvider key={`${publicationId ?? "demo"}:${publicationSlug ?? storageId ?? template.slug}`}
     initialEntries={data.guestbook.entries}
-    publicationId={published && !legacyPublication && data.guestbook.enabled && settings.liveWishes.guestbookEnabled ? publicationId : undefined}
-    publicationSlug={published && !legacyPublication && data.guestbook.enabled && settings.liveWishes.guestbookEnabled ? publicationSlug : undefined}
-    allowSubmissions={settings.liveWishes.guestbookEnabled && settings.liveWishes.allowSubmissions}
+    publicationId={published && data.guestbook.enabled && settings.liveWishes.guestbookEnabled ? publicationId : undefined}
+    publicationSlug={published && data.guestbook.enabled && settings.liveWishes.guestbookEnabled ? publicationSlug : undefined}
+    published={published}
+    allowSubmissions={data.guestbook.enabled && settings.liveWishes.guestbookEnabled && settings.liveWishes.allowSubmissions}
     editor={editorPreview}><InvitationTextProvider elements={showcase ? {} : settings.textElements} editor={editorPreview}><AnimationProvider slug={template.slug} document={settings}>
     {opened && !embed && !editorPreview && !published && <DemoHeader template={template} storageId={storageId} returnTo={returnTo} themeVariant={settings.resolvedThemeVariant} />}
     {!showcase && storage.error && <div className="demo-storage-error form-error" role="alert"><T text={storage.error} /><button onClick={storage.reset}><T text="Xóa bản lưu" /></button></div>}
@@ -117,7 +117,7 @@ function WeddingExperienceContent({ template, wedding, embed = false, detailPrev
     </main>}
     </ImageTransformProvider></InvitationImageProvider>
     {data.music.enabled && <WeddingMusicPlayer settings={settings.music} openingLocked={!opened} published={published} demo={!embed && !editorPreview && !published} />}
-    {opened && data.guestbook.enabled && settings.liveWishes.enabled && settings.effects.guestbook && (editorPreview || (!published || legacyPublication) && settings.liveWishes.guestbookEnabled) && <FloatingGuestbook settings={customPalette && !presentation.value.liveWishes ? { ...settings.liveWishes, backgroundColor: customPalette.wishBubbleBackground, textColor: customPalette.wishBubbleText } : settings.liveWishes} rsvpVisible={rsvpVisible} editor={editorPreview} demo={!published} />}
+    {opened && data.guestbook.enabled && settings.liveWishes.enabled && settings.effects.guestbook && (editorPreview || settings.liveWishes.guestbookEnabled) && <FloatingGuestbook settings={customPalette && !presentation.value.liveWishes ? { ...settings.liveWishes, backgroundColor: customPalette.wishBubbleBackground, textColor: customPalette.wishBubbleText } : settings.liveWishes} rsvpVisible={rsvpVisible} editor={editorPreview} demo={!published} />}
     </div>
     {!showcase && presentation.error && <p className="demo-storage-error form-error" role="alert">{presentation.error}</p>}
     {!showcase && imageOverrides.error && <p className="demo-storage-error form-error" role="alert">{imageOverrides.error}</p>}

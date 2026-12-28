@@ -20,6 +20,7 @@ import { resolveWeddingDocument } from "@/lib/wedding-document";
 import { visibleGiftRecipients } from "@/lib/wedding-gifts";
 import { storyTextId } from "@/lib/invitation-text";
 import { dateParts } from "@/lib/wedding-calendar";
+import { moonlitAtmosphereImage } from "@/lib/moonlit-images";
 import type { WeddingTemplateProps } from "./templates";
 import "./moonlit-garden.css";
 
@@ -56,7 +57,7 @@ function Story({ data }: { data: WeddingData }) {
 function Closing({ data }: { data: WeddingData }) {
   const { t } = useInvitationLocale();
   return <section className="moonlit-finale wedding-closing wedding-section">
-    <InvitationPhoto src={data.couple.heroImage} imageId="hero" alt="" sizes="100vw" />
+    <InvitationPhoto src={data.couple.heroImage} imageId="closing-background" fallbackImageId="hero" alt="" sizes="100vw" />
     <div className="moonlit-finale-copy"><span>{t("Dưới cùng một ánh trăng")}</span><InvitationText as="h2" textId="closing.heading">Cảm ơn vì có bạn.</InvitationText><InvitationText as="p" textId="closing.message" binding="closingMessage">{data.couple.closingMessage}</InvitationText><h3><InvitationText textId="closing.groom" binding="groomName">{data.couple.groom.name}</InvitationText><span> &amp; </span><InvitationText textId="closing.bride" binding="brideName">{data.couple.bride.name}</InvitationText></h3><InvitationText as="span" textId="closing.date" binding="date" generated><InvitationDate date={data} /></InvitationText></div>
   </section>;
 }
@@ -89,7 +90,7 @@ export function MoonlitGardenTemplate({ data, storageKey }: WeddingTemplateProps
         case "story": content = <Story data={data} />; break;
         case "countdown": content = <div className="moonlit-date-chapter"><div className="moonlit-date-display"><span>{t("Giữ ngày chung đôi")}</span><time dateTime={document.weddingDate}><b>{String(date.day).padStart(2, "0")}</b><i>/</i><b>{String(date.month).padStart(2, "0")}</b><small>{date.year}</small></time></div><WeddingCalendar document={editor ? { ...document, calendarSettings: { ...document.calendarSettings, countdown: data.sections.countdown && document.calendarSettings.countdown } } : document} weddingId={data.id} /></div>; break;
         case "gallery": content = <div className="moonlit-moments"><div className="moonlit-caption">{t("Khoảnh khắc của chúng mình")}</div><WeddingGallery images={document.galleryImages} settings={document.gallerySettings} /></div>; break;
-        case "events": content = <div className="moonlit-night"><figure className="moonlit-night-photo"><InvitationPhoto src="/images/moonlit-editorial/garden-candles.webp" imageId="moonlit-atmosphere" alt={locale === "en" ? "Wedding reception by candlelight" : "Không gian tiệc cưới"} sizes="100vw" /><figcaption>{t("Một đêm đáng nhớ")}</figcaption></figure><WeddingVenues document={document} /></div>; break;
+        case "events": content = <div className="moonlit-night"><figure className="moonlit-night-photo"><InvitationPhoto src={moonlitAtmosphereImage} imageId="moonlit-atmosphere" alt={locale === "en" ? "Wedding reception by candlelight" : "Không gian tiệc cưới"} sizes="100vw" /><figcaption>{t("Một đêm đáng nhớ")}</figcaption></figure><WeddingVenues document={document} /></div>; break;
         case "rsvp": if (!data.rsvp.enabled) return null; content = <div className="moonlit-letter"><div className="moonlit-caption">{t("Một lá thư gửi bạn")}</div><RsvpForm data={data} storageKey={storageKey} /></div>; break;
         case "guestbook": if ((!editor && !data.guestbook.enabled) || !document.liveWishes.guestbookEnabled) return null; content = <div className="moonlit-guestbook"><Guestbook data={data} storageKey={storageKey} /></div>; break;
         case "gift": if (!document.giftSettings.enabled || (!giftPreview && visibleGiftRecipients(document.giftSettings, data.gift.demo).length === 0)) return null; content = <div className="moonlit-stationery"><div className="moonlit-caption">{t("Gửi trọn yêu thương")}</div><GiftSection data={data} /></div>; break;

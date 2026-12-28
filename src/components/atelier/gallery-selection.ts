@@ -32,6 +32,14 @@ export function useGallerySelection(frame: RefObject<HTMLIFrameElement | null>, 
       const style = doc.createElement("style");
       style.textContent = `.eternity-overlay, .eternity-invitation { pointer-events: none; }
         .eternity-invitation a, .eternity-invitation button { pointer-events: auto; }
+        .moonlit-editorial .moonlit-finale > .photo { z-index: 0; }
+        .moonlit-editorial .moonlit-finale::after { z-index: 1; }
+        .moonlit-editorial .moonlit-finale-copy { position: relative; z-index: 2; pointer-events: none; }
+        .moonlit-editorial .moonlit-finale-copy [data-text-id] { pointer-events: auto; }
+        .wedding-eternity .eternity-closing-photo, .wedding-vow .vow-closing-photo { z-index: 0; pointer-events: auto; }
+        .wedding-eternity .eternity-closing-photo::after, .wedding-vow .vow-closing-photo::after { pointer-events: none; }
+        .wedding-eternity .wedding-closing > :not(.eternity-closing-photo), .wedding-vow .wedding-closing > :not(.vow-closing-photo) { position: relative; z-index: 1; pointer-events: none; }
+        .wedding-eternity .wedding-closing [data-text-id], .wedding-vow .wedding-closing [data-text-id] { pointer-events: auto; }
         ${selector} { cursor: pointer !important; touch-action: pan-x pan-y; }
         [data-editor-adjusting] { touch-action: none !important; }
         .editor-image-adjustment-grid { position: absolute; inset: 0; pointer-events: none; z-index: 10; border: 1px solid #fffc; background: linear-gradient(to right, transparent 33%, #fff8 33.333%, transparent 33.666%, transparent 66%, #fff8 66.666%, transparent 67%), linear-gradient(to bottom, transparent 33%, #fff8 33.333%, transparent 33.666%, transparent 66%, #fff8 66.666%, transparent 67%); }

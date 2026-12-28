@@ -15,15 +15,16 @@ export function InvitationImageProvider({ value, children }: { value: Record<str
   return <ImageOverrides.Provider value={value}>{children}</ImageOverrides.Provider>;
 }
 
-export function InvitationPhoto({ src, alt, imageId = "hero", className = "", sizes = "(max-width: 768px) 100vw, 50vw", preload = false }: { src: string; alt: string; imageId?: string; className?: string; sizes?: string; preload?: boolean }) {
+export function InvitationPhoto({ src, alt, imageId = "hero", fallbackImageId, className = "", sizes = "(max-width: 768px) 100vw, 50vw", preload = false }: { src: string; alt: string; imageId?: string; fallbackImageId?: string; className?: string; sizes?: string; preload?: boolean }) {
   const overrides = useContext(ImageOverrides);
-  const source = overrides[imageId] ?? src;
+  const inherited = overrides[imageId] === undefined && fallbackImageId !== undefined;
+  const source = overrides[imageId] ?? (fallbackImageId ? overrides[fallbackImageId] : undefined) ?? src;
   return <div className={`photo ${className}`} data-invitation-image-id={imageId}>
-    <InvitationPhotoContent key={source} source={source} alt={alt} sizes={sizes} preload={preload} imageId={imageId} />
+    <InvitationPhotoContent key={source} source={source} alt={alt} sizes={sizes} preload={preload} imageId={imageId} fallbackImageId={inherited ? fallbackImageId : undefined} />
   </div>;
 }
 
-function InvitationPhotoContent({ source, alt, sizes, preload, imageId }: { source: string; alt: string; sizes: string; preload: boolean; imageId: string }) {
+function InvitationPhotoContent({ source, alt, sizes, preload, imageId, fallbackImageId }: { source: string; alt: string; sizes: string; preload: boolean; imageId: string; fallbackImageId?: string }) {
   const [local, setLocal] = useState<{ source: string; url?: string; error?: string } | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   useEffect(() => {
@@ -37,6 +38,6 @@ function InvitationPhotoContent({ source, alt, sizes, preload, imageId }: { sour
   }, [source]);
   const result = local?.source === source ? local : null;
   const resolved = source.startsWith("local-image:") ? result?.url : source;
-  const ref = useImageTransform(source, imageId, undefined, resolved);
+  const ref = useImageTransform(source, imageId, undefined, resolved, fallbackImageId);
   return failed === source || result?.error ? <div className="photo-fallback" role="img" aria-label={alt}><ImageOff size={24} /><span>{result?.error ?? "Không tải được ảnh"}</span></div> : resolved && <Image ref={ref} src={resolved} alt={alt} fill sizes={sizes} preload={preload} unoptimized={source.startsWith("local-image:") || isPublicInvitationAssetUrl(source)} onError={() => setFailed(source)} />;
 }

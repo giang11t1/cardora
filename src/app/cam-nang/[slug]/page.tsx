@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { SiteShell } from "@/components/site-shell";
-import { Breadcrumbs, EditorialSections, GuideLinks, SeoTemplates } from "@/components/seo/Editorial";
+import { ArticleTableOfContents, ContentCTA, EditorialHero, EditorialSections, GuideLinks, SeoTemplates } from "@/components/seo/Editorial";
 import { guideArticles, seoLandings } from "@/lib/seo-content";
 import { pageMetadata } from "@/lib/seo";
 
@@ -18,13 +18,15 @@ export default async function GuidePage({ params }: { params: Promise<{ slug: st
   const article = guideArticles.find((item) => item.slug === slug);
   if (!article) notFound();
   return <SiteShell><main id="main-content" className="container seo-page" lang="vi"><article>
-    <Breadcrumbs items={[{ label: "Cardora", href: "/" }, { label: "Cẩm nang", href: "/cam-nang" },
+    <EditorialHero title={article.title} intro={article.intro} slug={slug} article breadcrumbs={[{ label: "Cardora", href: "/" }, { label: "Cẩm nang", href: "/cam-nang" },
       { label: article.title, href: `/cam-nang/${slug}` }]} />
-    <header className="seo-intro"><h1>{article.title}</h1><p>{article.intro}</p></header>
-    <EditorialSections sections={article.sections} />
-    <p><Link href={`/${article.landing}`}>{seoLandings.find((page) => page.slug === article.landing)!.title}</Link>
-      {" · "}<Link href="/pricing">So sánh các gói xuất bản Cardora</Link></p>
-    <SeoTemplates slugs={article.templates} /><Link href="/templates" className="button">Chọn mẫu thiệp và thử chỉnh sửa</Link>
+    <div className="editorial-article-layout"><ArticleTableOfContents sections={article.sections} /><div>
+      <EditorialSections sections={article.sections} article />
+      <p className="editorial-context"><Link href={`/${article.landing}`}>{seoLandings.find((page) => page.slug === article.landing)!.title}</Link>
+        {" · "}<Link href="/pricing">So sánh các gói xuất bản Cardora</Link></p>
+    </div></div>
+    <SeoTemplates slugs={article.templates} />
     <GuideLinks slugs={guideArticles.filter((item) => item.slug !== slug).slice(0, 3).map((item) => item.slug)} />
+    <ContentCTA />
   </article></main></SiteShell>;
 }

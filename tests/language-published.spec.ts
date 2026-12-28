@@ -18,6 +18,7 @@ test.describe("published invitation viewing languages", () => {
   let revision = 0;
   let coverExpired = false;
   let downloads = 0;
+  let coverFailure: "authorization" | "download" | "corrupt" | null = null;
   const authorizations: { target_publication: string; object_name: string }[] = [];
   const firstPath = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/cccccccc-cccc-4ccc-8ccc-cccccccccccc/dddddddd-dddd-4ddd-8ddd-dddddddddddd.webp";
   const secondPath = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb/cccccccc-cccc-4ccc-8ccc-cccccccccccc/eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee.webp";
@@ -30,10 +31,20 @@ test.describe("published invitation viewing languages", () => {
       if (request.url?.startsWith("/rest/v1/rpc/is_publication_public_asset")) {
         let body = "";
         request.on("data", (chunk) => { body += chunk; });
-        request.on("end", () => { authorizations.push(JSON.parse(body)); response.end(JSON.stringify(coverAllowed)); });
+        request.on("end", () => {
+          authorizations.push(JSON.parse(body));
+          if (coverFailure === "authorization") { response.writeHead(500).end('{"message":"unavailable"}'); return; }
+          response.end(JSON.stringify(coverAllowed));
+        });
         return;
       }
-      if (request.url?.startsWith("/storage/v1/object/")) { downloads++; response.setHeader("Content-Type", "image/webp"); response.end(request.url.includes("eeeeeeee-eeee") ? secondImage : coverImage); return; }
+      if (request.url?.startsWith("/storage/v1/object/")) {
+        downloads++;
+        if (request.url.includes("dddddddd-dddd") && coverFailure === "download") { response.writeHead(500).end('{"message":"unavailable"}'); return; }
+        response.setHeader("Content-Type", "image/webp");
+        response.end(request.url.includes("dddddddd-dddd") && coverFailure === "corrupt" ? Buffer.from("invalid image") : request.url.includes("eeeeeeee-eeee") ? secondImage : coverImage);
+        return;
+      }
       if (!request.url?.startsWith("/rest/v1/rpc/get_published_invitation")) { response.writeHead(404).end("{}"); return; }
       let body = "";
       request.on("data", (chunk) => { body += chunk; });
@@ -47,7 +58,9 @@ test.describe("published invitation viewing languages", () => {
         const missingCase = candidate === "missing-cover-language";
         const revisionCase = candidate === "revision-language";
         const socialSlug = candidate.startsWith("social-") ? candidate.slice("social-".length) : null;
-        const hasCover = ["cover-language", "second-cover-language", "background-language", "signed-language"].includes(candidate) || !!socialSlug || albumCase || longCase || unbrokenCase || missingCase || revisionCase;
+        const fallbackCase = candidate === "fallback-language";
+        const nestedCase = candidate === "nested-cover-language";
+        const hasCover = ["cover-language", "second-cover-language", "background-language", "signed-language"].includes(candidate) || !!socialSlug || albumCase || longCase || unbrokenCase || missingCase || revisionCase || fallbackCase || nestedCase;
         const primary = candidate === "primary-language";
         const fontCase = candidate === "font-language";
         const vowCase = candidate === "vow-typography";
@@ -61,7 +74,7 @@ test.describe("published invitation viewing languages", () => {
         const presentation = defaultPresentation(template.slug);
         if (revisionCase && revision >= 2) presentation.weddingDate = "2028-04-21T17:00:00+07:00";
         if (revisionCase && revision >= 3) presentation.themeVariant = "champagne";
-        if (albumCase) presentation.galleryImages = [{ id: "custom", src: `storage://${secondPath}`, alt: "Ảnh album", caption: "", focalX: 50, focalY: 50, crop: "cover", aspectRatio: 0.75 }];
+        if (albumCase || fallbackCase || nestedCase) presentation.galleryImages = [{ id: "custom", src: `storage://${secondPath}`, alt: "Ảnh album", caption: "", focalX: 50, focalY: 50, crop: "cover", aspectRatio: 0.75 }];
         if (fontCase) presentation.textElements = { "story.heading": { styles: { fontFamily: "great-vibes" } } };
         if (vowCase) presentation.textElements = { "story.heading": { content: "Chuyện riêng của chúng mình", styles: { fontFamily: "montserrat", fontSize: 33 } } };
         if (typographySlug) presentation.textElements = { "story.heading": { content: "Chuyện riêng của chúng mình", styles: { fontFamily: "montserrat", fontSize: 33 } } };
@@ -71,7 +84,7 @@ test.describe("published invitation viewing languages", () => {
           snapshot: { version: 1, title: `Locale test${revision ? ` ${revision}` : ""}`, content: { version: 1, wedding, draft, artwork,
             images: candidate === "background-language"
               ? { cover: `storage://${firstPath}`, "hero-background": `storage://${secondPath}` }
-              : albumCase ? {} : missingCase ? { hero: "/images/does-not-exist.jpg" } : hasCover ? { cover: candidate === "signed-language"
+              : albumCase ? {} : nestedCase ? { cover: "/images/moonlit-editorial/couple.webp" } : missingCase ? { hero: "/images/does-not-exist.jpg" } : hasCover ? { cover: candidate === "signed-language"
                 ? `http://127.0.0.1:3197/storage/v1/object/sign/invitation-assets/${firstPath}?token=expired`
                 : `storage://${candidate === "second-cover-language" || socialSlug || unbrokenCase || (revision && !revisionCase) ? secondPath : firstPath}` } : {} }, theme_configuration: presentation },
         }));
@@ -265,6 +278,33 @@ test.describe("published invitation viewing languages", () => {
       }
       await writeFile(testInfo.outputPath(`${slug}.jpg`), bytes);
     }
+  });
+  test("nested covers outrank album photos and failed covers use safe fallbacks", async ({ request }) => {
+    const fetchPreview = async (slug: string) => {
+      const page = await request.get(`/w/${slug}`, { headers: { "user-agent": "facebookexternalhit/1.1" } });
+      const image = /property="og:image" content="([^"]+)"/.exec(await page.text())?.[1];
+      expect(image).toBeTruthy();
+      const url = new URL(image!);
+      const response = await request.get(`${url.pathname}${url.search}`);
+      expect(response.status()).toBe(200);
+      expect(response.headers()["content-type"]).toContain("image/jpeg");
+      const bytes = await response.body();
+      expect(await sharp(bytes).metadata()).toMatchObject({ format: "jpeg", width: 1200, height: 630 });
+      return bytes;
+    };
+    const nested = await fetchPreview("nested-cover-language");
+    const nestedPixel = await sharp(nested).extract({ left: 250, top: 300, width: 1, height: 1 }).raw().toBuffer();
+    expect(nestedPixel[1] > nestedPixel[0] + 30).toBe(false);
+    try {
+      for (const failure of ["download", "corrupt"] as const) {
+        coverFailure = failure;
+        const bytes = await fetchPreview("fallback-language");
+        const pixel = await sharp(bytes).extract({ left: 250, top: 300, width: 1, height: 1 }).raw().toBuffer();
+        expect(pixel[1]).toBeGreaterThan(pixel[0] + 30);
+      }
+      coverFailure = "authorization";
+      await fetchPreview("fallback-language");
+    } finally { coverFailure = null; }
   });
   test("republishing names, dates, and theme changes the versioned preview", async ({ request }) => {
     const fetchPreview = async () => {

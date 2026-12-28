@@ -384,6 +384,7 @@ export const editorDictionary: Record<string, string> = {
   "Hoa và lời hẹn": "Flowers and promises",
   "Màu chữ sáng có thể khó đọc trên giấy sáng. Kiểm tra bản xem trước trước khi lưu.": "Light text may be hard to read on light paper. Check the preview before saving.",
   "Căn chỉnh ảnh": "Adjust photo",
+  "Ảnh nền": "Background image",
   "Đóng căn chỉnh ảnh": "Close photo adjustment",
   "Kéo để di chuyển ảnh. Chụm hai ngón tay hoặc dùng thanh thu phóng.": "Drag to move the photo. Pinch or use the zoom slider.",
   "Thu phóng ảnh": "Zoom photo",

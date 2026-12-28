@@ -333,7 +333,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     return next;
   };
   const contentLocale = locale;
-  const images = invitationImages(localizeDefaultWedding(legacyData, resolved, contentLocale, liveDraft.customHeadline), localizeDefaultDocument(resolved, contentLocale), overrides.value, presentation.value.useTemplateHero ? null : artwork.value);
+  const images = invitationImages(localizeDefaultWedding(legacyData, resolved, contentLocale, liveDraft.customHeadline), localizeDefaultDocument(resolved, contentLocale), overrides.value, presentation.value.useTemplateHero ? null : artwork.value, template.slug);
   useEffect(() => {
     const transforms = presentation.value.imageTransforms;
     if (!transforms) return;
@@ -389,7 +389,8 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
   };
   const adjustImage = (id: string, touches?: ImageTouchPoint[]) => {
     const image = images.find((item) => item.id === id);
-    const target = image && imageAdjustmentTarget(frame.current, image, presentation.value.imageTransforms?.[id]);
+    const saved = presentation.value.imageTransforms?.[id] ?? (id === "closing-background" && !overrides.value[id] ? presentation.value.imageTransforms?.hero : undefined);
+    const target = image && imageAdjustmentTarget(frame.current, image, saved);
     if (!target) { setNotice("Ảnh chưa sẵn sàng. Hãy mở phần chứa ảnh, chờ ảnh tải xong rồi thử lại."); return; }
     setAdjustment(touches ? { ...target, touches } : target);
   };

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useEffectEvent, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useEffectEvent, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { Eye, EyeOff, Heart, MessageCircleHeart, X } from "lucide-react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { demoWishes, type LiveWishesSettings } from "@/lib/wedding-wishes";
@@ -11,6 +11,45 @@ import { WeddingReactionLayer } from "./WeddingReactionLayer";
 import { useInvitationLocale, T } from "@/components/i18n/LocaleProvider";
 
 interface VisibleWish { entry: GuestbookEntry; expires: number }
+
+function useControlCollision(container: RefObject<HTMLElement | null>, enabled: boolean) {
+  const [overlap, setOverlap] = useState(false);
+  useEffect(() => {
+    if (!enabled) return;
+    const root = container.current;
+    const main = document.querySelector("main#main-content");
+    const controls = root?.querySelector(".wish-controls");
+    if (!root || !main || !controls) return;
+    let frame = 0;
+    const check = () => {
+      frame = 0;
+      const box = controls.getBoundingClientRect();
+      const collision = box.width > 0 && box.height > 0 && Array.from(main.querySelectorAll("a[href], button, input, textarea, select, [role=button]")).some((element) => {
+        const rect = element.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0 && rect.left < box.right && rect.right > box.left && rect.top < box.bottom && rect.bottom > box.top
+          && getComputedStyle(element).visibility !== "hidden";
+      });
+      setOverlap(collision);
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(check); };
+    const resize = new ResizeObserver(schedule);
+    resize.observe(root);
+    resize.observe(main);
+    const mutations = new MutationObserver(schedule);
+    mutations.observe(main, { subtree: true, childList: true, attributes: true, attributeFilter: ["hidden", "open", "aria-expanded"] });
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    schedule();
+    return () => {
+      cancelAnimationFrame(frame);
+      resize.disconnect();
+      mutations.disconnect();
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+    };
+  }, [container, enabled]);
+  return overlap;
+}
 
 function WishComposer({ close }: { close: () => void }) {
   const { t } = useInvitationLocale();
@@ -42,7 +81,9 @@ function WishComposer({ close }: { close: () => void }) {
 
 function ActiveWishes({ settings, editor, active, suppressed, demo }: { settings: LiveWishesSettings; editor: boolean; active: boolean; suppressed: boolean; demo: boolean }) {
   const { t } = useInvitationLocale();
-  const { latest } = useWeddingGuestbook();
+  const { entries, latest } = useWeddingGuestbook();
+  const container = useRef<HTMLElement>(null);
+  const controlsOverlap = useControlCollision(container, !demo && !editor);
   const [expanded, setExpanded] = useState(false);
   const [hidden, setHidden] = useState(false);
   const [feed, setFeed] = useState<VisibleWish[]>(() => (demo ? demoWishes.slice(0, Math.min(3, settings.maxVisible)) : []).map((entry) => ({
@@ -50,6 +91,11 @@ function ActiveWishes({ settings, editor, active, suppressed, demo }: { settings
   })));
   const sampleIndex = useRef(3);
   const seen = useRef<string | null>(null);
+  const queue = useRef<string[]>([]);
+  const known = useRef(new Set<string>());
+  const publishedFeed = useRef<VisibleWish[]>([]);
+  const nextAt = useRef(0);
+  const pausedAt = useRef<number | null>(null);
   const reduced = useReducedMotion();
   const insert = useEffectEvent((entry: GuestbookEntry) => {
     setFeed((previous) => [...previous.filter((item) => item.entry.id !== entry.id), {
@@ -57,10 +103,10 @@ function ActiveWishes({ settings, editor, active, suppressed, demo }: { settings
     }].slice(-settings.maxVisible));
   });
   useEffect(() => {
-    if (editor || !latest || latest.id === seen.current) return;
+    if (!demo || editor || !latest || latest.id === seen.current) return;
     seen.current = latest.id;
     insert(latest);
-  }, [latest, editor]);
+  }, [latest, editor, demo]);
   useEffect(() => {
     if (!demo || hidden || expanded || suppressed || !active) return;
     const timer = window.setInterval(() => {
@@ -69,14 +115,62 @@ function ActiveWishes({ settings, editor, active, suppressed, demo }: { settings
     return () => window.clearInterval(timer);
   }, [hidden, expanded, suppressed, active, demo]);
   useEffect(() => {
-    if (!feed.length) return;
+    if (!demo || !feed.length) return;
     const timer = window.setTimeout(() => setFeed((previous) => previous.filter((item) => item.expires > Date.now())),
       Math.max(0, Math.min(...feed.map((item) => item.expires)) - Date.now()) + 10);
     return () => window.clearTimeout(timer);
-  }, [feed]);
+  }, [feed, demo]);
+  const updateQueue = useEffectEvent(() => {
+    const ids = new Set(entries.map((entry) => entry.id));
+    queue.current = queue.current.filter((id) => ids.has(id));
+    const added = entries.filter((entry) => !known.current.has(entry.id)).map((entry) => entry.id);
+    queue.current = [...added, ...queue.current];
+    known.current = ids;
+  });
+  useEffect(() => {
+    if (!demo) updateQueue();
+  }, [entries, demo]);
+  const tick = useEffectEvent(() => {
+    const now = Date.now();
+    const available = new Map(entries.map((entry) => [entry.id, entry]));
+    let visible = publishedFeed.current.filter((item) => item.expires > now && available.has(item.entry.id));
+    if (now >= nextAt.current && available.size) {
+      if (!queue.current.length) queue.current = [...available.keys()];
+      const count = queue.current.length;
+      for (let index = 0; index < count; index++) {
+        const id = queue.current.shift()!;
+        const entry = available.get(id);
+        if (!entry) continue;
+        if (visible.some((item) => item.entry.id === id)) { queue.current.push(id); continue; }
+        visible = [...visible, { entry, expires: now + settings.displayDuration * 1000 }].slice(-settings.maxVisible);
+        nextAt.current = now + Math.max(1000, settings.displayDuration * 1000 / settings.maxVisible);
+        break;
+      }
+    }
+    if (visible.length !== publishedFeed.current.length || visible.some((item, index) => item !== publishedFeed.current[index])) {
+      publishedFeed.current = visible;
+      setFeed(visible);
+    }
+  });
+  useEffect(() => {
+    if (demo) return;
+    if (!active || hidden || expanded || entries.length === 0) {
+      pausedAt.current ??= Date.now();
+      return;
+    }
+    if (pausedAt.current !== null) {
+      const elapsed = Date.now() - pausedAt.current;
+      publishedFeed.current = publishedFeed.current.map((item) => ({ ...item, expires: item.expires + elapsed }));
+      nextAt.current += elapsed;
+      pausedAt.current = null;
+    }
+    const initial = window.setTimeout(tick, 0);
+    const timer = window.setInterval(tick, 500);
+    return () => { window.clearTimeout(initial); window.clearInterval(timer); };
+  }, [active, hidden, expanded, demo, entries.length]);
   const background = `${settings.backgroundColor}${Math.round(settings.backgroundOpacity * 255).toString(16).padStart(2, "0")}`;
   const style = { "--wish-background": background, "--wish-text": settings.textColor } as CSSProperties;
-  return <aside className="floating-wishes" aria-label={t("Lời chúc trực tiếp")} data-live-active="true" style={style} hidden={suppressed || !active}>
+  return <aside ref={container} className="floating-wishes" aria-label={t("Lời chúc trực tiếp")} data-live-active="true" data-published={!demo || undefined} data-forms-visible={suppressed || undefined} data-controls-overlap={controlsOverlap || undefined} style={style} hidden={(!demo && !entries.length) || (demo && suppressed) || !active}>
     {!hidden && <div className="live-wish-feed" role="log" aria-label={t("Lời chúc đang hiển thị")} aria-live="polite" aria-relevant="additions">
       <AnimatePresence initial={false}>
         {feed.slice(-settings.maxVisible).map(({ entry }, index, all) => <motion.div key={entry.id} className="floating-wish-bubble"

@@ -94,10 +94,11 @@ function WeddingExperienceContent({ template, wedding, embed = false, themeVaria
   const customPalette = settings.invitationTheme.custom ? settings.themeTokens : null;
   const Template = templateRegistry[template.slug];
   return <GiftPreviewContext.Provider value={!published && !showcase && (editorPreview || autoPreview)}><PublicationGuestIdentityProvider publicationId={publicationId} independentPublication={published && !!publicationId && !legacyPublication}><WeddingGuestbookProvider key={`${publicationId ?? "demo"}:${publicationSlug ?? storageId ?? template.slug}`}
-    initialEntries={data.guestbook.entries}
+    initialEntries={published ? [] : data.guestbook.entries}
     publicationId={published && data.guestbook.enabled && settings.liveWishes.guestbookEnabled ? publicationId : undefined}
     publicationSlug={published && data.guestbook.enabled && settings.liveWishes.guestbookEnabled ? publicationSlug : undefined}
     published={published}
+    liveUpdates={published && opened && data.guestbook.enabled && settings.liveWishes.guestbookEnabled && settings.liveWishes.enabled && settings.effects.guestbook}
     allowSubmissions={data.guestbook.enabled && settings.liveWishes.guestbookEnabled && settings.liveWishes.allowSubmissions}
     editor={editorPreview}><InvitationTextProvider elements={showcase ? {} : settings.textElements} editor={editorPreview}><AnimationProvider slug={template.slug} document={settings}>
     {opened && !embed && !editorPreview && !published && <DemoHeader template={template} storageId={storageId} returnTo={returnTo} themeVariant={settings.resolvedThemeVariant} />}

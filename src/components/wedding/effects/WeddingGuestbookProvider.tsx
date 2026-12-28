@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import type { GuestbookEntry } from "@/lib/demo-store";
 import { validateWishSubmission } from "@/lib/wedding-wishes";
@@ -24,13 +24,16 @@ const publicEntrySchema = z.object({
   message: z.string().max(2000),
 });
 
-export function WeddingGuestbookProvider({ initialEntries, publicationId, publicationSlug, published = false, allowSubmissions = true, editor = false, children }: {
+const POLL_INTERVAL_MS = 15_000;
+
+export function WeddingGuestbookProvider({ initialEntries, publicationId, publicationSlug, published = false, allowSubmissions = true, editor = false, liveUpdates = false, children }: {
   initialEntries: GuestbookEntry[];
   publicationId?: string;
   publicationSlug?: string;
   published?: boolean;
   allowSubmissions?: boolean;
   editor?: boolean;
+  liveUpdates?: boolean;
   children: React.ReactNode;
 }) {
   const [submitted, setSubmitted] = useState<GuestbookEntry[]>([]);
@@ -40,28 +43,73 @@ export function WeddingGuestbookProvider({ initialEntries, publicationId, public
   const pending = useRef(false);
   const records = useRef<GuestbookEntry[]>([]);
   const lastSent = useRef(0);
+  const request = useRef<AbortController | null>(null);
+  const unavailable = useRef(false);
+  const initialRequested = useRef(false);
+  const writeSequence = useRef(0);
+  const localWrites = useRef<{ entry: GuestbookEntry; sequence: number }[]>([]);
   const persistent = published || !!publicationId && !!publicationSlug;
-  useEffect(() => {
-    if (!persistent || !publicationId || !publicationSlug) return;
-    let active = true;
-    void fetch(`/api/publication-guestbook?${new URLSearchParams({ publicationId, slug: publicationSlug })}`, {
-      cache: "no-store",
-    }).then(async (response) => {
+  const refresh = useCallback(async () => {
+    if (!persistent || !publicationId || !publicationSlug || request.current || unavailable.current || document.hidden) return;
+    const controller = new AbortController();
+    const startedAt = writeSequence.current;
+    initialRequested.current = true;
+    request.current = controller;
+    try {
+      const response = await fetch(`/api/publication-guestbook?${new URLSearchParams({ publicationId, slug: publicationSlug })}`, {
+        cache: "no-store", signal: controller.signal,
+      });
       const payload = await response.json();
+      if (controller.signal.aborted) return;
+      if (response.status === 404) {
+        unavailable.current = true;
+        records.current = [];
+        setSubmitted([]);
+        setLatest(null);
+      }
       if (!response.ok) throw new Error(payload.error ?? "Không tải được lời chúc.");
       const parsed = z.object({ entries: z.array(publicEntrySchema) }).safeParse(payload);
       if (!parsed.success) throw new Error("Dữ liệu lời chúc không hợp lệ.");
-      if (!active) return;
+      if (controller.signal.aborted) return;
       const entries = parsed.data.entries.map((entry) => ({ id: entry.id, name: entry.name, message: entry.message }));
-      const merged = [...new Map([...entries, ...records.current].map((entry) => [entry.id, entry])).values()];
+      localWrites.current = localWrites.current.filter((item) => item.sequence > startedAt);
+      const merged = [...new Map([...entries, ...localWrites.current.map((item) => item.entry)].map((entry) => [entry.id, entry])).values()];
       records.current = merged;
       setSubmitted(merged);
       setLatest((previous) => previous ?? entries[0] ?? null);
-    }).catch((failure: unknown) => {
-      if (active) setError(failure instanceof Error ? failure.message : "Không tải được lời chúc.");
-    });
-    return () => { active = false; };
+      setError("");
+    } catch (failure) {
+      if (!controller.signal.aborted) setError(failure instanceof Error ? failure.message : "Không tải được lời chúc.");
+    } finally {
+      if (request.current === controller) request.current = null;
+    }
   }, [persistent, publicationId, publicationSlug]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { void refresh(); }, 0);
+    const visibility = () => { if (!document.hidden && !initialRequested.current) void refresh(); };
+    document.addEventListener("visibilitychange", visibility);
+    return () => { clearTimeout(timer); document.removeEventListener("visibilitychange", visibility); request.current?.abort(); request.current = null; };
+  }, [refresh]);
+  useEffect(() => {
+    if (!liveUpdates || !persistent || !publicationId || !publicationSlug) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let disposed = false;
+    const schedule = () => {
+      clearTimeout(timer);
+      if (!disposed && !document.hidden && !unavailable.current) timer = setTimeout(async () => {
+        await refresh();
+        schedule();
+      }, POLL_INTERVAL_MS);
+    };
+    const visibility = () => {
+      if (document.hidden && request.current) { const pendingRequest = request.current; request.current = null; pendingRequest.abort(); }
+      if (!document.hidden) void refresh();
+      schedule();
+    };
+    schedule();
+    document.addEventListener("visibilitychange", visibility);
+    return () => { disposed = true; clearTimeout(timer); document.removeEventListener("visibilitychange", visibility); };
+  }, [liveUpdates, persistent, publicationId, publicationSlug, refresh]);
   const submit = async (name: string, message: string, website = "") => {
     if (!allowSubmissions || editor) { setError("Tính năng gửi lời chúc hiện không khả dụng."); return false; }
     if (persistent && (!publicationId || !publicationSlug)) { setError("Tính năng gửi lời chúc hiện không khả dụng."); return false; }
@@ -88,7 +136,8 @@ export function WeddingGuestbookProvider({ initialEntries, publicationId, public
       } else {
         await Promise.resolve();
       }
-      records.current = [...records.current, accepted];
+      if (persistent) localWrites.current.push({ entry: accepted, sequence: ++writeSequence.current });
+      records.current = [...new Map([...records.current, accepted].map((item) => [item.id, item])).values()];
       setSubmitted(records.current);
       setLatest(accepted);
       lastSent.current = Date.now();
@@ -104,7 +153,7 @@ export function WeddingGuestbookProvider({ initialEntries, publicationId, public
   };
   const reset = () => { if (persistent) return; records.current = []; setSubmitted([]); setLatest(null); setError(""); lastSent.current = 0; };
   return <GuestbookContext.Provider value={{
-    entries: [...new Map([...initialEntries, ...submitted].map((entry) => [entry.id, entry])).values()],
+    entries: [...new Map([...(persistent ? [] : initialEntries), ...submitted].map((entry) => [entry.id, entry])).values()],
     latest, busy, error, submit, reset, allowSubmissions: allowSubmissions && (!persistent || !!publicationId && !!publicationSlug), editor, persistent,
   }}>{children}</GuestbookContext.Provider>;
 }

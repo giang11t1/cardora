@@ -78,6 +78,58 @@ test.describe("manual account invitation save", () => {
     await context.addCookies([{ name: "sb-127-auth-token", value: `base64-${encode(session)}`, url: baseURL }]);
   });
 
+  test("Moonlit atmosphere image and crop are saved explicitly and restored from the account draft", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/editor/moonlit-garden");
+    const preview = page.frameLocator('iframe[title="Xem trước hiệu ứng thiệp đang chỉnh sửa"]:visible');
+    await page.getByRole("button", { name: /Thay ảnh nhanh/ }).click();
+    await page.getByRole("button", { name: "Xem ảnh Không gian tiệc cưới", exact: true }).click();
+    const chooser = page.waitForEvent("filechooser");
+    await preview.getByRole("button", { name: "Đổi ảnh", exact: true }).click();
+    await (await chooser).setFiles("public/images/couple.jpg");
+    await expect(preview.locator('[data-invitation-image-id="moonlit-atmosphere"] img')).toHaveAttribute("src", /^blob:/);
+    await preview.getByRole("button", { name: "Căn chỉnh ảnh", exact: true }).click();
+    const adjustment = page.getByRole("dialog", { name: "Căn chỉnh ảnh" });
+    await adjustment.getByRole("slider", { name: "Thu phóng ảnh" }).fill("175");
+    await adjustment.getByRole("button", { name: "Hoàn tất" }).click();
+    expect(rows).toHaveLength(0);
+    const image = await page.evaluate(() => JSON.parse(localStorage.getItem("hy:invitation-images:moonlit-garden:v1")!)["moonlit-atmosphere"]);
+    await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
+    await expect(page.locator(".editor-save-hint")).toHaveText("Đã lưu vào tài khoản");
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ template_id: "moonlit-garden", content: { images: { "moonlit-atmosphere": image } }, theme_configuration: { imageTransforms: { "moonlit-atmosphere": { source: image, scale: 1.75 } } } });
+    await page.goto(`/editor/cloud/${rows[0].id}`);
+    const reopened = page.frameLocator('iframe[title="Xem trước hiệu ứng thiệp đang chỉnh sửa"]:visible');
+    const savedPhoto = reopened.locator('[data-invitation-image-id="moonlit-atmosphere"] img');
+    await expect(savedPhoto).toHaveAttribute("src", /^blob:/);
+    await expect.poll(() => savedPhoto.evaluate((node) => node.style.getPropertyPriority("width"))).toBe("important");
+  });
+
+  test("Moonlit closing image and crop survive explicit save and reopening", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/editor/moonlit-garden");
+    const preview = page.frameLocator('iframe[title="Xem trước hiệu ứng thiệp đang chỉnh sửa"]:visible');
+    await page.getByRole("button", { name: /Thay ảnh nhanh/ }).click();
+    await page.getByRole("button", { name: "Xem ảnh Ảnh nền", exact: true }).click();
+    const chooser = page.waitForEvent("filechooser");
+    await preview.getByRole("button", { name: "Đổi ảnh", exact: true }).click();
+    await (await chooser).setFiles("public/images/couple.jpg");
+    await expect(preview.locator('[data-invitation-image-id="closing-background"] img')).toHaveAttribute("src", /^blob:/);
+    await preview.getByRole("button", { name: "Căn chỉnh ảnh", exact: true }).click();
+    const adjustment = page.getByRole("dialog", { name: "Căn chỉnh ảnh" });
+    await adjustment.getByRole("slider", { name: "Thu phóng ảnh" }).fill("175");
+    await adjustment.getByRole("button", { name: "Hoàn tất" }).click();
+    expect(rows).toHaveLength(0);
+    const image = await page.evaluate(() => JSON.parse(localStorage.getItem("hy:invitation-images:moonlit-garden:v1")!)["closing-background"]);
+    await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
+    await expect(page.locator(".editor-save-hint")).toHaveText("Đã lưu vào tài khoản");
+    expect(rows[0]).toMatchObject({ content: { images: { "closing-background": image } }, theme_configuration: { imageTransforms: { "closing-background": { source: image, scale: 1.75 } } } });
+    await page.goto(`/editor/cloud/${rows[0].id}`);
+    const savedPhoto = page.frameLocator('iframe[title="Xem trước hiệu ứng thiệp đang chỉnh sửa"]:visible').locator('[data-invitation-image-id="closing-background"] img');
+    await expect(savedPhoto).toHaveAttribute("src", /^blob:/);
+    await expect.poll(() => savedPhoto.evaluate((node) => node.style.getPropertyPriority("width"))).toBe("important");
+  });
+
   for (const { width, locale } of [{ width: 1440, locale: "vi" }, { width: 375, locale: "en" }]) {
     test(`media status avoids banners and retries failed checks at ${width}px in ${locale}`, async ({ page }) => {
       await page.setViewportSize({ width, height: 900 });

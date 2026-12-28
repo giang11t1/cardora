@@ -8,9 +8,12 @@ import { hydrateSnapshot, publicShareData, publishedRow, snapshotSchema } from "
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const { data, error } = await publishedRow(slug);
+  const { data, error, unavailable } = await publishedRow(slug);
   const share = error ? null : publicShareData(data);
-  if (!share) return { robots: { index: false, follow: false } };
+  if (!share) {
+    console.warn("[social metadata] publication unavailable", { code: error?.code, unavailable: !!unavailable });
+    return { robots: { index: false, follow: false } };
+  }
   const title = share.names;
   const description = `${share.names} — ${share.date}. ${share.bilingual ? "Trân trọng kính mời bạn chung vui. You are warmly invited to celebrate with us." : "Trân trọng kính mời bạn chung vui."}`;
   const url = new URL(`/w/${encodeURIComponent(slug)}`, siteOrigin).href;

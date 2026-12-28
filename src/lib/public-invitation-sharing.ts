@@ -54,12 +54,10 @@ export function publicShareData(data: unknown) {
     theme.useTemplateHero ? undefined : content.images.cover,
     content.images.hero,
     theme.useTemplateHero ? undefined : content.artwork?.photo,
-    content.wedding.couple.heroImage,
   ];
   const album = theme.galleryImages?.map((image) => image.src) ?? content.wedding.gallery.map((image, index) => content.images[`gallery:photo-${index}`] ?? image.src);
-  const sources = [...hero, ...album].filter((source): source is string => !!source);
-  const uploaded = sources.filter((source) => source.startsWith("/api/public-invitation-asset?") || /^https?:\/\//.test(source));
-  const candidates = [...new Set([...uploaded, ...hero.filter((source): source is string => !!source), ...album, template.image, "/brand/cardora-social-v2.png"])];
-  const version = createHash("sha256").update(JSON.stringify(["photo-v3", row.template_id, row.publication_id, row.snapshot, row.bilingual])).digest("hex").slice(0, 24);
+  const candidates = [...new Set([...hero, ...album, content.wedding.couple.heroImage, template.image, "/brand/cardora-social-v2.png"].filter((source): source is string => !!source))];
+  if (!hero.some(Boolean)) console.warn("[social preview] no explicit cover reference");
+  const version = createHash("sha256").update(JSON.stringify(["photo-v4", row.template_id, row.publication_id, row.snapshot, row.bilingual])).digest("hex").slice(0, 24);
   return { title, names, bride: content.draft.brideName, groom: content.draft.groomName, date, template, colors, candidates, publicationId: row.publication_id, bilingual: row.bilingual === true, version };
 }

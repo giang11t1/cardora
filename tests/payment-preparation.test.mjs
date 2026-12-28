@@ -291,3 +291,41 @@ test("the real publication schemas accept uploaded gallery images before rewriti
     else delete require.extensions[".ts"];
   }
 });
+
+test("the real publication snapshot preserves the Moonlit atmosphere asset and its transform", () => {
+  const previous = require.extensions[".ts"];
+  require.extensions[".ts"] = (module, filename) => {
+    const source = readFileSync(filename, "utf8");
+    module._compile(ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText, filename);
+  };
+  try {
+    const { getTemplate } = require("../src/lib/catalog.ts");
+    const { weddingForTemplate } = require("../src/lib/wedding.ts");
+    const { createInitialDraft } = require("../src/lib/draft.ts");
+    const { defaultPresentation } = require("../src/lib/wedding-document.ts");
+    const { createPublicInvitationSnapshot } = require("../src/lib/publication-snapshot.ts");
+    const wedding = weddingForTemplate(getTemplate("moonlit-garden"));
+    const transform = { source: imageId, scale: 1.8, fit: "cover", positionX: 0.1, positionY: -0.1 };
+    const row = {
+      id: invitation, owner_id: owner, template_id: "moonlit-garden", title: "Wedding", updated_at: "2026-01-01T00:00:00Z",
+      content: { version: 1, wedding, artwork: null, images: { "moonlit-atmosphere": imageId, "closing-background": imageId }, draft: createInitialDraft(wedding) },
+      theme_configuration: { ...defaultPresentation("moonlit-garden"), imageTransforms: { "moonlit-atmosphere": transform, "closing-background": transform } },
+    };
+    const publishedBeforeEdit = createPublicInvitationSnapshot({
+      ...row,
+      content: { ...row.content, images: {} },
+      theme_configuration: { ...row.theme_configuration, imageTransforms: {} },
+    }, {}).snapshot;
+    const result = createPublicInvitationSnapshot(row, input.assetMap);
+    assert.equal(result.snapshot.content.images["moonlit-atmosphere"], `storage://${imagePath}`);
+    assert.deepEqual(result.snapshot.theme_configuration.imageTransforms["moonlit-atmosphere"], { ...transform, source: `storage://${imagePath}` });
+    assert.equal(result.snapshot.content.images["closing-background"], `storage://${imagePath}`);
+    assert.deepEqual(result.snapshot.theme_configuration.imageTransforms["closing-background"], { ...transform, source: `storage://${imagePath}` });
+    assert.deepEqual(result.assetPaths, [imagePath]);
+    assert.equal(publishedBeforeEdit.content.images["moonlit-atmosphere"], undefined);
+    assert.equal(publishedBeforeEdit.theme_configuration.imageTransforms["moonlit-atmosphere"], undefined);
+  } finally {
+    if (previous) require.extensions[".ts"] = previous;
+    else delete require.extensions[".ts"];
+  }
+});

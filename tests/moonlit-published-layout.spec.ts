@@ -25,6 +25,7 @@ test.describe("Moonlit published layout with local snapshot fixtures", () => {
           return;
         }
         const saved = candidate.endsWith("saved");
+        const legacy = candidate.endsWith("legacy");
         const wedding = weddingForTemplate(template);
         if (saved) wedding.couple.heroImage = "/images/moonlit-couple.jpg";
         const presentation = defaultPresentation(template.slug);
@@ -32,8 +33,8 @@ test.describe("Moonlit published layout with local snapshot fixtures", () => {
           template_id: template.slug, plan: "premium", legacy: true,
           snapshot: {
             version: 1, title: "Moonlit layout regression",
-            content: { version: 1, wedding, draft: createInitialDraft(wedding), artwork: null, images: saved ? { "story-0": "/images/couple.jpg" } : {} },
-            theme_configuration: { ...presentation, music: { ...presentation.music, enabled: false } },
+            content: { version: 1, wedding, draft: createInitialDraft(wedding), artwork: null, images: saved ? { "story-0": "/images/couple.jpg", "moonlit-atmosphere": "/images/flowers.jpg", "closing-background": "/images/couple.jpg" } : legacy ? { hero: "/images/couple.jpg" } : {} },
+            theme_configuration: { ...presentation, music: { ...presentation.music, enabled: false }, ...(saved ? { imageTransforms: { "moonlit-atmosphere": { source: "/images/flowers.jpg", scale: 1.8, fit: "cover", positionX: 0.1, positionY: 0 }, "closing-background": { source: "/images/couple.jpg", scale: 1.6, fit: "cover", positionX: 0.1, positionY: 0 } } } : legacy ? { imageTransforms: { hero: { source: "/images/couple.jpg", scale: 1.6, fit: "cover", positionX: 0.1, positionY: 0 } } } : {}) },
           },
         }));
       });
@@ -47,17 +48,23 @@ test.describe("Moonlit published layout with local snapshot fixtures", () => {
     if (server) await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
   });
   for (const width of [390, 1440]) {
-    for (const saved of [true, false]) {
-      test(`${width}px published ${saved ? "saved" : "new"} Moonlit snapshot remains fully rendered`, async ({ page }) => {
+    for (const mode of ["saved", "new", "legacy"] as const) {
+      test(`${width}px published ${mode} Moonlit snapshot remains fully rendered`, async ({ page }) => {
         await page.setViewportSize({ width, height: 900 });
-        await page.goto(`/w/moonlit-layout-${saved ? "saved" : "new"}`);
+        await page.goto(`/w/moonlit-layout-${mode}`);
         await page.getByRole("button", { name: "Mở thiệp cưới", exact: true }).click();
         const finale = page.locator(".moonlit-finale");
         await finale.scrollIntoViewIfNeeded();
         await expect(finale.locator("h2")).toBeVisible();
         await expect.poll(() => finale.locator("img").evaluate((node: HTMLImageElement) => node.complete && node.naturalWidth > 0)).toBe(true);
         expect(await finale.evaluate((node) => node.getBoundingClientRect().height)).toBeLessThanOrEqual(720);
-        await expect(finale.locator("img")).toHaveAttribute("src", saved ? /moonlit-couple/ : /moonlit-editorial/);
+        await expect(finale.locator("img")).toHaveAttribute("src", mode === "new" ? /moonlit-editorial/ : /couple/);
+        if (mode !== "new") await expect.poll(() => finale.locator("img").evaluate((image) => image.style.getPropertyPriority("width"))).toBe("important");
+        await expect(page.locator("#editor-image-toolbar")).toHaveCount(0);
+        const atmosphere = page.locator('[data-invitation-image-id="moonlit-atmosphere"] img');
+        await atmosphere.scrollIntoViewIfNeeded();
+        await expect(atmosphere).toHaveAttribute("src", mode === "saved" ? /flowers/ : /garden-candles/);
+        if (mode === "saved") await expect.poll(() => atmosphere.evaluate((image) => image.style.getPropertyPriority("width"))).toBe("important");
         for (const section of await page.locator(".moonlit-editorial section").all()) {
           await section.evaluate((node) => node.scrollIntoView({ block: "start", behavior: "instant" }));
           await expect.poll(() => section.evaluate((node) => Number(getComputedStyle(node.parentElement!).opacity))).toBeGreaterThan(.95);

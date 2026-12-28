@@ -10,6 +10,7 @@ import { contrastRatio } from "@/lib/template-themes";
 
 const headers = { "Cache-Control": "private, no-store, max-age=0", "X-Content-Type-Options": "nosniff" };
 const maxCoverBytes = 10 * 1024 * 1024;
+const fallbackImage = "public/images/social/cardora-homepage-v2.jpg";
 
 async function normalizedImage(bytes: Buffer): Promise<Buffer> {
   return sharp(bytes, { limitInputPixels: 40_000_000 })
@@ -39,7 +40,10 @@ async function coverImage(cover: string, publicationId: unknown): Promise<Buffer
     }
     const client = await serverSupabase();
     const admin = adminSupabase();
-    if (!client || !admin) throw new Error("Published cover service unavailable.");
+    if (!client || !admin) {
+      console.error("[social preview] cover service unavailable");
+      return null;
+    }
     if (client && admin && /\.(jpg|png|webp)$/.test(path)) {
       const { data: allowed, error } = assetPublicationId
         ? await client.rpc("is_publication_public_asset", { target_publication: assetPublicationId, object_name: path })
@@ -54,20 +58,23 @@ async function coverImage(cover: string, publicationId: unknown): Promise<Buffer
           try {
             return await normalizedImage(Buffer.from(await data.arrayBuffer()));
           } catch (error) {
-            console.error("[social preview] invalid cover image", error);
+            console.error("[social preview] invalid cover image", { code: error instanceof Error ? error.name : "unknown" });
             return null;
           }
         }
         if (!downloadError) return null;
       }
-      throw new Error("Published cover unavailable or unauthorized.");
+      return null;
     }
   }
-  if (!/^\/images\/[\w-]+\.(jpg|jpeg|png|webp)$/.test(cover) && cover !== "/brand/cardora-social-v2.png") return null;
+  if (!/^\/images\/(?:[\w-]+\/)*[\w-]+\.(jpg|jpeg|png|webp)$/.test(cover) && cover !== "/brand/cardora-social-v2.png") {
+    console.warn("[social preview] unsupported image reference");
+    return null;
+  }
   try {
     return await normalizedImage(await readFile(join(process.cwd(), "public", cover)));
   } catch (error) {
-    console.error("[social preview] local image unavailable", { cover, error });
+    console.error("[social preview] local image unavailable", { code: error instanceof Error ? error.name : "unknown" });
     return null;
   }
 }
@@ -80,11 +87,19 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     return new Response(null, { status: 503, headers });
   }
   const share = publicShareData(data);
-  if (!share || new URL(request.url).searchParams.get("v") !== share.version) return new Response(null, { status: 404, headers });
+  if (!share || new URL(request.url).searchParams.get("v") !== share.version) {
+    console.warn("[social preview] publication unavailable or stale revision");
+    return new Response(null, { status: 404, headers });
+  }
   let cover: Buffer | null = null;
   try {
-    for (const candidate of share.candidates) {
-      cover = await coverImage(candidate, share.publicationId);
+    for (const [index, candidate] of share.candidates.entries()) {
+      try {
+        cover = await coverImage(candidate, share.publicationId);
+      } catch (error) {
+        console.error("[social preview] image candidate failed", { index, code: error instanceof Error ? error.name : "unknown" });
+      }
+      if (cover && index > 0) console.warn("[social preview] using fallback image", { index });
       if (cover) break;
     }
     if (!cover) throw new Error("No usable social preview image.");
@@ -112,7 +127,13 @@ export async function GET(request: Request, { params }: { params: Promise<{ slug
     const jpeg = await sharp(Buffer.from(await image.arrayBuffer())).jpeg({ quality: 85, mozjpeg: true }).toBuffer();
     return new Response(new Uint8Array(jpeg), { headers: { ...headers, "Content-Type": "image/jpeg" } });
   } catch (error) {
-    console.error("[social preview] cover unavailable", error);
-    return new Response(null, { status: 503, headers });
+    console.error("[social preview] image generation failed; using banner", { code: error instanceof Error ? error.name : "unknown" });
+    try {
+      const banner = await readFile(join(process.cwd(), fallbackImage));
+      return new Response(new Uint8Array(banner), { headers: { ...headers, "Content-Type": "image/jpeg" } });
+    } catch (fallbackError) {
+      console.error("[social preview] fallback banner unavailable", { code: fallbackError instanceof Error ? fallbackError.name : "unknown" });
+      return new Response(null, { status: 503, headers });
+    }
   }
 }

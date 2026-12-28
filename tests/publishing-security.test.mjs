@@ -87,6 +87,17 @@ test("snapshot and asset mapping reject missing, excess, malformed, and foreign 
   assert.throws(() => validateAssetMap({ private_notes: imagePathA }, ownerA, invitationA));
 });
 
+test("Moonlit atmosphere image and crop survive public projection without widening the allowlist", () => {
+  const image = `storage://${imagePathA}`;
+  const transform = { source: image, scale: 1.8, fit: "cover", positionX: 0.1, positionY: -0.2 };
+  assert.deepEqual(projectPublicImages({ "moonlit-atmosphere": image, "moonlit-private": image }), { "moonlit-atmosphere": image });
+  assert.deepEqual(projectPublicPresentation({ imageTransforms: { "moonlit-atmosphere": { ...transform, privateNote: "private" }, "moonlit-private": transform } }).imageTransforms, { "moonlit-atmosphere": transform });
+  const used = new Set();
+  const rewritten = rewriteAssetReferences({ images: { "moonlit-atmosphere": "local-image:eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee" } }, { "local-image:eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee": imagePathA }, used);
+  assert.equal(rewritten.images["moonlit-atmosphere"], image);
+  assertAssetPathsMatch(used, [imagePathA]);
+});
+
 test("publishing RPC is service-role only and direct publication-column updates are revoked", () => {
   assert.match(hardening, /grant execute on function public\.publish_wedding_invitation\(uuid,uuid,text,jsonb,text\[\]\) to service_role/i);
   assert.match(hardening, /revoke all on function public\.publish_wedding_invitation\(uuid,uuid,text,jsonb,text\[\]\) from public, anon, authenticated/i);

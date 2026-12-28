@@ -39,7 +39,7 @@ export function createImageTransformRenderer(image: HTMLImageElement, frame: HTM
   };
 }
 
-export function useImageTransform(source: string, id?: string, explicit?: ImageTransform, resolvedSource?: string) {
+export function useImageTransform(source: string, id?: string, explicit?: ImageTransform, resolvedSource?: string, fallbackId?: string) {
   const transforms = useContext(ImageTransforms);
   const ref = useRef<HTMLImageElement>(null);
   useEffect(() => {
@@ -48,7 +48,7 @@ export function useImageTransform(source: string, id?: string, explicit?: ImageT
     if (!image || !frame) return;
     const owner = frame.closest<HTMLElement>("[data-invitation-image-id], [data-gallery-image-id]");
     const key = id ?? (owner?.dataset.galleryImageId ? `gallery:${owner.dataset.galleryImageId}` : owner?.dataset.invitationImageId);
-    const candidate = explicit ?? (key ? transforms[key] : undefined);
+    const candidate = explicit ?? (key ? transforms[key] : undefined) ?? (fallbackId ? transforms[fallbackId] : undefined);
     const transform = candidate && (!candidate.source || candidate.source === source) ? candidate : undefined;
     if (!transform) return;
     const renderer = createImageTransformRenderer(image, frame);
@@ -62,6 +62,6 @@ export function useImageTransform(source: string, id?: string, explicit?: ImageT
       image.removeEventListener("load", update);
       renderer.restore();
     };
-  }, [source, id, explicit, transforms, resolvedSource]);
+  }, [source, id, explicit, transforms, resolvedSource, fallbackId]);
   return ref;
 }

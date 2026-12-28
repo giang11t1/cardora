@@ -37,6 +37,7 @@ export const DEMO_MUSIC_TRACK_ID = "demo:ngay-chung-doi";
 export const DEMO_TEMPLATE_MUSIC_ENABLED = true;
 
 export const templateDefaultMusic = {
+  "the-dear-my-love": "library:26ad3f8c-9221-4f04-becb-b347bd828221",
   "moonlit-garden": "demo:marry-you",
   "hy-su": "demo:dam-cuoi-tren-duong-que",
   "love-letter": "demo:i-do",

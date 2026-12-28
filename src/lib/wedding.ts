@@ -75,6 +75,7 @@ export const mockWedding: WeddingData = {
 export const defaultGroomIntroduction = "Một chàng trai thích nhiếp ảnh, những tách cà phê ngon và cùng người thương đi qua mọi mùa trong đời.";
 
 const templateCouples: Record<TemplateSlug, { groom: string; bride: string }> = {
+  "the-dear-my-love": { groom: "Gia Bảo", bride: "Minh Châu" },
   "hy-su": { groom: "Đức Anh", bride: "Ngọc Mai" },
   "the-eternity": { groom: "Minh Quân", bride: "Thanh Huyền" },
   "dear-love": { groom: "Hoàng Nam", bride: "Khánh Linh" },
@@ -103,9 +104,9 @@ export function weddingForTemplate(template: TemplateInfo): WeddingData {
     ...mockWedding,
     couple: {
       ...mockWedding.couple,
-      groom: { ...mockWedding.couple.groom, name: groom, fullName: groom, introduction: defaultGroomIntroduction, ...(template.slug === "moonlit-garden" ? { photo: "/images/moonlit-editorial/moonlight.webp" } : {}) },
-      bride: { ...mockWedding.couple.bride, name: bride, fullName: bride, ...(template.slug === "moonlit-garden" ? { photo: "/images/moonlit-editorial/couple.webp" } : {}) },
-      ...(template.slug === "moonlit-garden" ? { heroImage: "/images/moonlit-editorial/couple.webp" } : {}),
+      groom: { ...mockWedding.couple.groom, name: groom, fullName: groom, introduction: defaultGroomIntroduction, ...(template.slug === "moonlit-garden" ? { photo: "/images/moonlit-editorial/moonlight.webp" } : template.slug === "the-dear-my-love" ? { photo: "/images/dear-my-love/groom.webp" } : {}) },
+      bride: { ...mockWedding.couple.bride, name: bride, fullName: bride, ...(template.slug === "moonlit-garden" ? { photo: "/images/moonlit-editorial/couple.webp" } : template.slug === "the-dear-my-love" ? { photo: "/images/dear-my-love/bride.webp" } : {}) },
+      ...(template.slug === "moonlit-garden" ? { heroImage: "/images/moonlit-editorial/couple.webp" } : template.slug === "the-dear-my-love" ? { heroImage: "/images/dear-my-love/embrace.webp" } : {}),
     },
     ...(template.slug === "moonlit-garden" ? {
       loveStory: mockWedding.loveStory.map((moment, index) => ({ ...moment, image: `/images/moonlit-editorial/${["horizon", "silk", "moonlight"][index]}.webp` })),
@@ -116,6 +117,12 @@ export function weddingForTemplate(template: TemplateInfo): WeddingData {
         { src: "/images/moonlit-editorial/moonlight.webp", alt: "Ảnh minh họa đôi uyên ương trong ngày cưới" },
         { src: "/images/moonlit-editorial/garden-candles.webp", alt: "Bàn tiệc cưới được trang trí tinh tế" },
       ],
+    } : template.slug === "the-dear-my-love" ? {
+      loveStory: mockWedding.loveStory.map((moment, index) => ({ ...moment, image: `/images/dear-my-love/${["dance", "ribbon", "portrait"][index]}.webp` })),
+      gallery: ["embrace", "joy", "portrait", "dance", "ribbon"].map((image) => ({
+        src: `/images/dear-my-love/${image}.webp`,
+        alt: "Ảnh minh họa đôi uyên ương trong ngày cưới",
+      })),
     } : {}),
     theme: template.theme,
   };

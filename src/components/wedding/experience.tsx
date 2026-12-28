@@ -109,7 +109,7 @@ function WeddingExperienceContent({ template, wedding, embed = false, themeVaria
     {opened && <AmbientEffects />}
     {!embed && !editorPreview && bilingual && <InvitationLanguageSwitcher />}
     <InvitationImageProvider value={showcase ? {} : imageOverrides.value}><ImageTransformProvider value={showcase ? {} : settings.imageTransforms ?? {}}>
-    {!opened && <OpeningAnimation style={settings.effects.opening} data={data} onOpen={() => { window.scrollTo({ top: 0, behavior: "instant" }); setOpened(true); }} />}
+    {!opened && <OpeningAnimation style={settings.effects.opening} data={data} coverPhoto={cover?.photo} onOpen={() => { window.scrollTo({ top: 0, behavior: "instant" }); setOpened(true); }} />}
     {opened && <main id="main-content">
       {!embed && <Suspense fallback={null}><PersonalizedGreeting /></Suspense>}
       {(!data.sections.hero || cover) && <h1 className="sr-only">Thiệp cưới {data.couple.groom.name} và {data.couple.bride.name}</h1>}

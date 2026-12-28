@@ -20,9 +20,9 @@ export function invitationImages(data: WeddingData, document: ResolvedWeddingDoc
     photo("hero-background", "Trang bìa", "Ảnh nền trang bìa", defaultHeroImage),
     ...document.galleryImages.map((image) => ({ ...image, id: `gallery:${image.id}`, section: "Album ảnh", defaultSrc: data.gallery[Number(image.id.match(/^photo-(\d+)$/)?.[1])]?.src ?? image.src })),
     ...(cover ? [photo("cover", "Trang mở đầu", "Ảnh trang bìa", cover.photo)] : []),
-    ...(!cover || ["the-eternity", "the-vow", "moonlit-garden"].includes(templateSlug)
+    ...(!cover || ["the-eternity", "the-vow", "moonlit-garden", "the-dear-my-love"].includes(templateSlug)
       ? [photo("hero", "Trang mở đầu", "Ảnh trang mở đầu", data.couple.heroImage)] : []),
-    ...(["the-eternity", "the-vow", "moonlit-garden"].includes(templateSlug)
+    ...(["the-eternity", "the-vow", "moonlit-garden", "the-dear-my-love"].includes(templateSlug)
       ? [photo("closing-background", "Lời cảm ơn", "Ảnh nền", overrides.hero ?? data.couple.heroImage)] : []),
     photo("groom", "Hai chúng mình", "Chân dung chú rể", data.couple.groom.photo),
     photo("bride", "Hai chúng mình", "Chân dung cô dâu", data.couple.bride.photo),

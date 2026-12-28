@@ -6,6 +6,7 @@ import { createInitialDraft, applyDraft } from "../src/lib/draft.ts";
 import { freshInvitationWedding } from "../src/lib/wedding-drafts.ts";
 
 const expected = {
+  "the-dear-my-love": ["Gia Bảo", "Minh Châu"],
   "hy-su": ["Đức Anh", "Ngọc Mai"],
   "the-eternity": ["Minh Quân", "Thanh Huyền"],
   "dear-love": ["Hoàng Nam", "Khánh Linh"],

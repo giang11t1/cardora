@@ -2,7 +2,7 @@ import { publishingPackages } from "../config/publishing-packages.ts";
 import { templatePlanMetadata } from "../config/payment-entitlement-metadata.ts";
 
 export type TemplateCategory = "Truyền thống" | "Sang trọng" | "Tối giản";
-export type TemplateSlug = "hy-su" | "the-eternity" | "dear-love" | "love-letter" | "our-film" | "just-married" | "the-vow" | "secret-garden" | "amour" | "moonlit-garden";
+export type TemplateSlug = "hy-su" | "the-eternity" | "dear-love" | "love-letter" | "our-film" | "just-married" | "the-vow" | "secret-garden" | "amour" | "moonlit-garden" | "the-dear-my-love";
 
 export interface TemplateInfo {
   slug: TemplateSlug;
@@ -40,6 +40,7 @@ export const templates: TemplateInfo[] = [
   { slug: "secret-garden", name: "Secret Garden", category: "Sang trọng", description: "Khu vườn riêng của hai người, nơi hoa nở cùng lời hẹn.", image: "/images/flowers.jpg", price: getTemplatePackage("secret-garden").price, colors: ["#43664c", "#edf3e6", "#d9b4a0"], theme: { accent: "#43664c", background: "#edf3e6", text: "#2c4935" } },
   { slug: "amour", name: "Amour", category: "Sang trọng", description: "Nét mực hồng, dải lụa mềm và một tình yêu được viết thành lời.", image: "/images/ceremony.jpg", price: getTemplatePackage("amour").price, colors: ["#8f344b", "#fff0f2"], theme: { accent: "#8f344b", background: "#fff0f2", text: "#64313e" } },
   { slug: "moonlit-garden", name: "Moonlit Garden", category: "Sang trọng", description: "Một khu vườn dưới ánh trăng, nơi câu chuyện của hai người bắt đầu.", image: "/images/moonlit-editorial/couple.webp", price: getTemplatePackage("moonlit-garden").price, colors: ["#38463d", "#a4ad9d"], theme: { accent: "#38463d", background: "#f7f5ef", text: "#202a35" } },
+  { slug: "the-dear-my-love", name: "The Dear My Love", category: "Sang trọng", description: "Một lá thư hồng, những tấm ảnh kỷ niệm và lời hẹn yêu thương.", image: "/images/dear-my-love/embrace.webp", price: getTemplatePackage("the-dear-my-love").price, badge: "Mẫu mới", colors: ["#A52D46", "#DCA0AD"], theme: { accent: "#A52D46", background: "#FFF7F5", text: "#63323D" } },
 ];
 
 const planDescriptions = {

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { imageSourceSchema } from "./wedding-modules.ts";
 
 const timestamp = z.string().refine((value) => Number.isFinite(Date.parse(value)));
 export const dashboardPublicationSchema = z.object({
@@ -53,7 +54,7 @@ export function publicationCover(publication: DashboardPublication) {
   const image = (theme.heroBackground?.visible !== false ? content.images?.["hero-background"] : undefined)
     || content.images?.cover || content.images?.hero || content.artwork?.photo;
   if (!image) return undefined;
-  if (/^\/images\/[\w-]+\.(jpg|jpeg|png|webp)$/.test(image)) return image;
+  if (image.startsWith("/images/") && imageSourceSchema.safeParse(image).success) return image;
   if (!/^storage:\/\/[0-9a-f-]{36}\/[0-9a-f-]{36}\/[0-9a-f-]{36}\.(jpg|png|webp)$/.test(image)) return undefined;
   return `/api/public-invitation-asset?${new URLSearchParams({ path: image.slice(10), publication_id: publication.id })}`;
 }

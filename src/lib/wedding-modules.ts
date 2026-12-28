@@ -51,6 +51,7 @@ export const imageSourceSchema = z.string().refine((value) => {
     if (
         /^\/images\/[\w-]+\.(jpg|jpeg|png|webp)$/.test(value) ||
         /^\/images\/moonlit-editorial\/(?:couple|horizon|silk|moonlight|garden-candles)\.webp$/.test(value) ||
+        /^\/images\/dear-my-love\/(?:embrace|dance|ribbon|joy|portrait|bride|groom)\.webp$/.test(value) ||
         /^local-image:[0-9a-f-]{36}$/.test(value)
     ) {
         return true;
@@ -113,6 +114,7 @@ export const calendarSettingsSchema = z.object({
 });
 export const venueSettingsSchema = z.object({ embed: z.boolean().default(true), photos: z.boolean().default(true) });
 export const moduleProfiles: Record<TemplateSlug, { gallery: GallerySettings["layout"]; music: string; venue: string }> = {
+  "the-dear-my-love": { gallery: "editorial", music: "Romantic Piano", venue: "postcard" },
   "moonlit-garden": { gallery: "editorial", music: "Romantic Piano", venue: "botanical" },
   "hy-su": { gallery: "grid", music: "Traditional Wedding", venue: "traditional" },
   "love-letter": { gallery: "scrapbook", music: "Romantic Piano", venue: "postcard" },

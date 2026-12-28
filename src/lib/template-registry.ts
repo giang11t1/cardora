@@ -3,8 +3,10 @@ import { HySuTemplate, EternityTemplate, DearLoveTemplate, type WeddingTemplateP
 import type { TemplateSlug } from "./catalog";
 import { LoveLetterTemplate, OurFilmTemplate, JustMarriedTemplate, TheVowTemplate, SecretGardenTemplate, AmourTemplate } from "@/components/wedding/collection-templates";
 import { MoonlitGardenTemplate } from "@/components/wedding/moonlit-garden";
+import { DearMyLoveTemplate } from "@/components/wedding/dear-my-love";
 
 export const templateRegistry: Record<TemplateSlug, ComponentType<WeddingTemplateProps>> = {
+  "the-dear-my-love": DearMyLoveTemplate,
   "moonlit-garden": MoonlitGardenTemplate,
   "hy-su": HySuTemplate,
   "the-eternity": EternityTemplate,

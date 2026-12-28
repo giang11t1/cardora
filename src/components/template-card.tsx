@@ -17,6 +17,7 @@ import "./wedding/the-vow.css";
 import "./wedding/dear-love-cover.css";
 import "./wedding/just-married-typography.css";
 import "./wedding/moonlit-garden-cover.css";
+import "./wedding/dear-my-love-cover.css";
 
 export function TemplateCover({ template, data = weddingForTemplate(template), variant = "original" }: { template: TemplateInfo; data?: WeddingData; variant?: string }) {
   const { t, locale } = useAppLocale();
@@ -26,6 +27,7 @@ export function TemplateCover({ template, data = weddingForTemplate(template), v
     {template.slug === "hy-su" ? <div className="cover-traditional"><span className="double-happiness">囍</span><span>{t("Trân trọng kính mời")}</span><h3>{data.couple.groom.name}<br /><small>&</small><br />{data.couple.bride.name}</h3><span>{formatWeddingDate(data.couple.date, undefined, locale)}</span><div className="cover-seal">{template.name}</div></div>
     : template.slug === "the-eternity" ? <div className="cover-luxury"><span>{t("Ngày chúng mình chung đôi")}</span><h3>{data.couple.groom.name}<br /><small>&</small> {data.couple.bride.name}</h3><span>{formatWeddingDate(data.couple.date, { month: "long" }, locale)}</span><div className="cover-rule" /><span>{t("Trân trọng mời bạn đến chung vui")}</span></div>
     : template.slug === "moonlit-garden" ? <div className="cover-moonlit-editorial"><span>The Moonlit Garden</span><div><p>{t("Một đêm trăng, một lời hẹn")}</p><h3>{data.couple.groom.name}<br /><i>&amp;</i> {data.couple.bride.name}</h3><span>{formatWeddingDate(data.couple.date, undefined, locale)}</span></div></div>
+    : template.slug === "the-dear-my-love" ? <div className="cover-dear-my-love"><span>The Dear My Love</span><div><p>A little note for you</p><strong>MARRY<br />ME</strong><h3>{data.couple.groom.name} &amp; {data.couple.bride.name}</h3><small>{formatWeddingDate(data.couple.date, undefined, locale)}</small></div></div>
     : <div className="cover-minimal"><span>{t("Một ngày thật đẹp")}</span><h3>{data.couple.groom.name}<br />& {data.couple.bride.name}</h3><span>{t("Chúng mình cưới nhé.")}<br />{formatWeddingDate(data.couple.date, undefined, locale)}</span></div>}
   </div>;
 }

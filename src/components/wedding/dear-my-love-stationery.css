@@ -1,0 +1,124 @@
+.invitation-theme .dear-my-love .dml-rsvp,
+.invitation-theme .dear-my-love .dml-guestbook {
+  padding: clamp(54px, 8vw, 90px) clamp(18px, 5vw, 48px);
+  background: var(--dml-blush);
+}
+.invitation-theme .dear-my-love .dml-rsvp .rsvp-section {
+  width: min(100%, 520px);
+  margin: auto;
+  padding: clamp(30px, 6vw, 52px);
+  background: color-mix(in srgb, var(--dml-paper) 92%, white);
+  border: 1px solid color-mix(in srgb, var(--dml-rose) 32%, transparent);
+  border-radius: 6px;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--dml-wine) 9%, transparent);
+}
+.dear-my-love .dml-bow { display: block; width: 84px; height: 50px; margin: 0 auto 15px; color: var(--dml-rose); }
+.dear-my-love .dml-rsvp-label { display: block; color: var(--dml-rose); font-size: 11px; letter-spacing: .2em; }
+.dear-my-love .dml-rsvp .dml-postcard-title,
+.dear-my-love .dml-guestbook .dml-letters-title {
+  color: var(--dml-rose);
+  font: italic 500 clamp(38px, 5vw, 58px)/1.1 var(--inv-heading-font);
+  margin: 12px 0 4px;
+}
+.invitation-theme .dear-my-love .dml-rsvp .wedding-section-heading h2 {
+  margin: 8px 0;
+  font: 600 12px/1.5 var(--font-body), sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.dear-my-love .dml-rsvp .wedding-section-heading { padding-bottom: 20px; border-bottom: 1px solid color-mix(in srgb, var(--dml-rose) 25%, transparent); }
+.dear-my-love :is(.dml-rsvp, .dml-guestbook) .wedding-form { width: 100%; max-width: 430px; gap: 16px; text-align: left; }
+.dear-my-love :is(.dml-rsvp, .dml-guestbook) .wedding-form label,
+.dear-my-love :is(.dml-rsvp, .dml-guestbook) .wedding-form legend { font-size: 13px; color: var(--dml-wine); }
+.invitation-theme .dear-my-love :is(.dml-rsvp, .dml-guestbook) .wedding-form :is(input:not([type=radio]):not([type=checkbox]), textarea) {
+  width: 100%; min-width: 0; min-height: 46px; padding: 11px 15px;
+  border: 1px solid color-mix(in srgb, var(--dml-wine) 25%, transparent);
+  border-radius: 14px; background: color-mix(in srgb, var(--dml-paper) 85%, white); color: var(--dml-wine);
+}
+.dear-my-love :is(.dml-attendance, .dml-guest-side) { min-width: 0; border: 0; padding: 0; margin: 0; }
+.dear-my-love :is(.dml-attendance, .dml-guest-side) legend { margin-bottom: 9px; }
+.dear-my-love :is(.dml-attendance, .dml-guest-side) > div { display: flex; gap: 8px; }
+.dear-my-love :is(.dml-attendance, .dml-guest-side) label { flex: 1; position: relative; min-width: 0; cursor: pointer; }
+.dear-my-love :is(.dml-attendance, .dml-guest-side) input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.dear-my-love :is(.dml-attendance, .dml-guest-side) label > span {
+  display: flex; justify-content: center; align-items: center; gap: 8px; min-height: 46px; padding: 10px 8px;
+  border: 1px solid color-mix(in srgb, var(--dml-rose) 40%, transparent); border-radius: 24px;
+  color: var(--dml-wine); text-align: center; transition: background .2s, color .2s, transform .2s;
+}
+.dear-my-love .dml-attendance label > span { flex-direction: column; min-height: 88px; border-radius: 10px; }
+.dear-my-love .dml-attendance label > span svg { color: var(--dml-rose); }
+.dear-my-love :is(.dml-attendance, .dml-guest-side) input:checked + span { background: color-mix(in srgb, var(--dml-rose) 14%, var(--dml-paper)); border-color: var(--dml-rose); }
+.dear-my-love .dml-guest-side input:checked + span { background: var(--dml-rose); color: var(--invitation-button-text, white); }
+.dear-my-love :is(.dml-attendance, .dml-guest-side) input:focus-visible + span,
+.dear-my-love :is(.dml-count, .dml-note-pagination) button:focus-visible { outline: 3px solid var(--dml-rose); outline-offset: 3px; }
+.dear-my-love :is(.dml-attendance, .dml-guest-side) label:active > span { transform: scale(.98); }
+.dear-my-love .dml-count { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dear-my-love .dml-count > div { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; }
+.dear-my-love .dml-count button, .dear-my-love .dml-note-pagination button {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px;
+  border: 1px solid color-mix(in srgb, var(--dml-rose) 35%, transparent); border-radius: 24px;
+  background: transparent; color: var(--dml-wine); cursor: pointer;
+}
+.dear-my-love .dml-count button:disabled, .dear-my-love .dml-note-pagination button:disabled { opacity: .4; cursor: not-allowed; }
+.invitation-theme .dear-my-love .dml-rsvp .wedding-form .dml-count input[name=attendeeCount] { width: 42px; padding: 6px 0; text-align: center; border: 0; background: transparent; font-size: 16px; font-variant-numeric: tabular-nums; appearance: textfield; }
+.dear-my-love .dml-count input::-webkit-inner-spin-button { appearance: none; }
+.invitation-theme .dear-my-love :is(.dml-rsvp, .dml-guestbook) .wedding-form button[type=submit] {
+  width: 100%; min-height: 50px; border-radius: 28px; background: var(--dml-rose);
+  color: var(--invitation-button-text, white); border: 0;
+}
+.dear-my-love .dml-rsvp .form-hint { font-size: 12px; text-align: center; color: var(--dml-wine); }
+.dear-my-love .dml-confirm-heart { display: block; margin: 0 auto 8px; color: var(--dml-rose); }
+.invitation-theme .dear-my-love :is(.dml-rsvp, .dml-guestbook) .form-success { background: color-mix(in srgb, var(--dml-blush) 55%, var(--dml-paper)); border-color: color-mix(in srgb, var(--dml-rose) 25%, transparent); color: var(--dml-wine); }
+.dear-my-love .dml-guestbook .wedding-section-heading { margin-bottom: 36px; }
+.dear-my-love .dml-letter-icon { position: relative; display: inline-flex; color: var(--dml-rose); }
+.dear-my-love .dml-letter-icon svg + svg { position: absolute; left: 13px; top: 13px; color: var(--dml-rose); }
+.invitation-theme .dear-my-love .dml-guestbook .wedding-section-heading h2 { margin: 8px 0; font: 600 13px/1.5 var(--font-body), sans-serif; letter-spacing: .12em; text-transform: uppercase; }
+.dear-my-love .dml-guestbook .guestbook-entries { max-width: 800px; gap: 26px; align-items: start; padding: 12px 12px 20px; }
+.invitation-theme .dear-my-love .dml-guestbook .guestbook-entries blockquote {
+  position: relative; min-width: 0; margin: 8px; padding: 32px clamp(22px, 4vw, 42px);
+  background: color-mix(in srgb, var(--dml-paper) 90%, white);
+  border: 1px solid color-mix(in srgb, var(--dml-rose) 13%, transparent);
+  box-shadow: 4px 7px 0 color-mix(in srgb, var(--dml-wine) 8%, transparent);
+  transform: rotate(-1.3deg); overflow-wrap: anywhere;
+}
+.invitation-theme .dear-my-love .dml-guestbook .guestbook-entries blockquote:nth-child(even) { transform: rotate(1.3deg); margin-top: 32px; }
+.dear-my-love .dml-guestbook blockquote::before { content: ""; position: absolute; top: -10px; left: 38%; width: 24%; height: 20px; background: color-mix(in srgb, var(--dml-rose) 25%, transparent); transform: rotate(-3deg); }
+.dear-my-love .dml-guestbook blockquote > svg { color: var(--dml-rose); }
+.invitation-theme .dear-my-love .dml-guestbook blockquote p { color: var(--dml-wine); white-space: pre-wrap; overflow-wrap: anywhere; font: 500 clamp(20px, 2.4vw, 28px)/1.4 var(--inv-heading-font); }
+.dear-my-love .dml-guestbook blockquote cite { text-align: right; color: var(--dml-rose); font: 26px/1.3 "Cardora Dancing Script", cursive; overflow-wrap: anywhere; }
+.dear-my-love .dml-note-pagination { display: flex; justify-content: center; align-items: center; gap: 12px; font-size: 12px; }
+.dear-my-love .dml-note-pagination button { padding: 0 14px; font: inherit; }
+.invitation-theme .dear-my-love .dml-guestbook .wedding-form {
+  position: relative; margin: 34px auto 0; padding: clamp(24px, 5vw, 38px);
+  border: 1px solid color-mix(in srgb, var(--dml-rose) 30%, transparent);
+  border-radius: 6px; background: color-mix(in srgb, var(--dml-paper) 93%, white);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--dml-wine) 7%, transparent);
+}
+.dear-my-love .dml-writing-title { margin: 0; color: var(--dml-rose); text-align: center; font: italic 500 30px/1.2 var(--inv-heading-font); }
+.dear-my-love .dml-writing-footer { margin: 0; text-align: center; color: var(--dml-rose); font: 23px/1.2 "Cardora Dancing Script", cursive; }
+.dear-my-love .dml-letter-sent { position: relative; display: block; width: 40px; height: 38px; margin: auto; overflow: hidden; color: var(--dml-rose); }
+.dear-my-love .dml-sent-paper { position: absolute; left: 12px; top: 4px; width: 16px; height: 19px; border: 1px solid currentColor; background: var(--dml-paper); opacity: 0; }
+.dear-my-love .dml-sent-envelope { position: absolute; bottom: 0; left: 5px; background: var(--dml-paper); }
+.dear-my-love .dml-sent-heart { position: absolute; bottom: 7px; left: 15px; }
+@keyframes dml-note-arrive { from { opacity: .35; translate: 0 14px; rotate: -2deg; } to { opacity: 1; translate: 0; rotate: 0deg; } }
+@keyframes dml-letter-delivered { 0% { opacity: 0; transform: translateY(10px) scale(.8); } 55% { opacity: 1; transform: translateY(-4px) scale(1.05); } 100% { opacity: 1; transform: none; } }
+@keyframes dml-field-arrive { from { opacity: .7; translate: 0 6px; } to { opacity: 1; translate: 0; } }
+@keyframes dml-paper-delivered { 0% { opacity: 1; transform: translateY(-8px); } 75% { opacity: 1; } 100% { opacity: 0; transform: translateY(20px); } }
+@media (prefers-reduced-motion: no-preference) {
+  .dear-my-love [data-dml-section=rsvp][data-dml-entered=true] .rsvp-section { animation: dml-paper-unfold .7s ease-out; }
+  .dear-my-love [data-dml-section=rsvp][data-dml-entered=true] .dml-bow { animation: dml-title-reveal .7s ease-out; }
+  .dear-my-love [data-dml-section=rsvp] .wedding-form[data-dml-entered=true]:not(:focus-within) > :not(.form-hint) { animation: dml-field-arrive .4s ease-out; }
+  .dear-my-love [data-dml-section=rsvp] .wedding-form[data-dml-entered=true]:not(:focus-within) > :nth-child(2) { animation-delay: .06s; }
+  .dear-my-love [data-dml-section=rsvp] .wedding-form[data-dml-entered=true]:not(:focus-within) > :nth-child(3) { animation-delay: .12s; }
+  .dear-my-love [data-dml-section=rsvp] .wedding-form[data-dml-entered=true]:not(:focus-within) > :nth-child(n+4) { animation-delay: .18s; }
+  .dear-my-love [data-dml-section=guestbook][data-dml-entered=true] .dml-letter-icon { animation: dml-letter-delivered .6s ease-out; }
+  .dear-my-love [data-dml-section=guestbook] blockquote[data-dml-entered=true] { animation: dml-note-arrive .6s ease-out; }
+  .dear-my-love [data-dml-section=guestbook] blockquote[data-dml-entered=true]:nth-child(even) { animation-duration: .8s; }
+  .dear-my-love [data-dml-section=guestbook] .wedding-form[data-dml-entered=true] { animation: dml-paper-unfold .7s ease-out; }
+  .dear-my-love .dml-confirm-heart { animation: dml-letter-delivered .65s ease-out; }
+  .dear-my-love .dml-sent-paper { animation: dml-paper-delivered .8s ease-in both; }
+}
+@media (max-width: 700px) {
+  .dear-my-love .dml-guestbook .guestbook-entries { grid-template-columns: 1fr; gap: 18px; }
+  .invitation-theme .dear-my-love .dml-guestbook .guestbook-entries blockquote:nth-child(even) { margin-top: 8px; }
+}

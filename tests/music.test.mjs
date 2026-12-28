@@ -47,8 +47,9 @@ test("the registry preserves original WAV licensing and registers supplied and a
   assert.equal(new Set(musicCategories.map((item) => item.label)).size, 12);
 });
 
-test("all registered template defaults select demo music without overwriting legacy or customer settings", () => {
+test("template music defaults preserve legacy and customer settings", () => {
   const expectedFiles = {
+    "the-dear-my-love": null,
     "hy-su": "/music/Đám Cưới Trên Đường Quê.mp3", "love-letter": "/music/demo/i-do.mp3",
     "dear-love": "/music/demo/cham-em-mot-doi.mp3", "our-film": "/music/demo/love-paradise.mp3",
     "just-married": "/music/demo/ngay-dau-tien.mp3", "the-vow": "/music/demo/ta-la-cua-nhau.mp3",
@@ -61,8 +62,13 @@ test("all registered template defaults select demo music without overwriting leg
     const defaults = defaultPresentation(template.slug);
     assert.equal(defaults.music.enabled, true);
     assert.equal(defaults.music.trackId, templateDefaultMusic[template.slug]);
-    assert.ok(musicLibrary.some((track) => track.id === defaults.music.trackId));
-    assert.equal(decodeURI(musicLibrary.find((track) => track.id === defaults.music.trackId).audioUrl), expectedFiles[template.slug]);
+    if (template.slug === "the-dear-my-love") {
+      assert.equal(defaults.music.trackId, "library:26ad3f8c-9221-4f04-becb-b347bd828221");
+      assert.equal(musicLibrary.some((track) => track.id === defaults.music.trackId), false);
+    } else {
+      assert.ok(musicLibrary.some((track) => track.id === defaults.music.trackId));
+      assert.equal(decodeURI(musicLibrary.find((track) => track.id === defaults.music.trackId).audioUrl), expectedFiles[template.slug]);
+    }
     assert.equal(defaults.music.start, "automatic");
     assert.equal(defaults.music.volume, 1);
     assert.equal(defaults.music.loop, true);
@@ -75,6 +81,23 @@ test("all registered template defaults select demo music without overwriting leg
     assert.deepEqual(weddingPresentationSchema.parse({ ...defaults, music: defaultMusicSettings }).music, defaultMusicSettings);
     assert.equal(weddingPresentationSchema.parse({ ...defaults, music: { ...custom, trackId: DEMO_MUSIC_TRACK_ID } }).music.trackId, DEMO_MUSIC_TRACK_ID);
   }
+});
+
+test("Dear My Love default resolves through the authorized managed library", async () => {
+  const originalFetch = globalThis.fetch;
+  const id = "library:26ad3f8c-9221-4f04-becb-b347bd828221";
+  const track = {
+    id, title: "Bài này không để đi diễn", artist: "Anh Tú", category: "Vietnamese Wedding",
+    audioUrl: `/api/music-library/audio?id=${encodeURIComponent(id)}`, duration: 178.52,
+    coverImage: null, license: "Được phép phân phối", attribution: "",
+    availablePlans: ["basic", "premium", "luxury", "demo"], publication: "allowed",
+  };
+  try {
+    globalThis.fetch = async () => Response.json([track]);
+    for (const published of [false, true]) assert.deepEqual((await resolveMusicTrack(defaultPresentation("the-dear-my-love").music.trackId, published)).track, track);
+    globalThis.fetch = async () => Response.json([]);
+    for (const published of [false, true]) await assert.rejects(resolveMusicTrack(id, published), /không khả dụng/);
+  } finally { globalThis.fetch = originalFetch; }
 });
 
 test("bundled defaults resolve in all modes without depending on managed-library availability", async () => {

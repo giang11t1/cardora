@@ -1194,6 +1194,19 @@ The Moonlit Garden candlelight photograph is used under the
 template use; it is downloaded locally, not hotlinked. The other Moonlit assets
 use the Unsplash License above.
 
+The Dear My Love's locally optimized studio photographs are by Jin Wedding and
+used under the [Pexels License](https://www.pexels.com/license/). The bride and
+groom portraits are crops of `embrace.webp`; the closing and envelope use the
+invitation's own cover image. Stock subjects do not endorse Cardora.
+
+| Local file in `public/images/dear-my-love/` | Original photograph |
+| --- | --- |
+| `embrace.webp`, `bride.webp`, `groom.webp` | https://www.pexels.com/photo/happy-asian-newlyweds-embracing-in-light-studio-5729046/ |
+| `dance.webp` | https://www.pexels.com/photo/happy-asian-newlyweds-dancing-in-light-studio-5729044/ |
+| `ribbon.webp` | https://www.pexels.com/photo/content-asian-newlyweds-holding-hands-in-wedding-studio-5729048/ |
+| `joy.webp` | https://www.pexels.com/photo/happy-asian-newlyweds-standing-in-luxury-wedding-studio-5729051/ |
+| `portrait.webp` | https://www.pexels.com/photo/positive-ethnic-newlywed-couple-in-luxury-outfits-at-wedding-celebration-5729126/ |
+
 ### Moonlit Garden: Korean Midnight Romance
 
 The existing `moonlit-garden` ID and slug now render an independent nine-chapter

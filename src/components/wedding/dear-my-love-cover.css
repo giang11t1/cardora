@@ -1,0 +1,7 @@
+.cover-the-dear-my-love { isolation: isolate; }
+.cover-the-dear-my-love::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, #451b2b65, transparent 22%, transparent 42%, #381923b5); pointer-events: none; }
+.cover-dear-my-love { position: absolute; z-index: 1; inset: 0; display: flex; flex-direction: column; justify-content: space-between; padding: 8%; color: white; text-align: left; }
+.cover-dear-my-love > span { font: 18px "Cardora Cormorant Garamond", Georgia, serif; }
+.cover-dear-my-love p, .cover-dear-my-love h3 { font: 22px/1.3 "Cardora Dancing Script", cursive; margin: 0 0 8px; color: white; }
+.cover-dear-my-love strong { display: block; font: 400 clamp(56px, 8vw, 105px)/.72 "Cardora Cormorant Garamond", Georgia, serif; letter-spacing: -.07em; margin: 0 0 20px; }
+.cover-dear-my-love small { font-size: 10px; }

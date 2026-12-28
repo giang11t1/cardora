@@ -80,6 +80,7 @@ test.describe("published invitation viewing languages", () => {
         if (typographySlug) presentation.textElements = { "story.heading": { content: "Chuyện riêng của chúng mình", styles: { fontFamily: "montserrat", fontSize: 33 } } };
         response.end(JSON.stringify({
           template_id: template.slug, publication_expires_at: "2099-01-01T00:00:00Z", bilingual: !lowerPlan,
+          plan: candidate === "basic-language" ? "basic" : candidate === "premium-language" ? "premium" : "luxury",
           ...(hasCover ? { legacy: false, publication_id: candidate === "second-cover-language" ? "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb" : "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" } : {}),
           snapshot: { version: 1, title: `Locale test${revision ? ` ${revision}` : ""}`, content: { version: 1, wedding, draft, artwork,
             images: candidate === "background-language"

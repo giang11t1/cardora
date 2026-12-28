@@ -1,0 +1,163 @@
+.invitation-theme .dear-my-love {
+  --dml-paper: var(--invitation-background, #fff7f5);
+  --dml-rose: var(--invitation-primary, #a52d46);
+  --dml-blush: var(--invitation-secondary, #f5dce2);
+  --dml-wine: var(--invitation-text, #63323d);
+  --inv-heading-font: "Cardora Cormorant Garamond", Georgia, serif;
+  background: var(--dml-paper);
+  color: var(--dml-wine);
+  font-family: var(--font-body), sans-serif;
+}
+.dear-my-love *, .dear-my-love *::before, .dear-my-love *::after { box-sizing: border-box; }
+.dear-my-love .dml-script, .dear-my-love .dml-heading > span { font: 400 clamp(25px, 3vw, 40px)/1.3 "Cardora Dancing Script", "Cardora Cormorant Garamond", cursive; }
+.dear-my-love .dml-hero { position: relative; min-height: min(940px, 100svh); overflow: hidden; background: #dca0ad; isolation: isolate; }
+.dear-my-love .dml-hero-photo, .dear-my-love .dml-hero-photo > .photo, .dear-my-love .dml-hero-photo > .hero-background, .dear-my-love .dml-hero-shade { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dear-my-love .dml-hero-photo > .hero-background { z-index: 1; }
+.dear-my-love .dml-hero-shade { z-index: 2; pointer-events: none; background: linear-gradient(180deg, #4f283c70 0%, transparent 18%, transparent 68%, #38192345 100%), linear-gradient(100deg, #fff7f5d9 0%, #fff7f58c 24%, transparent 53%); }
+.dear-my-love .dml-masthead { position: absolute; z-index: 3; top: 28px; left: 6%; right: 6%; display: flex; justify-content: space-between; gap: 12px; color: white; font-size: 10px; letter-spacing: .12em; }
+.dear-my-love .dml-masthead span:first-child { font: 24px/1 "Cardora Cormorant Garamond", serif; letter-spacing: 0; }
+.dear-my-love .dml-hero-copy { position: relative; z-index: 3; min-height: min(940px, 100svh); width: 100%; padding: clamp(110px, 16svh, 150px) 7% 55px; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; color: var(--dml-wine); pointer-events: none; }
+.dear-my-love .dml-hero-copy :is(h1, p) { color: var(--dml-wine); pointer-events: auto; margin: 0; }
+.dear-my-love .dml-hero-copy .dml-script { margin-bottom: 5px; }
+.dear-my-love .dml-display { font: 400 clamp(76px, 9vw, 130px)/.76 "Cardora Cormorant Garamond", Georgia, serif; letter-spacing: -.06em; margin: 0 0 22px -.035em; }
+.dear-my-love .dml-display span { font: .22em "Cardora Dancing Script", cursive; margin-left: .4em; vertical-align: top; }
+.dear-my-love .dml-hero-hearts { position: absolute; z-index: 3; right: 7%; bottom: 17%; color: #ffe4e9; font-size: 15px; pointer-events: none; }
+.invitation-theme .dear-my-love .dml-hero-copy h1 { font: 400 clamp(30px, 4vw, 60px)/1.3 "Cardora Dancing Script", "Cardora Cormorant Garamond", cursive; overflow-wrap: anywhere; }
+.dear-my-love .dml-hero-copy h1 i { font-style: normal; }
+.dear-my-love .dml-hero-copy > p:not(.dml-script) { font-size: 13px; margin-top: 8px; }
+.invitation-theme .dear-my-love .wedding-section { padding: clamp(60px, 8vw, 110px) clamp(22px, 6vw, 80px); }
+.dear-my-love .dml-heading { max-width: 600px; margin: 0 auto 55px; text-align: center; }
+.dear-my-love .dml-heading > span { color: var(--dml-rose); }
+.invitation-theme .dear-my-love :is(.dml-heading h2, .wedding-section-heading h2, .calendar-schedule-heading) { font: 400 clamp(38px, 5vw, 64px)/1.2 var(--inv-heading-font); color: var(--dml-wine); margin: 12px 0; }
+.dear-my-love :is(p, .dml-story-item div) { line-height: 1.8; }
+.dear-my-love .dml-calendar { background: var(--dml-blush); padding-top: 65px; text-align: center; }
+.dear-my-love .dml-calendar-title { color: var(--dml-rose); }
+.invitation-theme .dear-my-love .wedding-calendar { background: transparent; padding-top: 25px; }
+.dear-my-love .wedding-month { background: var(--dml-paper); border: 0; box-shadow: 0 12px 36px #63323d12; }
+.dear-my-love .calendar-day-special { color: var(--dml-rose); background: transparent; }
+.dear-my-love .calendar-day-special svg { color: var(--dml-rose); }
+.invitation-theme .dear-my-love .wedding-countdown { background: transparent; padding: 35px 0; }
+.dear-my-love .countdown-grid { gap: 8px; }
+.dear-my-love .countdown-grid > div { background: var(--dml-rose); color: white; border: 0; border-radius: 0; min-width: 0; box-shadow: none; }
+.dear-my-love .countdown-grid :is(strong, span) { color: white; }
+.dear-my-love .countdown-grid strong { font: 400 clamp(27px, 4vw, 50px)/1.2 var(--inv-heading-font); font-variant-numeric: tabular-nums; }
+.dear-my-love .dml-story { overflow: hidden; }
+.dear-my-love .dml-story-grid { max-width: 1050px; margin: auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; align-items: start; }
+.dear-my-love .dml-story-item:nth-child(2) { margin-top: 90px; }
+.dear-my-love .dml-story-item figure { position: relative; margin: 0; padding: 12px 12px 18px; background: #fff; box-shadow: 0 12px 35px #63323d24; transform: rotate(-3deg); }
+.dear-my-love .dml-story-item:nth-child(even) figure { transform: rotate(3deg); }
+.dear-my-love .dml-story-item figure::before { content: ""; position: absolute; z-index: 2; width: 80px; height: 23px; left: calc(50% - 40px); top: -10px; background: #dca0ad99; transform: rotate(-4deg); pointer-events: none; }
+.dear-my-love .dml-story-item figure .photo { width: 100%; aspect-ratio: 4/5; }
+.dear-my-love .dml-story-item figcaption { text-align: center; padding-top: 12px; font: 24px "Cardora Dancing Script", cursive; color: #a52d46; }
+.dear-my-love .dml-story-item > div { padding: 28px 8px; }
+.dear-my-love .dml-story-item h3, .dear-my-love .dml-person h3 { font: 400 clamp(27px, 3vw, 40px)/1.2 var(--inv-heading-font); margin: 8px 0; overflow-wrap: anywhere; }
+.dear-my-love .dml-story-item p, .dear-my-love .dml-person p { font-size: 14px; }
+.dear-my-love .dml-couple { background: var(--dml-blush); }
+.dear-my-love .dml-people { max-width: 1000px; margin: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 12%; }
+.dear-my-love .dml-person figure { margin: 0; }
+.dear-my-love .dml-person .photo { aspect-ratio: 3/4; width: 100%; }
+.dear-my-love .dml-person figcaption { font: 27px "Cardora Dancing Script", cursive; color: var(--dml-rose); }
+.dear-my-love .dml-person > div { padding: 22px 0; }
+.dear-my-love .dml-bride { margin-top: 100px; }
+.dear-my-love .dml-events, .dear-my-love .dml-gallery, .dear-my-love .dml-rsvp, .dear-my-love .dml-guestbook, .dear-my-love .dml-gift { padding-top: 50px; text-align: center; }
+.dear-my-love .dml-events, .dear-my-love .dml-rsvp, .dear-my-love .dml-gift { background: var(--dml-paper); }
+.dear-my-love .dml-gallery, .dear-my-love .dml-guestbook { background: var(--dml-blush); }
+.dear-my-love :is(.dml-events, .dml-rsvp) > .dml-script { color: var(--dml-rose); margin: 0; }
+.invitation-theme .dear-my-love :is(.wedding-venues, .gallery-section, .rsvp-section, .guestbook-section, .gift-section) { background: transparent; }
+.dear-my-love .module-gallery:not(.layout-carousel):not(.layout-filmstrip):not(.layout-slideshow) .module-gallery-images { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: clamp(10px, 2vw, 24px); align-items: start; padding: 18px 10px 24px; }
+.dear-my-love .module-gallery:not(.layout-carousel):not(.layout-filmstrip):not(.layout-slideshow) .module-gallery-images > * { grid-column: span 5; min-width: 0; }
+.dear-my-love .module-gallery:not(.layout-carousel):not(.layout-filmstrip):not(.layout-slideshow) .module-gallery-images > :nth-child(4n + 1) { grid-column: 1 / span 7; }
+.dear-my-love .module-gallery:not(.layout-carousel):not(.layout-filmstrip):not(.layout-slideshow) .module-gallery-images > :nth-child(4n + 4) { grid-column: span 7; }
+.dear-my-love .module-gallery:not(.layout-carousel):not(.layout-filmstrip):not(.layout-slideshow) .module-gallery-images > :nth-child(even) { margin-top: 40px; }
+.dear-my-love .module-gallery-images figure { background: white; padding: 8px; border: 0; border-radius: 0; box-shadow: 0 8px 24px #63323d18; }
+.dear-my-love .module-gallery:not(.layout-carousel):not(.layout-filmstrip):not(.layout-slideshow) .module-gallery-images figure { position: relative; transform: rotate(-1.5deg); }
+.dear-my-love .module-gallery:not(.layout-carousel):not(.layout-filmstrip):not(.layout-slideshow) .module-gallery-images > :nth-child(even) figure { transform: rotate(1.5deg); }
+.dear-my-love .module-gallery:not(.layout-carousel):not(.layout-filmstrip):not(.layout-slideshow) .module-gallery-images figure::before { content: ""; position: absolute; z-index: 2; top: -8px; left: 36%; width: 28%; height: 17px; background: #e6b5bfaa; transform: rotate(-3deg); pointer-events: none; }
+.invitation-theme .dear-my-love .dml-closing { position: relative; min-height: 660px; display: grid; place-items: center; overflow: hidden; color: white; text-align: center; }
+.dear-my-love .dml-closing > .photo { position: absolute; inset: 0; width: 100%; height: 100%; }
+.dear-my-love .dml-closing::after { content: ""; position: absolute; inset: 0; background: #361924a8; pointer-events: none; }
+.dear-my-love .dml-closing-copy { z-index: 1; position: relative; max-width: 600px; }
+.invitation-theme .dear-my-love .dml-closing-copy :is(h2, h3, p, span) { color: white; }
+.dear-my-love .dml-closing-copy > span:first-child, .dear-my-love .dml-closing-copy h3 { font: 400 clamp(30px, 4vw, 50px)/1.3 "Cardora Dancing Script", cursive; }
+.dear-my-love .dml-closing-copy h2 { font: 400 clamp(40px, 6vw, 72px)/1.2 var(--inv-heading-font); }
+.dml-opening { position: fixed; z-index: 100; inset: 0; display: grid; place-items: center; overflow: hidden; background: #fff7f5; color: #63323d; text-align: center; }
+.dml-opening-inner { width: min(88vw, 480px); }
+.dml-opening-caption { font: 36px "Cardora Dancing Script", cursive; color: #a52d46; margin: 0 0 30px; }
+.dml-envelope { position: relative; display: block; width: 100%; aspect-ratio: 1.5; border: 0; padding: 0; background: none; cursor: pointer; perspective: 1100px; }
+.dml-envelope:focus-visible { outline: 3px solid #63323d; outline-offset: 8px; }
+.dml-envelope-back, .dml-envelope-front, .dml-envelope-flap { position: absolute; inset: 0; }
+.dml-envelope-back { background: #782137; box-shadow: 0 28px 55px #63323d40; }
+.dml-envelope-card { position: absolute; left: 13%; top: 8%; width: 74%; height: 85%; padding: 10px; background: #fff7f5; box-shadow: 0 4px 15px #53202c33; transition: transform 1s .45s ease; }
+.dml-envelope-card > .photo { height: 76%; width: 100%; }
+.dml-envelope-card > span { display: block; padding: 5px; font: 22px "Cardora Dancing Script", cursive; color: #63323d; }
+.dml-envelope-flap { z-index: 3; background: #b93851; clip-path: polygon(0 0, 100% 0, 50% 56%); transform-origin: top; transition: transform .6s .15s ease, z-index 0s .4s; backface-visibility: hidden; }
+.dml-envelope-front { z-index: 2; background: #a52d46; clip-path: polygon(0 0, 50% 56%, 100% 0, 100% 100%, 0 100%); }
+.dml-envelope-front::after { content: ""; position: absolute; inset: 0; background: #c2495e; clip-path: polygon(0 100%, 50% 42%, 100% 100%); opacity: .7; }
+.dml-envelope-label { position: absolute; z-index: 3; left: 0; right: 0; bottom: 13%; color: #fff7f5; font: 22px "Cardora Dancing Script", cursive; }
+.dml-envelope-seal { position: absolute; z-index: 4; left: 50%; top: 52%; transform: translate(-50%, -50%); color: #f5dce2; font-size: 44px; filter: drop-shadow(0 4px 3px #4f172c66); transition: opacity .25s, transform .35s; }
+.dml-envelope-hearts { position: absolute; z-index: 5; left: 34%; right: 34%; top: 20%; color: #dca0ad; font-size: 25px; opacity: 0; pointer-events: none; }
+.dml-envelope-hearts i { font-size: 15px; }
+.dml-opening h1 { font: 30px/1.3 "Cardora Dancing Script", cursive; margin: 30px 0 8px; }
+.dml-opening-inner > p:last-child { font-size: 12px; letter-spacing: .06em; }
+.dml-opening.is-opening .dml-envelope-seal { opacity: 0; transform: translate(-50%, -70%) scale(1.35); }
+.dml-opening.is-opening .dml-envelope-flap { transform: rotateX(180deg); z-index: 0; }
+.dml-opening.is-opening .dml-envelope-card { transform: translateY(-45%); }
+.dml-opening.is-opening .dml-envelope-hearts { animation: dml-hearts 1s .7s ease-out both; }
+@keyframes dml-hearts { 0% { opacity: 0; transform: translateY(0); } 35% { opacity: 1; } 100% { opacity: 0; transform: translateY(-110px); } }
+@keyframes dml-hero-zoom { from { transform: scale(1.06); } to { transform: scale(1); } }
+@keyframes dml-title-reveal { from { opacity: 0; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0); } }
+@keyframes dml-soft-appear { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes dml-portrait-left { from { opacity: .35; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0); } }
+@keyframes dml-portrait-right { from { opacity: .35; clip-path: inset(0 0 0 100%); } to { opacity: 1; clip-path: inset(0); } }
+@keyframes dml-paper-unfold { from { opacity: .45; transform: perspective(900px) rotateX(-15deg) scale(.96); } to { opacity: 1; transform: perspective(900px) rotateX(0) scale(1); } }
+@keyframes dml-tile-in { from { opacity: .3; transform: perspective(600px) rotateX(-45deg); } to { opacity: 1; transform: perspective(600px) rotateX(0); } }
+@keyframes dml-heart-draw { from { stroke-dasharray: 100; stroke-dashoffset: 100; } to { stroke-dasharray: 100; stroke-dashoffset: 0; } }
+@keyframes dml-polaroid-in { from { opacity: .35; translate: 0 22px; scale: .96; } to { opacity: 1; translate: 0 0; scale: 1; } }
+@keyframes dml-heart-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .dear-my-love[data-dml-motion="on"] .dml-hero-photo { animation: dml-hero-zoom 1.8s ease-out both; }
+  .dear-my-love[data-dml-motion="on"] .dml-display { animation: dml-title-reveal 1.2s .15s ease-out both; }
+  .dear-my-love[data-dml-motion="on"] .dml-hero-copy h1 { animation: dml-title-reveal 1.1s .55s ease-out both; }
+  .dear-my-love[data-dml-motion="on"] .dml-hero-copy > p { animation: dml-soft-appear .8s .8s ease-out both; }
+  .dear-my-love[data-dml-motion="on"] .dml-hero-hearts { animation: dml-heart-float 4s ease-in-out infinite; }
+  .dear-my-love .dml-person[data-dml-entered="true"] figure { animation: dml-portrait-left 1s ease-out both; }
+  .dear-my-love .dml-bride[data-dml-entered="true"] figure { animation-name: dml-portrait-right; }
+  .dear-my-love .dml-person[data-dml-entered="true"] > div { animation: dml-soft-appear .8s .2s ease-out both; }
+  .dear-my-love .dml-story-item[data-dml-entered="true"] figure { animation: dml-paper-unfold .9s ease-out; }
+  .dear-my-love .dml-story-item[data-dml-entered="true"] > div { animation: dml-title-reveal 1s .15s ease-out both; }
+  .dear-my-love .countdown-grid > div[data-dml-entered="true"] { animation: dml-tile-in .65s ease-out both; }
+  .dear-my-love .countdown-grid > div:nth-child(2) { animation-delay: .08s; }
+  .dear-my-love .countdown-grid > div:nth-child(3) { animation-delay: .16s; }
+  .dear-my-love .countdown-grid > div:nth-child(4) { animation-delay: .24s; }
+  .dear-my-love .wedding-month[data-dml-entered="true"] { animation: dml-paper-unfold .9s ease-out; }
+  .dear-my-love .wedding-month[data-dml-entered="true"] .calendar-day-special svg { animation: dml-heart-draw 1.5s .3s ease-out both; }
+  .dear-my-love .venue-event[data-dml-entered="true"] { transform-origin: top; animation: dml-paper-unfold .9s ease-out; }
+  .dear-my-love .module-gallery-images > [data-dml-entered="true"] figure { animation: dml-polaroid-in .8s cubic-bezier(.2,.8,.2,1) both; }
+  .dear-my-love .rsvp-section .wedding-section-heading[data-dml-entered="true"] { animation: dml-title-reveal .9s ease-out; }
+  .dear-my-love .gift-section[data-dml-entered="true"] .wedding-section-heading { animation: dml-paper-unfold .9s ease-out; }
+  .dear-my-love .dml-closing[data-dml-entered="true"] > .photo { animation: dml-hero-zoom 2s ease-out both; }
+  .dear-my-love .dml-closing[data-dml-entered="true"] .dml-closing-copy { animation: dml-title-reveal 1.1s .2s ease-out both; }
+  .dear-my-love[data-dml-paused="true"] :is(.dml-hero-photo, .dml-display, .dml-hero-copy h1, .dml-hero-copy > p, .dml-hero-hearts, [data-dml-entered], [data-dml-entered] *) { animation-play-state: paused; }
+}
+@media (max-width: 700px) {
+  .dear-my-love .dml-hero { display: grid; grid-template-rows: auto minmax(420px, 1fr); min-height: 730px; min-height: 100svh; background: var(--dml-paper); }
+  .dear-my-love .dml-masthead span:last-child { display: none; }
+  .dear-my-love .dml-hero-photo { position: relative; inset: auto; grid-row: 2; min-height: 420px; height: 100%; }
+  .dear-my-love .dml-hero-shade { background: linear-gradient(180deg, #4f283c55 0%, transparent 16%, transparent 85%, #38192338 100%); }
+  .dear-my-love .dml-hero-copy { grid-row: 1; min-height: 0; padding-top: 105px; padding-bottom: 28px; }
+  .dear-my-love .dml-hero-copy .dml-script { font-size: 22px; }
+  .dear-my-love .dml-display { font-size: clamp(58px, 17vw, 88px); margin-bottom: 14px; }
+  .invitation-theme .dear-my-love .dml-hero-copy h1 { font-size: clamp(25px, 7vw, 34px); }
+  .dear-my-love .dml-story-grid { display: block; max-width: 430px; }
+  .dear-my-love .dml-story-item { width: 86%; }
+  .dear-my-love .dml-story-item:nth-child(2) { margin: 10px 0 0 auto; }
+  .dear-my-love .dml-people { display: block; max-width: 430px; }
+  .dear-my-love .dml-person { width: 85%; }
+  .dear-my-love .dml-bride { margin: 20px 0 0 auto; }
+  .dear-my-love .countdown-grid { gap: 5px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dml-envelope-card, .dml-envelope-flap, .dml-envelope-seal { transition: none; }
+  .dml-opening.is-opening .dml-envelope-hearts { animation: none; }
+}

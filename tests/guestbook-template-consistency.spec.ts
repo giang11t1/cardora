@@ -73,6 +73,69 @@ test.describe("all-template Guestbook consistency with isolated public snapshots
   test.afterAll(async () => { if (server) await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve())); });
   test.beforeEach(() => { entries.clear(); calls.length = 0; });
 
+  test("the-dear-my-love stationery preserves publication submissions and bounded notes", async ({ page }) => {
+    const slug = "the-dear-my-love-premium-stationery";
+    entries.set(slug, Array.from({ length: 9 }, (_, index) => ({
+      id: crypto.randomUUID(), name: `Guest ${index}`, message: index === 8 ? "long".repeat(125) : `Wish ${index}`, createdAt: new Date().toISOString(),
+    })));
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto(`/w/${slug}`);
+    await page.getByRole("button", { name: "Mở thiệp cưới" }).click();
+    const book = page.locator("#guestbook");
+    await expect(book.locator("blockquote")).toHaveCount(6);
+    for (const width of [320, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const notesFit = await book.locator("blockquote").evaluateAll((notes) => notes.every((note, index) => {
+        const message = note.querySelector("p")!;
+        const rect = note.getBoundingClientRect();
+        return message.scrollWidth <= message.clientWidth && notes.slice(index + 1).every((other) => {
+          const next = other.getBoundingClientRect();
+          return rect.right <= next.left || next.right <= rect.left || rect.bottom <= next.top || next.bottom <= rect.top;
+        });
+      }));
+      expect(notesFit, `Notes must wrap without overlapping at ${width}px`).toBe(true);
+    }
+    await book.getByRole("button", { name: "Cũ hơn" }).click();
+    await expect(book.locator("blockquote")).toHaveCount(3);
+    await book.getByRole("button", { name: "Mới hơn" }).click();
+    await book.locator('input[name="name"]').fill("Real guest");
+    await book.locator('textarea[name="message"]').fill("A real wish");
+    await page.route("**/api/publication-guestbook", (route) => route.fulfill({ status: 500, json: { error: "Không thể gửi lời chúc." } }));
+    await book.locator('button[type="submit"]').click();
+    await expect(book.getByRole("alert")).toContainText("Không thể gửi");
+    await expect(book.locator(".dml-letter-sent")).toHaveCount(0);
+    await page.unroute("**/api/publication-guestbook");
+    await book.locator('button[type="submit"]').click();
+    await expect(book.getByRole("status")).toContainText("Đã gửi");
+    await expect(book.locator("blockquote")).toHaveCount(6);
+    await expect(book.locator("blockquote").last()).toContainText("A real wish");
+    await page.locator(".dml-hero").scrollIntoViewIfNeeded();
+    await expect(page.locator(".floating-wish-bubble").filter({ hasText: "A real wish" })).toBeVisible({ timeout: 12000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+    const rsvp = page.locator("#rsvp");
+    await rsvp.locator('[name="fullName"]').fill("Real guest");
+    await rsvp.getByText("Tôi không thể tham dự").click();
+    await rsvp.getByText("Cô dâu", { exact: true }).click();
+    let response: Record<string, unknown> | undefined;
+    await page.route("**/api/rsvp", (route) => {
+      response = route.request().postDataJSON();
+      return route.fulfill({ status: 410, json: { error: "Đã hết hạn phản hồi." } });
+    });
+    await rsvp.locator('button[type="submit"]').click();
+    await expect(rsvp.getByRole("status")).toContainText("Đã hết hạn");
+    await expect(rsvp.locator(".dml-confirm-heart")).toHaveCount(0);
+    expect(response).toMatchObject({ slug, attending: false, attendeeCount: 0, guestSide: "bride", publicationId });
+    await expect(rsvp.locator('button[type="submit"]')).toBeEnabled();
+    await page.unroute("**/api/rsvp");
+    await page.route("**/api/rsvp", (route) => route.fulfill({ json: { ok: true } }));
+    await rsvp.locator('button[type="submit"]').click();
+    await expect(rsvp.getByRole("status")).toContainText("Cảm ơn");
+    await expect(rsvp.locator(".dml-confirm-heart")).toBeVisible();
+    await expect(rsvp.locator('button[type="submit"]')).toBeDisabled();
+    await page.unroute("**/api/rsvp");
+  });
+
   test("published wishes start after opening, loop without duplicates, and remain visible while scrolling", async ({ page }) => {
     const slug = "hy-su-premium-cycle";
     entries.set(slug, [

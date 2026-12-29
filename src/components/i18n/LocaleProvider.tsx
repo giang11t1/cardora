@@ -51,6 +51,9 @@ export function ApplicationLocaleProvider({ children }: { children: ReactNode })
   useEffect(() => {
     document.documentElement.lang = locale;
     const synchronize = (frame: HTMLIFrameElement) => {
+      const source = frame.getAttribute("src");
+      if (source && new URL(source, window.location.href).origin !== window.location.origin) return;
+      if (frame.hasAttribute("sandbox") && !frame.sandbox.contains("allow-same-origin")) return;
       if (frame.contentDocument) frame.contentWindow?.dispatchEvent(new Event(eventName));
     };
     document.querySelectorAll("iframe").forEach(synchronize);

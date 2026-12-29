@@ -1,5 +1,7 @@
 import { createServer, type Server } from "node:http";
 import { expect, test } from "@playwright/test";
+import { musicLibrary, templateDefaultMusic } from "../src/config/music-library";
+import { activeCount, advancing, mockManagedMusic, observeAudio } from "./wedding-music-fixture";
 
 const mockUrl = "http://127.0.0.1:3197";
 const owner = "11111111-1111-4111-8111-111111111111";
@@ -103,6 +105,82 @@ test.describe("manual account invitation save", () => {
     const savedPhoto = reopened.locator('[data-invitation-image-id="moonlit-atmosphere"] img');
     await expect(savedPhoto).toHaveAttribute("src", /^blob:/);
     await expect.poll(() => savedPhoto.evaluate((node) => node.style.getPropertyPriority("width"))).toBe("important");
+  });
+
+  test("The Dear My Love music survives account save, cloud reopening and published rendering", async ({ page, context }) => {
+    const id = templateDefaultMusic["the-dear-my-love"];
+    await mockManagedMusic(page, [id], [{ ...musicLibrary.find((track) => track.id === "demo:ngay-chung-doi")!, id }]);
+    await page.addInitScript(observeAudio);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.goto("/editor/the-dear-my-love");
+    await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();
+    await advancing(page);
+    const audio = await page.evaluateHandle(() => window.musicTestAudio!.find((audio) => !audio.paused)!);
+    await audio.evaluate((audio) => { audio.currentTime = 8; });
+    await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
+    await expect(page.locator(".editor-save-hint")).toHaveText("Đã lưu vào tài khoản");
+    expect(await audio.evaluate((audio) => audio.paused)).toBe(false);
+    expect(await audio.evaluate((audio) => audio.currentTime)).toBeGreaterThanOrEqual(8);
+    expect(rows[0].theme_configuration).toMatchObject({ music: { enabled: true, trackId: id } });
+    await audio.dispose();
+    await page.goto(`/editor/cloud/${rows[0].id}`);
+    await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();
+    await advancing(page);
+    expect(await page.evaluate(() => window.musicTestAudio!.filter((audio) => !audio.paused).length)).toBe(1);
+    published = { slug: "saved-music-rendering", template_id: rows[0].template_id, snapshot: {
+      version: 1, title: rows[0].title, content: rows[0].content, theme_configuration: rows[0].theme_configuration,
+    } };
+    await context.clearCookies();
+    await page.goto("/w/saved-music-rendering");
+    await page.getByRole("button", { name: "Mở thiệp cưới", exact: true }).click();
+    await advancing(page);
+    expect(await activeCount(page)).toBe(1);
+    await expect(page.locator(".wedding-music-toggle")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  test("The Dear My Love maps save explicitly, reopen from the account and render in published invitations", async ({ page, context }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.route("https://maps.google.com/maps?**", (route) => route.fulfill({ contentType: "text/html", body: "<title>Map fixture</title>" }));
+    await page.goto("/editor/the-dear-my-love");
+    const navigation = page.getByRole("navigation", { name: "Công cụ thiết kế" });
+    await navigation.getByRole("button", { name: "Thông tin", exact: true }).click();
+    const events = page.locator(".editor-app:visible .module-event-editor");
+    const first = "https://www.google.com/maps?q=10.77,106.69&g_st=ic";
+    const second = "https://www.google.com/maps/place/Second+Garden";
+    for (const [index, url] of [first, second].entries()) {
+      await events.nth(index).getByLabel("Liên kết Google Maps").fill(url);
+      await events.nth(index).getByRole("button", { name: "Cập nhật bản đồ", exact: true }).click();
+      await expect(events.nth(index).getByRole("status")).toHaveText("Đã cập nhật bản đồ");
+    }
+    expect(rows).toHaveLength(0);
+    await page.getByRole("button", { name: "Lưu bản nháp", exact: true }).click();
+    await expect(page.locator(".editor-save-hint")).toHaveText("Đã lưu vào tài khoản");
+    expect(rows).toHaveLength(1);
+    expect(rows[0].theme_configuration).toMatchObject({
+      weddingEvents: [
+        expect.objectContaining({ mapsUrl: first, resolvedMapsUrl: new URL(first).href, embedUrl: "https://maps.google.com/maps?q=10.77%2C106.69&output=embed" }),
+        expect.objectContaining({ mapsUrl: second, resolvedMapsUrl: second, embedUrl: "https://maps.google.com/maps?q=Second+Garden&output=embed" }),
+        expect.anything(),
+      ],
+    });
+    await page.goto(`/editor/cloud/${rows[0].id}`);
+    const preview = page.frameLocator('iframe[title="Xem trước hiệu ứng thiệp đang chỉnh sửa"]');
+    await preview.locator(".venue-event").first().scrollIntoViewIfNeeded();
+    await expect(preview.locator(".venue-event").first().locator("iframe")).toHaveAttribute("src", "https://maps.google.com/maps?q=10.77%2C106.69&output=embed");
+    // Supply the saved snapshot through the public-read fixture, without invoking publication or payment.
+    published = { slug: "saved-map-rendering", template_id: rows[0].template_id, snapshot: {
+      version: 1, title: rows[0].title, content: rows[0].content, theme_configuration: rows[0].theme_configuration,
+    } };
+    await context.clearCookies();
+    await page.goto("/w/saved-map-rendering");
+    await page.getByRole("button", { name: "Mở thiệp cưới", exact: true }).click();
+    const venues = page.locator(".venue-event");
+    await venues.first().scrollIntoViewIfNeeded();
+    await expect(venues.first().locator("iframe")).toHaveAttribute("src", "https://maps.google.com/maps?q=10.77%2C106.69&output=embed");
+    await expect(venues.first().getByRole("link", { name: "Chỉ đường Google Maps" })).toHaveAttribute("href", new URL(first).href);
+    await venues.nth(1).scrollIntoViewIfNeeded();
+    await expect(venues.nth(1).locator("iframe")).toHaveAttribute("src", "https://maps.google.com/maps?q=Second+Garden&output=embed");
+    await expect(venues.nth(1).getByRole("link", { name: "Chỉ đường Google Maps" })).toHaveAttribute("href", second);
   });
 
   test("Moonlit closing image and crop survive explicit save and reopening", async ({ page }) => {

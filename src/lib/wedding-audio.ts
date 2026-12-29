@@ -37,6 +37,18 @@ export async function loadPublicMusicLibrary(): Promise<MusicTrack[]> {
   if (!parsed.success) throw new Error("Dữ liệu thư viện nhạc không hợp lệ.");
   return parsed.data;
 }
+let playbackLibrary: Promise<MusicTrack[]> | null = null;
+let resolvedPlaybackLibrary: MusicTrack[] = [];
+export function preloadMusicLibrary() {
+  if (typeof window === "undefined") return loadPublicMusicLibrary();
+  return playbackLibrary ??= loadPublicMusicLibrary().then((tracks) => {
+    resolvedPlaybackLibrary = tracks;
+    return tracks;
+  }).catch((error: unknown) => {
+    playbackLibrary = null;
+    throw error;
+  });
+}
 const DATABASE = "hy-wedding-audio";
 const TIMEOUT = 15_000;
 const formats: Record<string, { type: string; mimes: string[] }> = {
@@ -165,6 +177,8 @@ async function databaseOperation<T>(
 }
 
 function announceLibraryChange(id: string) {
+  playbackLibrary = null;
+  resolvedPlaybackLibrary = [];
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent(MUSIC_LIBRARY_EVENT, { detail: id }));
   if (typeof BroadcastChannel !== "undefined") {
@@ -177,18 +191,24 @@ function announceLibraryChange(id: string) {
 }
 
 /** Replacements/deletions invalidate Blob URLs in same-origin preview frames too. */
-export function subscribeMusicLibrary(listener: () => void): () => void {
+export function subscribeMusicLibrary(listener: (id?: string) => void): () => void {
   if (typeof window === "undefined") return () => undefined;
-  window.addEventListener(MUSIC_LIBRARY_EVENT, listener);
+  const changed = (event: Event | MessageEvent) => {
+    playbackLibrary = null;
+    resolvedPlaybackLibrary = [];
+    const id: unknown = event instanceof CustomEvent ? event.detail : "data" in event ? event.data : undefined;
+    listener(typeof id === "string" ? id : undefined);
+  };
+  window.addEventListener(MUSIC_LIBRARY_EVENT, changed);
   let channel: BroadcastChannel | undefined;
   try {
     if (typeof BroadcastChannel !== "undefined") {
       channel = new BroadcastChannel(MUSIC_LIBRARY_EVENT);
-      channel.onmessage = listener;
+      channel.onmessage = changed;
     }
   } catch { /* Storage remains usable without cross-frame notifications. */ }
   return () => {
-    window.removeEventListener(MUSIC_LIBRARY_EVENT, listener);
+    window.removeEventListener(MUSIC_LIBRARY_EVENT, changed);
     channel?.close();
   };
 }
@@ -247,7 +267,9 @@ export const localMusicRepository = {
   },
 };
 
-export async function resolveMusicTrack(id: string, published = false): Promise<{ track: MusicTrack; blob?: Blob }> {
+export function resolveImmediateMusicTrack(id: string, published = false): { track: MusicTrack; blob?: Blob } | null {
+  const managed = resolvedPlaybackLibrary.find((track) => track.id === id);
+  if (managed) return { track: managed };
   const bundled = bundledMusicTracks.find((track) => track.id === id);
   if (bundled) return { track: bundled };
   const publicAsset = isPublicInvitationAssetUrl(id) && /\.(?:mp3|wav|ogg|m4a)$/.test(id);
@@ -255,8 +277,14 @@ export async function resolveMusicTrack(id: string, published = false): Promise<
   const signedAsset = signedUrl && !signedUrl.username && !signedUrl.password && !signedUrl.hash &&
     /\.(?:mp3|wav|ogg|m4a)$/.test(signedUrl.pathname);
   if (publicAsset || signedAsset) return { track: { id, title: "Nhạc thiệp cưới", artist: "", category: "Romantic Piano", availablePlans: [], audioUrl: id, duration: 0, coverImage: null, license: "", attribution: "", publication: "user-authorized" } };
+  return null;
+}
+
+export async function resolveMusicTrack(id: string, published = false): Promise<{ track: MusicTrack; blob?: Blob }> {
+  const immediate = resolveImmediateMusicTrack(id, published);
+  if (immediate) return immediate;
   if (/^(?:demo:[a-z0-9-]+|library:[0-9a-f-]{36})$/.test(id)) {
-    const active = (await loadPublicMusicLibrary()).find((track) => track.id === id);
+    const active = (await preloadMusicLibrary()).find((track) => track.id === id);
     if (active) return { track: active };
     const curated = musicLibrary.find((track) => track.id === id);
     if (!published && process.env.NODE_ENV === "development" && curated?.publication === "demo-only") return { track: curated };

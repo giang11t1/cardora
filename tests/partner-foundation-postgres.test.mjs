@@ -54,7 +54,7 @@ before(() => {
       grant all on storage.objects to authenticated,service_role;`);
     const migrationDir = new URL("../supabase/migrations/", import.meta.url);
     for (const file of readdirSync(migrationDir).filter((name) => name.endsWith(".sql")).sort()) {
-      if (["20270104100000_partner_immediate_withdrawals.sql","20270105100000_explicit_invitation_drafts.sql","20270106100000_admin_withdrawal_receipts.sql"].includes(file)) continue;
+      if (["20270104100000_partner_immediate_withdrawals.sql","20270105100000_explicit_invitation_drafts.sql","20270106100000_admin_withdrawal_receipts.sql","20270107100000_partner_reunion_customers.sql"].includes(file)) continue;
       if (file === "20261226100000_partner_foundation.sql") policySnapshot = snapshot();
       sql(readFileSync(new URL(file, migrationDir), "utf8"));
     }
@@ -728,4 +728,40 @@ test("receipt migration protects legacy payouts and atomically confirms private 
   const another=`${request}/${randomUUID()}.png`;
   sql(`insert into storage.objects(bucket_id,name) values('partner-payout-receipts','${another}')`);
   assert.throws(()=>sql(`set role service_role; select public.confirm_partner_payout_receipt('${request}','${another}','${admin}',null,false,true)`),/Only processing/);
+});
+
+test("reunion customers and partner drafts preserve wedding compatibility and isolation", () => {
+  const seller = randomUUID(), outsider = randomUUID(), wedding = randomUUID(), reunion = randomUUID();
+  const invitation = randomUUID(), weddingInvitation = randomUUID();
+  sql(`insert into auth.users(id) values ('${seller}'),('${outsider}')`);
+  const partner = asUser(seller, register("Reunion compatibility fixture"));
+  const other = asUser(outsider, register("Other reunion fixture"));
+  asUser(admin, review(partner, "approve"));
+  asUser(admin, review(other, "approve"));
+  asUser(seller, `select public.save_partner_customer('${partner}','${wedding}','Bride','Groom',null,null,null,'',false,true)`);
+  sql(readFileSync(new URL("../supabase/migrations/20270107100000_partner_reunion_customers.sql", import.meta.url), "utf8"));
+  assert.equal(sql(`select customer_type || '|' || bride_name || '|' || groom_name from public.partner_customers where id='${wedding}'`), "wedding|Bride|Groom");
+  const save = `select public.save_reunion_partner_customer('${partner}','${reunion}','Class committee',null,null,'',false,true)`;
+  asUser(seller, save);
+  asUser(seller, save);
+  assert.equal(sql(`select customer_type || '|' || organizer_name from public.partner_customers where id='${reunion}'`), "reunion|Class committee");
+  assert.throws(() => asUser(outsider, save), /owner required/);
+  assert.throws(() => asUser(outsider, `select public.save_reunion_partner_customer('${other}','${reunion}','Other',null,null,'',false,false)`), /Customer not found/);
+  assert.throws(() => sql(`update public.partner_customers set organizer_name='' where id='${reunion}'`), /check constraint/);
+  assert.throws(() => sql(`update public.partner_customers set bride_name='Fake' where id='${reunion}'`), /check constraint/);
+
+  const reunionContent = JSON.stringify({ version: 1, reunion: { version: 1, organizerName: "untrusted", className: "12A" } });
+  const create = `select public.create_partner_invitation('${partner}','${reunion}','${invitation}','the-reunion','${reunionContent}'::jsonb,'{}'::jsonb)`;
+  assert.equal(asUser(seller, create), invitation);
+  assert.equal(asUser(seller, create), invitation);
+  assert.equal(sql(`select content#>>'{reunion,organizerName}' from public.invitations where id='${invitation}'`), "Class committee");
+  assert.equal(sql(`select explicitly_saved from public.invitations where id='${invitation}'`), "f");
+  assert.throws(() => asUser(seller, `select public.create_partner_invitation('${partner}','${wedding}','${invitation}','the-reunion','${reunionContent}','{}')`), /identity conflict/);
+  assert.throws(() => asUser(seller, `select public.create_partner_invitation('${partner}','${reunion}','${randomUUID()}','hy-su','${reunionContent}','{}')`), /Invalid reunion/);
+  const weddingContent = JSON.stringify({ version: 1, wedding: { id: weddingInvitation, couple: { bride: {}, groom: {} } }, draft: {} });
+  asUser(seller, `select public.create_partner_invitation('${partner}','${wedding}','${weddingInvitation}','hy-su','${weddingContent}','{}')`);
+  assert.equal(sql(`select content#>>'{wedding,couple,bride,name}' from public.invitations where id='${weddingInvitation}'`), "Bride");
+  assert.equal(asUser(outsider, `select count(*) from public.partner_customers where id='${reunion}'`), "0");
+  asUser(admin, review(partner, "suspend"));
+  assert.throws(() => asUser(seller, save), /owner required/);
 });

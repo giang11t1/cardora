@@ -4,6 +4,7 @@ import { savedArtworkSchema } from "./atelier";
 import { invitationImageOverridesSchema } from "./invitation-images";
 import { weddingDataSchema } from "./wedding-drafts";
 import { weddingPresentationSchema } from "./wedding-document";
+import { reunionContentSchema } from "./reunion-content";
 
 export const cloudContentSchema = z.object({
   version: z.literal(1),
@@ -22,6 +23,25 @@ export const cloudRowSchema = z.object({
   updated_at: z.string(),
   draft_revision: z.string().optional(),
 });
+
+// The reunion slug is deliberately kept out of the public catalog until its
+// editor and publication lifecycle are available.
+export const reunionCloudContentSchema = z.object({
+  version: z.literal(1),
+  reunion: reunionContentSchema,
+}).strict();
+
+export const reunionCloudRowSchema = cloudRowSchema.omit({ content: true, template_id: true }).extend({
+  template_id: z.literal("the-reunion"),
+  content: reunionCloudContentSchema,
+});
+
+export const categoryAwareCloudRowSchema = z.union([
+  reunionCloudRowSchema,
+  cloudRowSchema.refine((row) => row.template_id !== "the-reunion", {
+    path: ["template_id"], message: "Template and invitation content do not match.",
+  }),
+]);
 export type CloudContent = z.infer<typeof cloudContentSchema>;
 export type CloudIdentity = { id: string; ownerId: string; updatedAt: string; draftRevision?: string; editorRevision?: string };
 

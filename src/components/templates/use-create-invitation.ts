@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import type { TemplateInfo } from "@/lib/catalog";
 import { createWeddingDraft } from "@/lib/wedding-drafts";
 import { themeHref } from "@/lib/template-themes";
+import { defaultPresentation } from "@/lib/wedding-document";
+import { primeInvitationMusic } from "../wedding/music/shared-playback";
 
 export function useCreateInvitation(template: TemplateInfo, variant: string, onCreated?: () => void) {
   const router = useRouter();
@@ -20,6 +22,7 @@ export function useCreateInvitation(template: TemplateInfo, variant: string, onC
     try {
       const draft = createWeddingDraft(template, window.localStorage, undefined, undefined, variant);
       window.dispatchEvent(new Event("hy-studio-storage"));
+      primeInvitationMusic(`invitation:${draft.id}`, draft.wedding.presentation?.music ?? defaultPresentation(template.slug).music, `/editor/${draft.id}`);
       startTransition(() => {
         router.push(themeHref(`/editor/${draft.id}`, variant));
         onCreated?.();

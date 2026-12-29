@@ -1,35 +1,32 @@
-import { isGoogleMapsUrl } from "./wedding-modules.ts";
+import { extractGoogleMapsUrl, googleMapsDestination, isGoogleMapsUrl, mapMessages } from "./google-maps.ts";
 
-const invalidMessage = "Không xác định được địa điểm từ liên kết. Hãy dùng URL nhúng Google Maps thủ công.";
+export async function resolveGoogleMapsLocation(input: string, fetcher: typeof fetch = fetch) {
+  const mapsUrl = extractGoogleMapsUrl(input);
+  let url = new URL(mapsUrl);
+  const signal = AbortSignal.timeout(6000);
+  if (["maps.app.goo.gl", "goo.gl"].includes(url.hostname)) {
+    for (let redirects = 0; ; redirects++) {
+      let response = await fetcher(url, { method: "HEAD", redirect: "manual", signal, cache: "no-store" });
+      if ([405, 501].includes(response.status)) {
+        await response.body?.cancel();
+        response = await fetcher(url, { method: "GET", redirect: "manual", signal, cache: "no-store" });
+      }
+      const location = response.headers.get("location");
+      await response.body?.cancel();
+      if ([301, 302, 303, 307, 308].includes(response.status)) {
+        if (!location || redirects >= 3) throw new Error(mapMessages.failed);
+        const next = new URL(location, url);
+        if (!isGoogleMapsUrl(next.href)) throw new Error(mapMessages.failed);
+        url = next;
+      } else {
+        if (!response.ok || ["maps.app.goo.gl", "goo.gl"].includes(url.hostname)) throw new Error(mapMessages.failed);
+        break;
+      }
+    }
+  }
+  return { mapsUrl, resolvedMapsUrl: url.href, ...googleMapsDestination(url) };
+}
 
 export async function resolveGoogleMapsLink(input: string, fetcher: typeof fetch = fetch): Promise<string> {
-  if (input.length > 8000 || !isGoogleMapsUrl(input)) throw new Error("Chỉ nhận liên kết HTTPS Google Maps hợp lệ.");
-  let url = new URL(input);
-  const signal = AbortSignal.timeout(6000);
-  for (let redirects = 0; url.hostname === "maps.app.goo.gl"; redirects++) {
-    if (redirects >= 3 || !/^\/[A-Za-z0-9_-]+$/.test(url.pathname)) throw new Error(invalidMessage);
-    const response = await fetcher(url, { method: "HEAD", redirect: "manual", signal, cache: "no-store" });
-    const location = response.headers.get("location");
-    if (response.status < 300 || response.status >= 400 || !location) throw new Error(invalidMessage);
-    const next = new URL(location, url);
-    if (!isGoogleMapsUrl(next.href)) throw new Error("Liên kết chuyển hướng đến địa chỉ không được hỗ trợ.");
-    url = next;
-  }
-  const coordinates = url.href.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
-  let query = "";
-  if (coordinates && Math.abs(Number(coordinates[1])) <= 90 && Math.abs(Number(coordinates[2])) <= 180) {
-    query = `${coordinates[1]},${coordinates[2]}`;
-  } else {
-    const place = url.pathname.match(/^\/maps\/place\/([^/]+)/);
-    if (place) {
-      try { query = decodeURIComponent(place[1]).replace(/\+/g, " ").trim(); } catch { throw new Error(invalidMessage); }
-      if (/^@|^-?\d+(?:\.\d+)?,-?\d+(?:\.\d+)?$/.test(query)) query = "";
-    }
-    if (!query && /^\/maps\/search\/?$/.test(url.pathname)) query = url.searchParams.get("query")?.trim() ?? "";
-  }
-  if (!query || query.length > 500 || /[<>\u0000-\u001f]/.test(query)) throw new Error(invalidMessage);
-  const embed = new URL("https://maps.google.com/maps");
-  embed.searchParams.set("q", query);
-  embed.searchParams.set("output", "embed");
-  return embed.href;
+  return (await resolveGoogleMapsLocation(input, fetcher)).embedUrl;
 }

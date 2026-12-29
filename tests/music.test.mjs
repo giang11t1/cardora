@@ -177,6 +177,7 @@ async function browserFixture() {
   const sources = new Set([
     "/src/lib/wedding-audio.ts",
     "/src/lib/wedding-modules.ts",
+    "/src/lib/google-maps.ts",
     "/src/lib/wedding-slug.ts",
     "/src/config/music-library.ts",
     "/src/components/wedding/music/playback.ts",

@@ -21,11 +21,12 @@ export function WeddingEditor({ template, initialWedding, storageId, liveDraft, 
   const presentation = useDemoStorage(presentationKey(storageId ?? template.slug), weddingPresentationSchema, useMemo(() => defaultPresentation(template.slug), [template.slug]));
   const wedding = initialWedding ?? weddingForTemplate(template);
   const resolved = resolveWeddingDocument(wedding, presentation.value, template.slug);
-  const saveEvents = (next: WeddingDocument) => {
+  const saveEvents = (next: WeddingDocument, preservePreviewScroll = false) => {
     if (!presentation.save(next)) return false;
     const eventsChanged = JSON.stringify(next.weddingEvents) !== JSON.stringify(resolved.weddingEvents);
     const event = next.weddingEvents?.find((item) => JSON.stringify(item) !== JSON.stringify(resolved.weddingEvents.find((old) => old.id === item.id)));
     onNavigate?.(eventsChanged ? "events" : "countdown", {
+      scroll: !preservePreviewScroll,
       after: { presentation: JSON.stringify(weddingPresentationSchema.parse(next)) },
       ...(eventsChanged ? { eventId: event?.id } : { selector: "#wedding-calendar" }),
     });

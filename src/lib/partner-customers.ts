@@ -1,10 +1,23 @@
 import { z } from "zod";
-export const partnerCustomerSchema = z.object({
-  id: z.string().uuid(), partner_id: z.string().uuid(), bride_name: z.string(), groom_name: z.string(),
+const partnerCustomerBaseSchema = z.object({
+  id: z.string().uuid(), partner_id: z.string().uuid(),
   phone: z.string().nullable(), email: z.string().nullable(), wedding_date: z.string().nullable(),
   notes: z.string(), archived: z.boolean(), created_at: z.string(), updated_at: z.string(),
 });
+export const partnerCustomerSchema = z.union([
+  partnerCustomerBaseSchema.extend({
+    customer_type: z.literal("wedding").default("wedding"), bride_name: z.string(), groom_name: z.string(),
+    organizer_name: z.null().optional(),
+  }),
+  partnerCustomerBaseSchema.extend({
+    customer_type: z.literal("reunion"), bride_name: z.null(), groom_name: z.null(),
+    organizer_name: z.string().trim().min(1).max(150), wedding_date: z.null(),
+  }),
+]);
 export type PartnerCustomer = z.infer<typeof partnerCustomerSchema>;
+export function partnerCustomerName(customer: PartnerCustomer) {
+  return customer.customer_type === "reunion" ? customer.organizer_name : `${customer.bride_name} & ${customer.groom_name}`;
+}
 export const partnerReferredCustomerSchema = z.object({
   id: z.string().regex(/^[a-f0-9]{32}$/),
   attributedAt: z.string().datetime({ offset: true }).nullable(),
@@ -39,13 +52,22 @@ export const partnerInvitationLinkSchema = z.object({
   invitation_id: z.string().uuid(), partner_id: z.string().uuid(), customer_id: z.string().uuid(), created_at: z.string(),
 });
 export type PartnerInvitationLink = z.infer<typeof partnerInvitationLinkSchema>;
-export const partnerCustomerRequestSchema = z.object({
-  id: z.string().uuid(), brideName: z.string().trim().min(1).max(100), groomName: z.string().trim().min(1).max(100),
+const partnerCustomerRequestBaseSchema = z.object({
+  id: z.string().uuid(),
   phone: z.string().trim().refine((value) => !value || /^[+0-9 ().-]{6,32}$/.test(value)),
   email: z.union([z.literal(""), z.string().trim().email().max(254)]),
-  weddingDate: z.union([z.literal(""), z.iso.date()]), notes: z.string().max(2000),
-  archived: z.boolean(), create: z.boolean(),
-}).strict();
+  notes: z.string().max(2000), archived: z.boolean(), create: z.boolean(),
+});
+export const partnerCustomerRequestSchema = z.union([
+  partnerCustomerRequestBaseSchema.extend({
+    customerType: z.literal("wedding").default("wedding"),
+    brideName: z.string().trim().min(1).max(100), groomName: z.string().trim().min(1).max(100),
+    weddingDate: z.union([z.literal(""), z.iso.date()]),
+  }).strict(),
+  partnerCustomerRequestBaseSchema.extend({
+    customerType: z.literal("reunion"), organizerName: z.string().trim().min(1).max(150),
+  }).strict(),
+]);
 export const partnerInvitationRequestSchema = z.object({
   customerId: z.string().uuid(), invitationId: z.string().uuid(), template: z.string().min(1).max(100),
 }).strict();

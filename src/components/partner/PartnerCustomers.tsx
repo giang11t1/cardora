@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { z } from "zod";
 import { CalendarDays, Check, FileHeart, Pencil, Phone, Plus, Search, Share2, UserRound, Users, X } from "lucide-react";
 import { templates } from "@/lib/catalog";
-import { partnerCustomerSchema, partnerInvitationLinkSchema, partnerCustomerRequestSchema, partnerInventorySchema, type PartnerCustomer } from "@/lib/partner-customers";
+import { partnerCustomerSchema, partnerCustomerName, partnerInvitationLinkSchema, partnerCustomerRequestSchema, partnerInventorySchema, type PartnerCustomer } from "@/lib/partner-customers";
 import { useAppLocale } from "@/components/i18n/LocaleProvider";
 import { InvitationDashboard } from "@/components/invitations/InvitationDashboard";
 import { formatPartnerMoney } from "./PartnerCommissions";
@@ -44,6 +44,7 @@ export function PartnerCustomers({ invitations = false, ownerId, newCustomerRequ
   const [archived, setArchived] = useState(false);
   const [source, setSource] = useState<"all" | "direct" | "referral">("all");
   const [editing, setEditing] = useState<PartnerCustomer | "new" | null>(null);
+  const [customerType, setCustomerType] = useState<"wedding" | "reunion">("wedding");
   const [creating, setCreating] = useState<PartnerCustomer | null>(null);
   const [template, setTemplate] = useState(templates[0].slug);
   const [busy, setBusy] = useState(false);
@@ -84,7 +85,7 @@ export function PartnerCustomers({ invitations = false, ownerId, newCustomerRequ
   }, [load]);
   useEffect(() => {
     if (!newCustomerRequest) return;
-    const timer = setTimeout(() => { operationId.current = null; setError(""); setEditing("new"); }, 0);
+    const timer = setTimeout(() => { operationId.current = null; setError(""); setCustomerType("wedding"); setEditing("new"); }, 0);
     return () => clearTimeout(timer);
   }, [newCustomerRequest]);
   useEffect(() => {
@@ -94,16 +95,20 @@ export function PartnerCustomers({ invitations = false, ownerId, newCustomerRequ
   }, [notice]);
   useEffect(() => {
     if (invitations || !newCustomer) return;
-    const timer = setTimeout(() => { setSource("direct"); setEditing("new"); }, 0);
+    const timer = setTimeout(() => { setSource("direct"); setCustomerType("wedding"); setEditing("new"); }, 0);
     return () => clearTimeout(timer);
   }, [invitations, newCustomer]);
   async function save(customer: PartnerCustomer | null, form?: FormData) {
     if (inFlight.current) return;
     if (!operationId.current) operationId.current = crypto.randomUUID();
+    const type = customer?.customer_type ?? customerType;
     const parsed = partnerCustomerRequestSchema.safeParse({
-      id: customer?.id ?? operationId.current, brideName: form?.get("brideName") ?? customer?.bride_name,
-      groomName: form?.get("groomName") ?? customer?.groom_name, phone: form?.get("phone") ?? customer?.phone ?? "",
-      email: form?.get("email") ?? customer?.email ?? "", weddingDate: form?.get("weddingDate") ?? customer?.wedding_date ?? "",
+      id: customer?.id ?? operationId.current, customerType: type,
+      ...(type === "reunion" ? { organizerName: form?.get("organizerName") ?? (customer?.customer_type === "reunion" ? customer.organizer_name : "") }
+        : { brideName: form?.get("brideName") ?? customer?.bride_name, groomName: form?.get("groomName") ?? customer?.groom_name,
+          weddingDate: form?.get("weddingDate") ?? customer?.wedding_date ?? "" }),
+      phone: form?.get("phone") ?? customer?.phone ?? "",
+      email: form?.get("email") ?? customer?.email ?? "",
       notes: form?.get("notes") ?? customer?.notes ?? "", archived: customer?.archived ?? false, create: !customer,
     });
     if (!parsed.success) { setError("Kiểm tra thông tin khách hàng."); return; }
@@ -140,7 +145,7 @@ export function PartnerCustomers({ invitations = false, ownerId, newCustomerRequ
       customerId: requestedCustomer ?? "", inventory: data }} />
   </section>;
   const customer = editing && editing !== "new" ? editing : null;
-  const visible = data.customers.filter((item) => item.archived === archived && [item.bride_name, item.groom_name, item.phone ?? ""]
+  const visible = data.customers.filter((item) => item.archived === archived && [partnerCustomerName(item), item.phone ?? ""]
     .some((value) => value.toLocaleLowerCase("vi").includes(search.trim().toLocaleLowerCase("vi"))));
   const referrals = data.referrals.filter((item) => !archived && item.id.toLowerCase().includes(search.trim().toLowerCase()));
   const date = (value: string) => new Intl.DateTimeFormat(locale === "en" ? "en-GB" : "vi-VN", { dateStyle: "medium", timeZone: "UTC" }).format(new Date(value));
@@ -166,19 +171,20 @@ export function PartnerCustomers({ invitations = false, ownerId, newCustomerRequ
     {((source === "referral" || !visible.length) && (source === "direct" || !referrals.length)) && <div className="partner-empty-state"><Users size={28} aria-hidden="true" /><h2>{t("Chưa có khách hàng phù hợp.")}</h2><p>{t("Thêm khách hàng hoặc điều chỉnh bộ lọc để bắt đầu.")}</p></div>}
     <div className="partner-customer-list partner-customer-grid">
       {source !== "referral" && visible.map((item) => <article key={item.id}>
-        <div className="partner-customer-card-heading"><span className="partner-section-icon"><UserRound size={20} aria-hidden="true" /></span><div><h2>{item.bride_name} &amp; {item.groom_name}</h2><span>{t("Khách hàng trực tiếp")}</span></div>
+        <div className="partner-customer-card-heading"><span className="partner-section-icon"><UserRound size={20} aria-hidden="true" /></span><div><h2>{partnerCustomerName(item)}</h2><span>{t("Khách hàng trực tiếp")}</span></div>
           <button type="button" className="partner-customer-edit" disabled={busy} title={t("Sửa khách hàng")}
-            aria-label={`${t("Sửa khách hàng")}: ${item.bride_name} & ${item.groom_name}`}
+            aria-label={`${t("Sửa khách hàng")}: ${partnerCustomerName(item)}`}
             onClick={() => { operationId.current = null; setError(""); setEditing(item); }}><Pencil size={18} aria-hidden="true" /></button>
         </div>
         <div className="partner-customer-details">
           <p><Phone size={16} aria-hidden="true" /><span>{item.phone || t("Chưa có số điện thoại")}</span></p>
-          <p><CalendarDays size={16} aria-hidden="true" /><span>{item.wedding_date ? date(item.wedding_date) : t("Chưa có ngày cưới")}</span></p>
+          {item.customer_type === "wedding" && <p><CalendarDays size={16} aria-hidden="true" /><span>{item.wedding_date ? date(item.wedding_date) : t("Chưa có ngày cưới")}</span></p>}
           <p><FileHeart size={16} aria-hidden="true" /><span>{t("Số thiệp")}: {data.customerInvitationCounts[item.id] ?? 0}</span></p>
         </div>
         <div className="partner-customer-actions">
           <Link href={`/partner/invitations?customer=${item.id}`}>{t("Xem thiệp")} ({data.customerInvitationCounts[item.id] ?? 0})</Link>
-          {!item.archived && <button type="button" disabled={busy} onClick={() => { invitationId.current = null; setTemplate(templates[0].slug); setError(""); setCreating(item); }}><Plus size={16} aria-hidden="true" />{t("Tạo thiệp cho khách hàng")}</button>}
+          {!item.archived && item.customer_type === "wedding" && <button type="button" disabled={busy} onClick={() => { invitationId.current = null; setTemplate(templates[0].slug); setError(""); setCreating(item); }}><Plus size={16} aria-hidden="true" />{t("Tạo thiệp cho khách hàng")}</button>}
+          {!item.archived && item.customer_type === "reunion" && <span>{t("Mẫu thiệp họp lớp chưa khả dụng.")}</span>}
         </div>
       </article>)}
       {source !== "direct" && referrals.map((item) => <article key={item.id}>
@@ -194,11 +200,14 @@ export function PartnerCustomers({ invitations = false, ownerId, newCustomerRequ
     {editing && <CustomerDialog title={t(customer ? "Sửa khách hàng" : "Thêm khách hàng")} busy={busy} onClose={() => { setEditing(null); setError(""); }}>
       <form key={customer?.id ?? "new"} onSubmit={(event) => { event.preventDefault(); void save(customer, new FormData(event.currentTarget)); }}>
         <fieldset disabled={busy} className="partner-customer-fields"><div className="partner-form-grid">
-          <label>{t("Tên cô dâu")}<input name="brideName" required maxLength={100} defaultValue={customer?.bride_name} /></label>
-          <label>{t("Tên chú rể")}<input name="groomName" required maxLength={100} defaultValue={customer?.groom_name} /></label>
+          {!customer && <label>{t("Loại khách hàng")}<select value={customerType} onChange={(event) => setCustomerType(event.target.value === "reunion" ? "reunion" : "wedding")}><option value="wedding">{t("Thiệp cưới")}</option><option value="reunion">{t("Họp lớp")}</option></select></label>}
+          {(customer?.customer_type ?? customerType) === "reunion"
+            ? <label>{t("Người tổ chức hoặc tổ chức")}<input name="organizerName" required maxLength={150} defaultValue={customer?.customer_type === "reunion" ? customer.organizer_name : ""} /></label>
+            : <><label>{t("Tên cô dâu")}<input name="brideName" required maxLength={100} defaultValue={customer?.bride_name ?? ""} /></label>
+              <label>{t("Tên chú rể")}<input name="groomName" required maxLength={100} defaultValue={customer?.groom_name ?? ""} /></label></>}
           <label>{t("Số điện thoại")}<input name="phone" type="tel" maxLength={32} defaultValue={customer?.phone ?? ""} /></label>
           <label>{t("Email liên hệ")}<input name="email" type="email" maxLength={254} defaultValue={customer?.email ?? ""} /></label>
-          <label>{t("Ngày cưới")}<input name="weddingDate" type="date" defaultValue={customer?.wedding_date ?? ""} /></label>
+          {(customer?.customer_type ?? customerType) === "wedding" && <label>{t("Ngày cưới")}<input name="weddingDate" type="date" defaultValue={customer?.wedding_date ?? ""} /></label>}
           <label>{t("Ghi chú")}<textarea name="notes" maxLength={2000} defaultValue={customer?.notes} /></label>
         </div></fieldset>
         {error && <p className="partner-error" role="alert">{t(error)}</p>}
@@ -207,7 +216,7 @@ export function PartnerCustomers({ invitations = false, ownerId, newCustomerRequ
     </CustomerDialog>}
     {creating && <CustomerDialog title={t("Chọn mẫu thiệp")} busy={busy} onClose={() => { setCreating(null); setError(""); }}>
       <form onSubmit={createInvitation}>
-        <div className="partner-template-customer"><strong>{creating.bride_name} &amp; {creating.groom_name}</strong>
+        <div className="partner-template-customer"><strong>{partnerCustomerName(creating)}</strong>
           {creating.phone && <span><Phone size={15} aria-hidden="true" />{creating.phone}</span>}
           {creating.wedding_date && <span><CalendarDays size={15} aria-hidden="true" />{date(creating.wedding_date)}</span>}
         </div>

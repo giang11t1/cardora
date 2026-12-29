@@ -76,6 +76,27 @@ test("all existing templates produce valid cloud editor content with customer na
     assert.equal(JSON.stringify(template), JSON.stringify(original));
   }
 });
+test("category-aware cloud rows keep reunion data and reject mismatched content", () => {
+  const cache = new Map();
+  const { categoryAwareCloudRowSchema } = load("src/lib/cloud-invitation.ts", {}, cache);
+  const { defaultReunionContent } = load("src/lib/reunion-content.ts", {}, cache);
+  const { defaultPresentation } = load("src/lib/wedding-document.ts", {}, cache);
+  const reunion = defaultReunionContent();
+  const row = { id: invitationId, owner_id: id, template_id: "the-reunion", title: "Lớp 12A",
+    updated_at: "2026-12-29T00:00:00Z", content: { version: 1, reunion },
+    theme_configuration: defaultPresentation("hy-su") };
+  const result = categoryAwareCloudRowSchema.parse(JSON.parse(JSON.stringify(row)));
+  assert.equal(JSON.stringify(result.content.reunion), JSON.stringify(reunion));
+  assert.equal(categoryAwareCloudRowSchema.safeParse({ ...row, template_id: "hy-su" }).success, false);
+  assert.equal(categoryAwareCloudRowSchema.safeParse({ ...row, content: {
+    ...row.content, reunion: { ...reunion, futureField: "not yet supported" },
+  } }).success, false);
+  const { createPartnerInvitationContent } = load("src/lib/partner-invitation-content.ts", {}, cache);
+  const wedding = createPartnerInvitationContent("hy-su", invitationId, customer);
+  const weddingRow = { ...row, template_id: "hy-su", content: wedding.content, theme_configuration: wedding.theme };
+  assert.equal(categoryAwareCloudRowSchema.safeParse(weddingRow).success, true);
+  assert.equal(categoryAwareCloudRowSchema.safeParse({ ...weddingRow, template_id: "the-reunion" }).success, false);
+});
 test("inventory rejects leaked private fields, duplicate identifiers and inconsistent totals",async()=>{
   const {partnerInventorySchema}=load("src/lib/partner-customers.ts");
   const inventory={counts:{customers:1,invitations:1,directCustomers:0,referredCustomers:1,
@@ -123,6 +144,25 @@ test("customer requests validate fields, reject privilege injection and keep ret
     assert.equal(denied.calls.length, 0);
   }
   assert.equal((await api("customers", { rpcError: { code: "42501" } }).route.POST(request("customers", input))).status, 403);
+});
+test("reunion customers use organizer identity and cannot create wedding invitations", async () => {
+  const reunion = { ...customer, customer_type: "reunion", bride_name: null, groom_name: null,
+    wedding_date: null, organizer_name: "Ban liên lạc" };
+  const body = { id: customerId, customerType: "reunion", organizerName: "Ban liên lạc",
+    phone: "", email: "", notes: "", archived: false, create: true };
+  const h = api("customers", { result: reunion });
+  assert.equal((await h.route.POST(request("customers", body))).status, 200);
+  assert.equal(h.calls[0].name, "save_reunion_partner_customer");
+  assert.equal(h.calls[0].args.p_organizer, "Ban liên lạc");
+  for (const invalid of [{ ...body, organizerName: "" }, { ...body, brideName: "unexpected" }]) {
+    assert.equal((await h.route.POST(request("customers", invalid))).status, 400);
+  }
+  assert.equal((await api("invitations", { customer: reunion }).route.POST(request("invitations", {
+    customerId, invitationId, template: "hy-su",
+  }))).status, 400);
+  const { partnerCustomerName, partnerCustomerSchema } = load("src/lib/partner-customers.ts");
+  assert.equal(partnerCustomerName(partnerCustomerSchema.parse(reunion)), "Ban liên lạc");
+  assert.equal(partnerCustomerName(partnerCustomerSchema.parse(customer)), "Bride Customer & Groom Customer");
 });
 test("customer reads and invitation creation reject unrelated records and inactive access", async () => {
   assert.equal((await api("customers", { rows: [customer] }).route.GET()).status, 503, "links must also validate");

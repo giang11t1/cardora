@@ -47,11 +47,13 @@ export async function POST(request: Request) {
   const access = await authorizePartnerOwner(await serverSupabase());
   if (access.status !== "authorized") return partnerError("Không có quyền quản lý khách hàng.", access.status === "unavailable" ? 503 : access.status === "unauthenticated" ? 401 : 403);
   const d = input.data;
-  const result = await access.client.rpc("save_partner_customer", { p_partner_id: access.partner.id, p_customer_id: d.id,
-    p_bride: d.brideName, p_groom: d.groomName, p_phone: d.phone, p_email: d.email, p_date: d.weddingDate || null,
-    p_notes: d.notes, p_archived: d.archived, p_create: d.create });
+  const common = { p_partner_id: access.partner.id, p_customer_id: d.id, p_phone: d.phone, p_email: d.email,
+    p_notes: d.notes, p_archived: d.archived, p_create: d.create };
+  const result = d.customerType === "reunion"
+    ? await access.client.rpc("save_reunion_partner_customer", { ...common, p_organizer: d.organizerName })
+    : await access.client.rpc("save_partner_customer", { ...common, p_bride: d.brideName, p_groom: d.groomName, p_date: d.weddingDate || null });
   const parsed = partnerCustomerSchema.safeParse(result.data);
-  if (result.error || !parsed.success || parsed.data.partner_id !== access.partner.id) {
+  if (result.error || !parsed.success || parsed.data.partner_id !== access.partner.id || parsed.data.customer_type !== d.customerType) {
     console.error("[partner customers] save failed", result.error?.code);
     return partnerError("Không lưu được khách hàng. Hãy thử lại cùng thao tác.", result.error?.code === "42501" ? 403 : 503);
   }

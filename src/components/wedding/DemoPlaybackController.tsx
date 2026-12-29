@@ -76,7 +76,6 @@ export function DemoPlaybackController({ slug, session, embed, autoPreview = fal
         delete root.dataset.demoEmbed;
         delete root.dataset.cinematic;
         delete root.dataset.demoOpened;
-        if (suspendMusicOnCleanup) window.dispatchEvent(new CustomEvent("hy-demo-music-command", { detail: "suspend" }));
       };
     }
     const receive = (event: MessageEvent) => {
@@ -130,7 +129,6 @@ export function DemoPlaybackController({ slug, session, embed, autoPreview = fal
       cancelAnimationFrame(animation);
       controls.current = null;
       delete root.dataset.demoEmbed;
-      if (suspendMusicOnCleanup) window.dispatchEvent(new CustomEvent("hy-demo-music-command", { detail: "suspend" }));
       delete document.documentElement.dataset.demoOpened;
       window.removeEventListener("message", receive);
       window.removeEventListener("wheel", manual);

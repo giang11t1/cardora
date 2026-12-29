@@ -17,7 +17,7 @@ export function projectPublicWedding(source: Record<string, unknown>, publicId: 
   const couple = pick(source.couple, ["bride", "groom", "headline", "date", "heroImage", "closingMessage"]);
   couple.bride = pick((source.couple as Record<string, unknown> | undefined)?.bride, ["name", "fullName", "introduction", "photo"]);
   couple.groom = pick((source.couple as Record<string, unknown> | undefined)?.groom, ["name", "fullName", "introduction", "photo"]);
-  const events = Array.isArray(source.events) ? source.events.map((event) => pick(event, ["id", "family", "kind", "title", "customText", "date", "timezone", "durationMinutes", "venue", "address", "latitude", "longitude", "mapsUrl", "embedUrl", "image", "description", "visible", "mapVisible"])) : [];
+  const events = Array.isArray(source.events) ? source.events.map((event) => pick(event, ["id", "family", "kind", "title", "customText", "date", "timezone", "durationMinutes", "venue", "address", "latitude", "longitude", "mapsUrl", "resolvedMapsUrl", "embedUrl", "image", "description", "visible", "mapVisible"])) : [];
   const loveStory = Array.isArray(source.loveStory) ? source.loveStory.map((story) => pick(story, ["id", "date", "title", "description", "image"])) : [];
   const gallery = Array.isArray(source.gallery) ? source.gallery.map((photo) => pick(photo, ["src", "alt"])) : [];
   const giftSource = source.gift && typeof source.gift === "object" ? source.gift as Record<string, unknown> : {};

@@ -1,9 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
-import { musicLibrary } from "../src/config/music-library";
+import { musicLibrary, type MusicTrack } from "../src/config/music-library";
 
-export async function mockManagedMusic(page: Page, ids: string[]) {
-  const tracks = musicLibrary.filter((track) => ids.includes(track.id)).map((track) => ({
+export async function mockManagedMusic(page: Page, ids: string[], additional: MusicTrack[] = []) {
+  const tracks = [...musicLibrary, ...additional].filter((track) => ids.includes(track.id)).map((track) => ({
     ...track, publication: "allowed", audioUrl: `/api/music-library/audio?id=${encodeURIComponent(track.id)}`,
   }));
   await page.route("**/api/music-library", (route) => route.fulfill({ json: tracks }));

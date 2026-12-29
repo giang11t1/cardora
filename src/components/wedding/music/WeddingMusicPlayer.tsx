@@ -6,12 +6,14 @@ import { subscribeMusicLibrary, type WeddingMusicSettings } from "../../../lib/w
 import { MusicPlayback, musicRouteEligible, musicSessions, publishMusicRoute, type MusicSession, type PlaybackState } from "./playback.ts";
 import "./music.css";
 import { useInvitationLocale } from "@/components/i18n/LocaleProvider";
+import { acquireMusicPlayback, invitationMusicKey, observeMusicPlayers } from "./shared-playback";
 
 export interface WeddingMusicPlayerProps { settings: WeddingMusicSettings; openingLocked?: boolean; published?: boolean; demo?: boolean }
 
 export function MusicRouteLifecycle() {
   const pathname = usePathname();
   const search = useSearchParams().toString();
+  useEffect(() => { if (window === window.top) return observeMusicPlayers(); }, []);
   useLayoutEffect(() => {
     publishMusicRoute();
     if (window === window.top) window.dispatchEvent(new Event("hy-invitation-route-change"));
@@ -52,27 +54,37 @@ export function WeddingMusicPlayer({ settings, openingLocked = false, published 
     }
   };
   const commandToggle = useEffectEvent(() => toggle());
-  const recover = useEffectEvent((interaction = false) => {
-    if (!locked.current && eligible && !pausedByGuest.current && musicRouteEligible(route.current, draft.current) && settings.volume > 0 && document.visibilityState === "visible") void engine.current?.resume(interaction && demo);
+  const interaction = useEffectEvent((event: Event) => {
+    const playback = engine.current;
+    if (!playback || !event.isTrusted || pausedByGuest.current || locked.current ||
+      (event.target instanceof Element && event.target.closest(".wedding-music-toggle"))) return;
+    if (playback.recoveryPending) void playback.resume();
+    else if (!playback.session.intended && settings.start !== "manual") attempt();
   });
   const opening = useEffectEvent(() => {
     if (demo && openingRequested.current) return;
     locked.current = false;
     openingRequested.current = !published || settings.start !== "manual";
-    if (openingRequested.current && !pausedByGuest.current && stateRef.current.track) attempt(true);
+    if (openingRequested.current && !pausedByGuest.current) attempt(true);
+  });
+  const libraryChanged = useEffectEvent((id?: string) => {
+    if (!id || id === settings.trackId) {
+      engine.current?.stop();
+      setRevision((value) => value + 1);
+    }
   });
   useEffect(() => {
     const url = new URL(window.location.href);
     draft.current = url.searchParams.get("draft");
     const slug = url.pathname.split("/").pop();
     const quickPreview = window !== window.top && url.searchParams.get("quickPreview") === "true";
-    route.current = quickPreview ? window.top!.location.pathname : window === window.top ? url.pathname
+    route.current = window !== window.top && url.searchParams.get("editorPreview") === "true" ? window.top!.location.pathname : quickPreview ? window.top!.location.pathname : window === window.top ? url.pathname
       : url.searchParams.get("editorPreview") === "true" ? `/editor/${url.searchParams.get("draft") ?? slug}` : `/templates/${slug}`;
-    sessionKey.current = quickPreview ? `quick-preview:${url.searchParams.get("previewSession")}` : `${url.pathname}:${url.searchParams.get("draft") ?? ""}`;
+    sessionKey.current = invitationMusicKey();
     sessions.current = musicSessions();
     const saved = sessions.current.get(sessionKey.current);
     pausedByGuest.current = saved?.disabled ?? false;
-    const playback = new MusicPlayback((next) => {
+    const shared = acquireMusicPlayback(sessionKey.current, { notify: (next) => {
       stateRef.current = next;
       setState(next);
       const current = engine.current?.session;
@@ -80,7 +92,8 @@ export function WeddingMusicPlayer({ settings, openingLocked = false, published 
         ...current, disabled: sessions.current.get(sessionKey.current)?.disabled ?? pausedByGuest.current,
       });
       window.dispatchEvent(new CustomEvent("hy-demo-music-state", { detail: next.playing }));
-    }, () => !locked.current && musicRouteEligible(route.current, draft.current) && !sessions.current?.get(sessionKey.current)?.disabled, published, demo);
+    }, eligible: () => !locked.current && musicRouteEligible(route.current, draft.current) && !sessions.current?.get(sessionKey.current)?.disabled }, published);
+    const playback = shared.playback;
     engine.current = playback;
     const listener = (event: Event) => {
       const detail: unknown = (event as CustomEvent<unknown>).detail;
@@ -93,40 +106,20 @@ export function WeddingMusicPlayer({ settings, openingLocked = false, published 
       if (detail === "toggle" && musicRouteEligible(route.current, draft.current)) commandToggle();
       if (detail === "opening") opening();
     };
-    const suspend = () => playback.suspend();
-    const visibility = () => { if (document.hidden) suspend(); else recover(); };
-    const foreground = () => recover();
-    const interaction = (event: Event) => {
-      if (!event.isTrusted || !playback.recoveryPending) return;
-      if (event.target instanceof Element && event.target.closest(".wedding-music-toggle")) return;
-      recover(true);
-    };
-    const stop = () => playback.stop();
-    const unsubscribe = subscribeMusicLibrary(() => { stop(); setRevision((value) => value + 1); });
+    const unsubscribe = subscribeMusicLibrary(libraryChanged);
     window.addEventListener("hy-demo-music-command", listener);
-    window.addEventListener("pagehide", suspend);
-    window.addEventListener("pageshow", foreground);
-    window.addEventListener("focus", foreground);
-    document.addEventListener("visibilitychange", visibility);
-    document.addEventListener("freeze", suspend);
-    document.addEventListener("resume", foreground);
-    document.addEventListener("pointerdown", interaction, true);
+    document.addEventListener("click", interaction, true);
+    document.addEventListener("touchend", interaction, true);
     document.addEventListener("keydown", interaction, true);
     return () => {
       window.removeEventListener("hy-demo-music-command", listener);
-      window.removeEventListener("pagehide", suspend);
-      window.removeEventListener("pageshow", foreground);
-      window.removeEventListener("focus", foreground);
-      document.removeEventListener("visibilitychange", visibility);
-      document.removeEventListener("freeze", suspend);
-      document.removeEventListener("resume", foreground);
-      document.removeEventListener("pointerdown", interaction, true);
+      document.removeEventListener("click", interaction, true);
+      document.removeEventListener("touchend", interaction, true);
       document.removeEventListener("keydown", interaction, true);
       if (playback.session.trackId) sessions.current?.set(sessionKey.current, {
         ...playback.session, disabled: sessions.current.get(sessionKey.current)?.disabled ?? pausedByGuest.current,
       });
-      unsubscribe(); playback.destroy(); engine.current = null;
-      if (quickPreview) sessions.current?.delete(sessionKey.current);
+      unsubscribe(); shared.release(); engine.current = null;
     };
   }, [published, demo]);
   useEffect(() => {
@@ -134,12 +127,14 @@ export function WeddingMusicPlayer({ settings, openingLocked = false, published 
     if (!playback || !eligible || !settings.trackId) { playback?.stop(); return; }
     let active = true;
     automaticAttempted.current = false;
+    if (playback.session.trackId === settings.trackId && playback.session.intended) return;
     const saved = sessions.current?.get(sessionKey.current);
     void playback.prepare(settings.trackId).then((prepared) => {
       if (active && prepared && !automaticAttempted.current) {
         if (saved?.trackId === settings.trackId) playback.restoreTime(saved.time);
         automaticAttempted.current = true;
         if (locked.current) return;
+        if (stateRef.current.playing || playback.session.intended) { void playback.resume(); return; }
         if ((saved?.intended || openingRequested.current) && !pausedByGuest.current) void playback.play(settings.trackId!);
         else attempt();
       }

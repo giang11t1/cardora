@@ -32,7 +32,6 @@ export function TemplatePreviewModal({ template, variant = "original", onClose, 
   }, []);
   const close = useCallback(() => {
     const element = dialog.current;
-    element?.querySelector("iframe")?.contentWindow?.dispatchEvent(new CustomEvent("hy-demo-music-command", { detail: "stop" }));
     element?.close();
     onClose();
   }, [onClose]);
@@ -78,7 +77,7 @@ function PreviewContent({ template, variant, close, onSelect }: { template: Temp
     return () => {
       window.clearTimeout(timer);
       window.removeEventListener("message", receive);
-      frame?.contentWindow?.postMessage({ channel: "hy-preview/v1", type: "command", session, slug: template.slug, command: "stop" } satisfies PreviewCommand, window.location.origin);
+      frame?.contentWindow?.postMessage({ channel: "hy-preview/v1", type: "command", session, slug: template.slug, command: "pause" } satisfies PreviewCommand, window.location.origin);
     };
   }, [session, template.slug, close]);
   const retry = () => { setState(null); setFailed(false); setSession(crypto.randomUUID()); };

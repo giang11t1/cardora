@@ -120,6 +120,7 @@ test("map resolution saves the selected event and ignores stale responses", asyn
   await expect(first.getByRole("status")).toContainText("Đã cập nhật bản đồ");
   const preview = page.frameLocator('iframe[title="Xem trước hiệu ứng thiệp đang chỉnh sửa"]');
   await expect(preview.locator(".venue-event").first()).toHaveAttribute("data-editor-section-highlight", "true");
+  await preview.locator(".venue-event").first().scrollIntoViewIfNeeded();
   await expect(preview.locator(".venue-event").first().locator("iframe")).toHaveAttribute("src", "https://maps.google.com/maps?q=Flower+Garden&output=embed");
   await expect(preview.locator(".venue-event").nth(1).locator(".venue-map")).toHaveCount(0);
   await page.reload();
@@ -137,7 +138,7 @@ test("map resolution saves the selected event and ignores stale responses", asyn
   await page.route("**/api/maps/resolve", (route) => route.fulfill({ status: 400, json: { error: "Không tìm thấy địa điểm." } }));
   await first.getByLabel("Liên kết Google Maps").fill("https://www.google.com/maps/place/Invalid");
   await first.getByRole("button", { name: "Cập nhật bản đồ" }).click();
-  await expect(first.getByRole("alert")).toContainText("chưa được áp dụng");
+  await expect(first.getByRole("alert")).toContainText("Không thể tải bản đồ từ liên kết này.");
   await expect(preview.locator(".venue-event").first().getByRole("link", { name: "Chỉ đường Google Maps" })).toHaveAttribute("href", "https://www.google.com/maps/place/New");
   await first.getByRole("button", { name: "Lưu buổi lễ" }).click();
   await expect(first.getByRole("alert")).toContainText("chưa được áp dụng");
@@ -151,7 +152,7 @@ test("map resolution saves the selected event and ignores stale responses", asyn
   const completed = new Promise<void>((resolve) => { finish = resolve; });
   await page.route("**/api/maps/resolve", async (route) => { await delayed; await route.fulfill({ json: { embedUrl: "https://maps.google.com/maps?q=Old&output=embed" } }).catch(() => {}); finish(); });
   await first.getByRole("button", { name: "Cập nhật bản đồ" }).click();
-  await expect(first.getByRole("button", { name: "Đang cập nhật bản đồ…" })).toBeDisabled();
+  await expect(first.getByRole("button", { name: "Đang cập nhật bản đồ..." })).toBeDisabled();
   await first.getByLabel("Liên kết Google Maps").fill("https://www.google.com/maps/place/New");
   release();
   await completed;
@@ -161,6 +162,7 @@ test("map resolution saves the selected event and ignores stale responses", asyn
   await second.getByLabel("Liên kết Google Maps").fill("https://www.google.com/maps/place/Second");
   await second.getByRole("button", { name: "Cập nhật bản đồ" }).click();
   await expect(second.getByRole("status")).toContainText("Đã cập nhật bản đồ");
+  await preview.locator(".venue-event").nth(1).scrollIntoViewIfNeeded();
   await expect(preview.locator(".venue-event").nth(1).locator("iframe")).toHaveAttribute("src", "https://maps.google.com/maps?q=Second&output=embed");
   await expect(preview.locator(".venue-event").first().locator("iframe")).toHaveAttribute("src", "https://maps.google.com/maps?q=New&output=embed");
   await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Tiện ích" }).click();
@@ -210,7 +212,7 @@ test("failed resolution retains directions for an event without a map", async ({
   const event = app.locator(".module-event-editor").first();
   await event.getByLabel("Liên kết Google Maps").fill("https://maps.app.goo.gl/example");
   await event.getByRole("button", { name: "Cập nhật bản đồ" }).click();
-  await expect(event.getByRole("alert")).toContainText("Chỉ đường vẫn khả dụng");
+  await expect(event.getByRole("alert")).toContainText("Không thể tải bản đồ từ liên kết này.");
   await event.getByRole("button", { name: "Lưu buổi lễ" }).click();
   await page.reload();
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("hy:presentation:just-married:v1")!));

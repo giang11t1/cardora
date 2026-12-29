@@ -43,16 +43,11 @@ export function MusicSettings({ value, onChange }: MusicSettingsProps) {
     });
     player.current = playback;
     const stop = () => { playback.stop(); pendingPreview.current = null; };
-    const hidden = () => { if (document.visibilityState === "hidden") stop(); };
     const changed = () => { stop(); setLoading(true); setRevision((previous) => previous + 1); };
     const unsubscribe = subscribeMusicLibrary(changed);
-    window.addEventListener("pagehide", stop);
-    document.addEventListener("visibilitychange", hidden);
     return () => {
       mounted.current = false;
       unsubscribe();
-      window.removeEventListener("pagehide", stop);
-      document.removeEventListener("visibilitychange", hidden);
       playback.destroy();
       player.current = null;
     };

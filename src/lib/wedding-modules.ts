@@ -1,27 +1,13 @@
 import { z } from "zod";
 import type { TemplateSlug } from "./catalog";
+import { isGoogleMapsUrl } from "./google-maps.ts";
+export { isGoogleMapsUrl } from "./google-maps.ts";
 
 export const DEFAULT_TIMEZONE = "Asia/Ho_Chi_Minh";
 export const plainText = (max: number) => z.string().trim().max(max).refine((value) => !/[<>\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value), "Không dùng thẻ HTML hoặc ký tự điều khiển.");
 export const timezoneSchema = z.string().refine((value) => {
   try { new Intl.DateTimeFormat("vi-VN", { timeZone: value }).format(); return true; } catch { return false; }
 }, "Múi giờ IANA không hợp lệ.");
-export function isGoogleMapsUrl(value: string, embed = false): boolean {
-  try {
-    const url = new URL(value);
-    if (url.protocol !== "https:" || url.username || url.password || url.port || url.hash) return false;
-    if (embed) {
-      if (!["www.google.com", "maps.google.com"].includes(url.hostname)) return false;
-      if (url.pathname === "/maps/embed") return !!url.searchParams.get("pb") && !url.searchParams.has("key");
-      return url.hostname === "maps.google.com" && url.pathname === "/maps" &&
-        url.searchParams.getAll("q").length === 1 && !!url.searchParams.get("q")?.trim() &&
-        url.searchParams.getAll("output").length === 1 && url.searchParams.get("output") === "embed" &&
-        [...url.searchParams.keys()].every((key) => key === "q" || key === "output");
-    }
-    return (["www.google.com", "maps.google.com", "google.com"].includes(url.hostname) && /^\/maps(?:\/|$)/.test(url.pathname)) ||
-      (url.hostname === "maps.app.goo.gl" && url.pathname.length > 1);
-  } catch { return false; }
-}
 const mapsUrl = z.string().max(8000).refine((value) => !value || isGoogleMapsUrl(value), "Chỉ nhận liên kết HTTPS Google Maps.");
 const embedUrl = z.string().max(8000).refine((value) => !value || isGoogleMapsUrl(value, true), "Dùng URL https://www.google.com/maps/embed?pb=… từ tính năng Nhúng bản đồ.");
 
@@ -52,6 +38,7 @@ export const imageSourceSchema = z.string().refine((value) => {
         /^\/images\/[\w-]+\.(jpg|jpeg|png|webp)$/.test(value) ||
         /^\/images\/moonlit-editorial\/(?:couple|horizon|silk|moonlight|garden-candles)\.webp$/.test(value) ||
         /^\/images\/dear-my-love\/(?:embrace|dance|ribbon|joy|portrait|bride|groom)\.webp$/.test(value) ||
+        /^\/images\/reunion\/classroom\.webp$/.test(value) ||
         /^local-image:[0-9a-f-]{36}$/.test(value)
     ) {
         return true;
@@ -86,6 +73,7 @@ export const eventSchema = z.object({
   latitude: z.number().min(-90).max(90).nullable().default(null),
   longitude: z.number().min(-180).max(180).nullable().default(null),
   mapsUrl: mapsUrl.default(""), embedUrl: embedUrl.default(""),
+  resolvedMapsUrl: mapsUrl.optional(),
   mapEmbedSource: z.enum(["manual", "generated"]).optional(),
   image: imageSourceSchema.optional(), description: plainText(1000).default(""),
   visible: z.boolean().default(true), mapVisible: z.boolean().default(true),
@@ -127,7 +115,8 @@ export const moduleProfiles: Record<TemplateSlug, { gallery: GallerySettings["la
   "the-eternity": { gallery: "slideshow", music: "Violin Instrumental", venue: "luxury" },
 };
 export const weddingSections = ["hero", "countdown", "couple", "story", "gallery", "events", "rsvp", "guestbook", "gift", "closing"] as const;
-export function directionsUrl(event: Pick<WeddingEvent, "address" | "latitude" | "longitude"> & Partial<Pick<WeddingEvent, "mapsUrl">>): string {
+export function directionsUrl(event: Pick<WeddingEvent, "address" | "latitude" | "longitude"> & Partial<Pick<WeddingEvent, "mapsUrl" | "resolvedMapsUrl">>): string {
+  if (event.resolvedMapsUrl && isGoogleMapsUrl(event.resolvedMapsUrl)) return event.resolvedMapsUrl;
   if (event.mapsUrl && isGoogleMapsUrl(event.mapsUrl)) return event.mapsUrl;
   const destination = event.latitude !== null && event.longitude !== null ? `${event.latitude},${event.longitude}` : event.address;
   return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;

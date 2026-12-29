@@ -1,4 +1,5 @@
-import { resolveGoogleMapsLink } from "@/lib/google-maps-resolution";
+import { resolveGoogleMapsLocation } from "@/lib/google-maps-resolution";
+import { mapMessages } from "@/lib/google-maps";
 
 export async function POST(request: Request) {
   const headers = { "Cache-Control": "private, no-store" };
@@ -22,9 +23,9 @@ export async function POST(request: Request) {
   if (!body || typeof body !== "object" || !("url" in body) || typeof body.url !== "string" || body.url.length > 8000)
     return Response.json({ error: "Liên kết không hợp lệ." }, { status: 400, headers });
   try {
-    return Response.json({ embedUrl: await resolveGoogleMapsLink(body.url) }, { headers });
+    return Response.json(await resolveGoogleMapsLocation(body.url), { headers });
   } catch (error) {
-    const message = error instanceof Error && !["TimeoutError", "AbortError", "TypeError"].includes(error.name) ? error.message : "Không thể kiểm tra liên kết. Hãy thử lại hoặc nhập URL nhúng thủ công.";
-    return Response.json({ error: message }, { status: 400, headers });
+    const invalid = error instanceof Error && error.message === mapMessages.invalid;
+    return Response.json({ error: invalid ? mapMessages.invalid : mapMessages.failed, code: invalid ? "invalid_url" : "resolution_failed" }, { status: 400, headers });
   }
 }

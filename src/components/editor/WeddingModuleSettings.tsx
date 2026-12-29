@@ -20,9 +20,10 @@ import { templateAnimationProfiles } from "@/config/template-animation-profiles"
 import { publishingPackages } from "@/config/publishing-packages";
 import type { SectionNavigator } from "../atelier/section-navigation";
 import { localizeDefaultEvent, localizeDefaultPhoto } from "@/lib/i18n/default-wedding";
+import { extractGoogleMapsUrl, mapMessages } from "@/lib/google-maps";
 
 const errorMessage = (failure: unknown) => failure instanceof Error ? failure.message : "Không lưu được thay đổi.";
-export function WeddingInformationSettings({ value, onChange, contentLocale = "vi" }: { value: ResolvedWeddingDocument; onChange: (value: WeddingDocument) => boolean; contentLocale?: "vi" | "en" }) {
+export function WeddingInformationSettings({ value, onChange, contentLocale = "vi" }: { value: ResolvedWeddingDocument; onChange: (value: WeddingDocument, preservePreviewScroll?: boolean) => boolean; contentLocale?: "vi" | "en" }) {
   const { t } = useAppLocale();
   const locale = contentLocale;
   const [error, setError] = useState("");
@@ -36,7 +37,7 @@ export function WeddingInformationSettings({ value, onChange, contentLocale = "v
     }
     catch (failure) { setError(errorMessage(failure)); }
   };
-  const updateEvent = (event: WeddingEvent) => onChange({ ...value, weddingEvents: value.weddingEvents.map((item) => item.id === event.id ? event : item) });
+  const updateEvent = (event: WeddingEvent, preservePreviewScroll = false) => onChange({ ...value, weddingEvents: value.weddingEvents.map((item) => item.id === event.id ? event : item) }, preservePreviewScroll);
   return <div className="utilities-event-settings">
     <section className="utilities-group module-editor-fields">
     <h3><T text={"Ngày cưới"} /></h3>
@@ -65,7 +66,7 @@ export function WeddingUtilitySettings({ value, onChange, onReplay }: { value: R
   </div>;
 }
 
-function EventForm({ event, save, mapNotice, onMapNotice, locale }: { event: WeddingEvent; save: (event: WeddingEvent) => boolean; mapNotice: string; onMapNotice: (message: string) => void; locale: "vi" | "en" }) {
+function EventForm({ event, save, mapNotice, onMapNotice, locale }: { event: WeddingEvent; save: (event: WeddingEvent, preservePreviewScroll?: boolean) => boolean; mapNotice: string; onMapNotice: (message: string) => void; locale: "vi" | "en" }) {
   const [draft, setDraft] = useState(event);
   const displayed = localizeDefaultEvent(draft, locale);
   const [date, setDate] = useState(localDateTime(event.date, DEFAULT_TIMEZONE));
@@ -77,6 +78,7 @@ function EventForm({ event, save, mapNotice, onMapNotice, locale }: { event: Wed
   const [mapPreview, setMapPreview] = useState(false);
   const [resolving, setResolving] = useState(false);
   const pendingMap = useRef<AbortController | null>(null);
+  const mapsInput = useRef<HTMLInputElement>(null);
   const saveRef = useRef(save);
   useLayoutEffect(() => { saveRef.current = save; });
   useEffect(() => () => pendingMap.current?.abort(), []);
@@ -84,27 +86,35 @@ function EventForm({ event, save, mapNotice, onMapNotice, locale }: { event: Wed
   const update = (patch: Partial<WeddingEvent>) => { cancelMap(); setDraft((current) => ({ ...current, ...patch })); setNotice(""); setMapPreview(false); };
   const resolveMap = async () => {
     cancelMap();
+    setError("");
+    let mapsUrl: string;
+    try { mapsUrl = extractGoogleMapsUrl(mapsInput.current?.value ?? draft.mapsUrl); }
+    catch { setError(mapMessages.invalid); return; }
     const controller = new AbortController();
     pendingMap.current = controller;
     setResolving(true);
     try {
-      const response = await fetch("/api/maps/resolve", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: draft.mapsUrl }), signal: controller.signal });
+      const response = await fetch("/api/maps/resolve", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ url: mapsUrl }), signal: controller.signal });
       const result: unknown = await response.json();
       if (controller.signal.aborted) return;
       if (!response.ok || !result || typeof result !== "object" || !("embedUrl" in result) || typeof result.embedUrl !== "string" || !isGoogleMapsUrl(result.embedUrl, true)) {
-        setError("Không thể cập nhật bản đồ. Chỉ đường vẫn khả dụng; địa điểm mới chưa được áp dụng."); return;
+        setError(mapMessages.failed); return;
       }
       if (draft.embedUrl && draft.mapEmbedSource !== "generated" && !window.confirm("Bản đồ hiện tại được nhập thủ công hoặc chưa rõ nguồn. Bạn có muốn thay thế bản đồ này?")) {
         setError("Địa điểm mới chưa được áp dụng. Bản đồ hiện tại được giữ nguyên.");
         return;
       }
-      const parsed = eventSchema.parse({ ...draft, embedUrl: result.embedUrl, mapEmbedSource: "generated", ...eventDate() });
-      if (saveRef.current(parsed)) {
+      const parsed = eventSchema.parse({ ...draft, mapsUrl, embedUrl: result.embedUrl,
+        resolvedMapsUrl: "resolvedMapsUrl" in result ? result.resolvedMapsUrl : mapsUrl,
+        latitude: "latitude" in result ? result.latitude : null,
+        longitude: "longitude" in result ? result.longitude : null,
+        mapEmbedSource: "generated", ...eventDate() });
+      if (saveRef.current(parsed, true)) {
         setError("");
-        onMapNotice("Đã cập nhật bản đồ.");
+        onMapNotice(mapMessages.success);
       } else setError("Không thể lưu bản đồ. Địa điểm mới chưa được áp dụng.");
-    } catch (failure) {
-      if (!controller.signal.aborted) setError(failure instanceof TypeError ? "Không thể cập nhật bản đồ. Chỉ đường vẫn khả dụng; địa điểm mới chưa được áp dụng." : `${errorMessage(failure)} Địa điểm mới chưa được áp dụng.`);
+    } catch {
+      if (!controller.signal.aborted) setError(mapMessages.failed);
     } finally {
       if (!controller.signal.aborted) { pendingMap.current = null; setResolving(false); }
     }
@@ -124,9 +134,15 @@ function EventForm({ event, save, mapNotice, onMapNotice, locale }: { event: Wed
     <label><T text={"Ngày giờ buổi lễ"} /><input type="datetime-local" required value={date} onChange={(e) => { cancelMap(); setDate(e.target.value); setNotice(""); }} /></label>
     <label><T text={"Tên địa điểm"} /><input required maxLength={150} value={displayed.venue} onChange={(e) => update({ venue: e.target.value, customText: { ...draft.customText, venue: true } })} /></label>
     <label><T text={"Địa chỉ đầy đủ"} /><textarea required maxLength={500} value={draft.address} onChange={(e) => update({ address: e.target.value })} /></label>
-    <label><T text={"Liên kết Google Maps"} /><input type="url" value={draft.mapsUrl} onChange={(e) => update({ mapsUrl: e.target.value })} /></label>
-    <button className="button button-outline" type="button" disabled={resolving} onClick={() => void resolveMap()}><T text={resolving ? "Đang cập nhật bản đồ…" : "Cập nhật bản đồ"} /></button>
-    {resolving && <p role="status"><T text={"Đang tìm địa điểm trên Google Maps…"} /></p>}
+    <label><T text={"Liên kết Google Maps"} /><input ref={mapsInput} type="text" inputMode="url" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={draft.mapsUrl} onChange={(e) => update({ mapsUrl: e.target.value })} onPaste={(e) => {
+      const text = e.clipboardData.getData("text");
+      e.preventDefault();
+      let mapsUrl = text;
+      try { mapsUrl = extractGoogleMapsUrl(text); } catch { setError(mapMessages.invalid); }
+      update({ mapsUrl });
+    }} /></label>
+    <button className="button button-outline" type="button" disabled={resolving} onClick={() => void resolveMap()}><T text={resolving ? mapMessages.loading : "Cập nhật bản đồ"} /></button>
+    {resolving && <p role="status"><T text={mapMessages.loading} /></p>}
     {mapNotice && <p role="status"><T text={mapNotice} /></p>}
     <button className="button button-outline" type="button" aria-expanded={mapPreview} onClick={() => {
       const parsed = eventSchema.safeParse(draft); if (!parsed.success) { setError(parsed.error.issues[0].message); return; }

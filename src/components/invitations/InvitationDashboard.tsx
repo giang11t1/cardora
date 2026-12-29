@@ -17,11 +17,11 @@ import { localeLanguage } from "@/lib/i18n/translate";
 import { publicationCover, publicationState, publicationValidity } from "@/lib/invitation-dashboard-publications";
 import { publicationAllowsGuestManagement } from "@/lib/guest-publication-selection";
 import { PublicationStats } from "./PublicationList";
-import type { PartnerInventory } from "@/lib/partner-customers";
+import { partnerCustomerName, type PartnerCustomer, type PartnerInventory } from "@/lib/partner-customers";
 import { publicSiteOrigin } from "@/lib/site-metadata";
 
 type Invitation = DashboardInvitation;
-type BusinessScope = { links: { invitation_id: string; customer_id: string }[]; customers: { id: string; bride_name: string; groom_name: string }[]; customerId?: string; inventory?: PartnerInventory };
+type BusinessScope = { links: { invitation_id: string; customer_id: string }[]; customers: PartnerCustomer[]; customerId?: string; inventory?: PartnerInventory };
 
 function CopyPublicationLink({ slug }: { slug: string }) {
   const { t } = useAppLocale();
@@ -217,7 +217,7 @@ export function InvitationDashboard({ ownerId, business }: { ownerId: string; bu
   const customerName = (id: string) => {
     const link = business?.links.find((item) => item.invitation_id === id);
     const customer = business?.customers.find((item) => item.id === link?.customer_id);
-    return customer ? `${customer.bride_name} & ${customer.groom_name}` : "";
+    return customer ? partnerCustomerName(customer) : "";
   };
   return <Container id={business ? undefined : "main-content"} className={`invitation-dashboard${workspace ? " partner-invitation-dashboard" : ""}`}>
     <div className="invitation-dashboard-inner">
@@ -240,7 +240,7 @@ export function InvitationDashboard({ ownerId, business }: { ownerId: string; bu
             {source !== "referral" && <label><span className="sr-only">{t("Lọc theo khách hàng")}</span>
               <select aria-label={t("Lọc theo khách hàng")} value={customerFilter} onChange={(event) => setCustomerFilter(event.target.value)}>
                 <option value="">{t("Tất cả khách hàng trực tiếp")}</option>{business.customers.map((customer) =>
-                  <option key={customer.id} value={customer.id}>{customer.bride_name} &amp; {customer.groom_name}</option>)}
+                  <option key={customer.id} value={customer.id}>{partnerCustomerName(customer)}</option>)}
               </select></label>}
             <label><span className="sr-only">{t("Trạng thái thiệp")}</span><select aria-label={t("Trạng thái thiệp")} value={filter}
               onChange={(event) => setFilter(event.target.value as typeof filter)}>

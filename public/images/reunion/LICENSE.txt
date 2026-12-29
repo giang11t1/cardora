@@ -1,0 +1,5 @@
+classroom.webp
+Source: "Hanoi classroom, summer 2003" by Syced
+https://commons.wikimedia.org/wiki/File:Hanoi_classroom,_summer_2003.jpg
+License: CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
+Modified: converted to WebP for use in Cardora.

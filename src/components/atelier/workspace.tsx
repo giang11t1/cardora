@@ -5,7 +5,8 @@ import { T, useAppLocale } from "@/components/i18n/LocaleProvider";
 import { HeaderLanguageSwitcher } from "@/components/i18n/HeaderLanguageSwitcher";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from "react";
+import { forEachCheckoutAsset, measureCheckoutStep } from "@/lib/checkout-performance";
 import { ArrowLeft, ChevronDown, ChevronLeft, ChevronUp, Eye, Image as ImageIcon, Layers3, LayoutTemplate, MapPin, MessageCircleHeart, Monitor, MoreHorizontal, Music2, Palette, Settings2, Smartphone, Sparkles, X } from "lucide-react";
 import { draftSchema, useDemoStorage } from "@/lib/demo-store";
 import { applyDraft, createInitialDraft } from "@/lib/draft";
@@ -133,6 +134,11 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
   const dragStart = useRef<number | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const requirementsKey = JSON.stringify(minimumPlan);
+  const [publishingSelection, setPublishingSelection] = useState<{ plan: PaymentPlanKey; requirementsKey: string; bilingual: boolean }>();
+  const onPublishingPlanChange = useCallback((plan: PaymentPlanKey, bilingual = false) => {
+    setPublishingSelection((current) => current?.plan === plan && current.requirementsKey === requirementsKey && current.bilingual === bilingual ? current : { plan, requirementsKey, bilingual });
+  }, [requirementsKey, setPublishingSelection]);
   const [hasPublications, setHasPublications] = useState(false);
   const [legacyUpdate, setLegacyUpdate] = useState(false);
   const [publishingInvitationId, setPublishingInvitationId] = useState<string | undefined>();
@@ -674,11 +680,11 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     try {
       const localImages = [...localAssets].some((id) => id.startsWith("local-image:"))
         ? new Set(await localImageRepository.list()) : new Set<string>();
-      for (const assetId of localAssets) {
+      await measureCheckoutStep("editor.asset-upload", () => forEachCheckoutAsset([...localAssets], async (assetId) => {
         if (assetId.startsWith("local-image:")) {
           if (!localImages.has(assetId)) {
             pathMap[assetId] = await verifiedRemoteAsset(client, identityValue, assetId);
-            continue;
+            return;
           }
           const blob = await localImageRepository.read(assetId);
           pathMap[assetId] = await uploadInvitationImage(client, identityValue.ownerId, identityValue.id, assetId, blob, {
@@ -688,12 +694,12 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
           const local = await localMusicRepository.get(assetId);
           if (!local) {
             pathMap[assetId] = await verifiedRemoteAsset(client, identityValue, assetId);
-            continue;
+            return;
           }
           if (local.track.rightsConfirmed !== true && local.track.license !== "Người tải lên xác nhận có quyền sử dụng") throw new Error("Hãy xác nhận quyền sử dụng và tải lại tệp nhạc.");
           pathMap[assetId] = await uploadInvitationMusic(client, identityValue.ownerId, identityValue.id, assetId, local.blob);
         }
-      }
+      }));
       setSyncFailure(null);
     } catch (failure) {
       setNotice("");
@@ -728,7 +734,10 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
       const giftError = giftPublicationError({ template_id: template.slug, content: { wedding: legacyData }, theme_configuration: presentation.value });
       if (giftError) throw new Error(giftError);
       onStage("saving");
-      if (!(await saveInvitation(true))) throw new Error("Không thể lưu thiệp trước khi chuẩn bị thanh toán.");
+      const unchanged = !activeSave.current && identity.current?.editorRevision === editorRevision
+        && syncedVersion.current === changeVersion.current
+        && !details.current?.querySelector('.editor-form[data-dirty="true"]');
+      if (!unchanged && !(await measureCheckoutStep("editor.save-draft", () => saveInvitation(true)))) throw new Error("Không thể lưu thiệp trước khi chuẩn bị thanh toán.");
     }
     if (!identity.current) throw new Error("Hãy mở thiệp đã lưu trong tài khoản để kiểm tra đơn.");
     const expectedUpdatedAt = identity.current.updatedAt;
@@ -835,6 +844,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     }
     setPublishingInvitationId(identity.current?.id ?? cloud?.id);
     setLegacyUpdate(false);
+    setPublishingSelection(undefined);
     setPublishing(true);
   };
   const publishClickInFlight = useRef(false);
@@ -948,7 +958,8 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
           <EditorAccountMenu returnTo={returnTo} beforeNavigate={beforeNavigate} />
         </div>
         <Link href={demoHref} target="_blank" aria-label={t("Xem trước")} className="editor-preview-button" onClick={(event) => { if (!flushLocalDraft()) { event.preventDefault(); chooseTool("details"); setNotice("Thông tin chưa hợp lệ hoặc không lưu được trên thiết bị."); } }}><Eye size={17} /> <span><T text={"Xem trước"} /></span></Link>
-        <MinimumPlanIndicator result={minimumPlan} />
+        <MinimumPlanIndicator result={minimumPlan} selectedPlan={publishing && publishingSelection?.requirementsKey === requirementsKey ? publishingSelection.plan : undefined}
+          bilingual={publishing && publishingSelection?.requirementsKey === requirementsKey && publishingSelection.bilingual} />
         <button type="button" className="editor-publish-button" title={hasLocalChanges ? t("Có thay đổi mới chưa lưu vào tài khoản. Bản nháp vẫn được giữ trên thiết bị.") : undefined} disabled={publicationLoading || saveStatus === "publishing"}
           onClick={() => void requestPublish()}>{t(saveStatus === "publishing" ? "Đang xuất bản..." : "Xuất bản")}</button>
         <details className="editor-mobile-more" onKeyDown={(event) => { if (event.key === "Escape") { event.currentTarget.open = false; event.currentTarget.querySelector("summary")?.focus(); } }}><summary aria-label={t("Thao tác khác")}><MoreHorizontal size={20} /></summary><div>
@@ -1019,7 +1030,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
     {publishing && (legacyUpdate && publication?.status === "published" && publication.paid
       ? <RepublishingDialog publication={publication} onPublish={republishInvitation} onClose={() => setPublishing(false)} />
       : <PublishingDialog independent hasPublications={hasPublications} onLegacyUpdate={publication?.status === "published" && publication.paid && !publication.expired ? () => setLegacyUpdate(true) : undefined}
-        requirements={minimumPlan} brideName={data.couple.bride.name} groomName={data.couple.groom.name} invitationId={publishingInvitationId} localDraftKey={storageId ?? template.slug} onCheckout={checkoutInvitation}
+        requirements={minimumPlan} onPlanChange={onPublishingPlanChange} brideName={data.couple.bride.name} groomName={data.couple.groom.name} invitationId={publishingInvitationId} localDraftKey={storageId ?? template.slug} onCheckout={checkoutInvitation}
         onPublished={() => { invalidateInvitationDashboard(identity.current?.ownerId); setHasPublications(true);
           window.dispatchEvent(new CustomEvent("cardora:publications-updated", { detail: identity.current?.id }));
           void refreshPublication(undefined, true).catch((error) => setNotice(error instanceof Error ? error.message : "Không tải được trạng thái xuất bản.")); }}

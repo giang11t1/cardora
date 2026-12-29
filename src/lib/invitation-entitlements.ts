@@ -41,7 +41,10 @@ export function minimumPlanForInvitation(requirements: {
     if (result.status === "classified") requiredPlans.push(result.minimumPlan);
     else if (result.status === "unknown" || result.status === "unclassified") issues.push({ kind, id, status: result.status });
   };
-  collect("template", requirements.templateId, minimumPlanForTemplate(requirements.templateId));
+  const template = minimumPlanForTemplate(requirements.templateId);
+  if (template.status === "unknown" || template.status === "unclassified") {
+    issues.push({ kind: "template", id: requirements.templateId, status: template.status });
+  }
   for (const effect of requirements.enabledEffects) collect(effect.kind, effect.id, minimumPlanForEffect(effect.kind, effect.id));
   const minimumPlan = issues.length || comparison.imageLimitExceeded ? null : planOrder.find((plan) =>
     compareInvitationRequirements(plan, { features: requirements.modules, imageCount: requirements.imageCount }).supported

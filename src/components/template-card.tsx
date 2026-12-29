@@ -19,9 +19,14 @@ import "./wedding/just-married-typography.css";
 import "./wedding/moonlit-garden-cover.css";
 import "./wedding/dear-my-love-cover.css";
 
-export function TemplateCover({ template, data = weddingForTemplate(template), variant = "original" }: { template: TemplateInfo; data?: WeddingData; variant?: string }) {
+export function TemplateCover({ template, data, variant = "original" }: { template: TemplateInfo; data?: WeddingData; variant?: string }) {
   const { t, locale } = useAppLocale();
   const theme = resolveThemeVariant(template.slug, variant);
+  if (template.slug === "the-reunion") return <div className="template-cover cover-the-reunion" style={themeVariables(theme.tokens) as CSSProperties} aria-hidden="true">
+    <Photo src={template.image} alt="Ảnh lớp học" sizes="(max-width: 700px) 90vw, 33vw" />
+    <div className="cover-minimal"><span>Họp lớp</span><h3>The Reunion</h3><span>Ngày trở về</span></div>
+  </div>;
+  data ??= weddingForTemplate(template);
   return <div className={`template-cover cover-${template.slug}`} data-theme-variant={theme.id} style={themeVariables(theme.tokens) as CSSProperties} aria-hidden="true">
     <Photo src={template.image} alt={`${t("Ảnh minh họa mẫu thiệp cưới")} ${template.name}`} sizes="(max-width: 700px) 90vw, 33vw" />
     {template.slug === "hy-su" ? <div className="cover-traditional"><span className="double-happiness">囍</span><span>{t("Trân trọng kính mời")}</span><h3>{data.couple.groom.name}<br /><small>&</small><br />{data.couple.bride.name}</h3><span>{formatWeddingDate(data.couple.date, undefined, locale)}</span><div className="cover-seal">{template.name}</div></div>

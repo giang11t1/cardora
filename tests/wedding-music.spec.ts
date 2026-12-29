@@ -175,6 +175,7 @@ for (const [index, template] of templates.entries()) {
     expect((await audioState(page))!.src).toContain(encodeURIComponent(track.id));
     const previous = await page.evaluateHandle(() => window.musicTestAudio!.find((audio) => !audio.paused)!);
     const next = templates[(index + 1) % templates.length];
+    if (next.slug === "the-reunion") throw new Error("This regression requires a wedding template.");
     await modal.getByRole("button", { name: "Đóng bản xem trước", exact: true }).click();
     await expect(modal).toHaveCount(0);
     await expect.poll(() => activeCount(page), { timeout: 1000 }).toBe(0);

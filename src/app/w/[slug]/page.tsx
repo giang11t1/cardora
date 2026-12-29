@@ -5,6 +5,8 @@ import { PublicWeddingInvitation } from "@/components/wedding/PublicWeddingInvit
 import { InvitationLoading, InvitationUnavailable } from "@/components/i18n/InvitationUnavailable";
 import { siteOrigin } from "@/lib/site-metadata";
 import { hydrateSnapshot, publicShareData, publishedRow, snapshotSchema } from "@/lib/public-invitation-sharing";
+import { ReunionExperience } from "@/components/reunion/ReunionExperience";
+import { getTemplate } from "@/lib/catalog";
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
@@ -87,6 +89,11 @@ async function PublishedWeddingInvitation({ params }: { params: Promise<{ slug: 
 
         notFound();
     }
+  if ("reunion" in parsed.data.content) {
+    if (row.template_id !== "the-reunion" || !getTemplate(row.template_id)) notFound();
+    return <ReunionExperience content={parsed.data.content.reunion} theme={parsed.data.theme_configuration} />;
+  }
+  if (row.template_id === "the-reunion") notFound();
   return <PublicWeddingInvitation
     templateId={row.template_id}
     publicationSlug={slug}

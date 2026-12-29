@@ -1,6 +1,173 @@
 import { expect, test, type Page } from "@playwright/test";
+import { templates } from "../src/lib/catalog";
+import { fallingLabels } from "../src/config/animation-presets";
+import { defaultPresentation } from "../src/lib/wedding-document";
+import { freshInvitationWedding } from "../src/lib/wedding-drafts";
+import { createInitialDraft } from "../src/lib/draft";
 
 const indicator = (page: Page) => page.locator(".editor-app:visible .editor-minimum-plan");
+
+test("Eternity advanced controls and disable toggle respect whole-invitation scope in the actual editor", async ({ page }) => {
+  await page.goto("/editor/the-eternity");
+  await expect(indicator(page)).toContainText("Premium");
+  const nav = page.getByRole("navigation", { name: "Công cụ thiết kế" });
+  const logState = async (stage: string) => {
+    const state = await page.evaluate(() => ({
+      plan: document.querySelector(".editor-app .editor-plan-full")?.textContent,
+      reasons: document.querySelector(".editor-app .editor-minimum-plan-tooltip")?.textContent,
+      settings: (() => {
+        const value = JSON.parse(localStorage.getItem("hy:presentation:the-eternity:v1") ?? "null");
+        return value && { effects: value.effects, sections: value.sections, album: value.gallerySettings, imageCount: value.galleryImages?.length };
+      })(),
+    }));
+    console.log(JSON.stringify({ stage, ...state }));
+  };
+  await nav.getByRole("button", { name: "Tiện ích", exact: true }).click();
+  await page.getByRole("checkbox", { name: /Xác nhận tham dự/ }).uncheck();
+  await nav.getByRole("button", { name: "Hình ảnh", exact: true }).click();
+  await page.getByLabel("Giới hạn ảnh theo gói").selectOption("20");
+  await expect(page.locator(".gallery-settings-section h4").last()).toContainText("6/20");
+  await logState("six photos; template layout and slideshow retained");
+  await nav.getByRole("button", { name: "Hiệu ứng", exact: true }).click();
+  await page.getByRole("button", { name: "Hiệu ứng rơi", exact: true }).click();
+  await page.getByRole("checkbox", { name: "Hiện trên thiệp", exact: true }).uncheck();
+  await page.getByRole("button", { name: /Quay lại hiệu ứng/ }).click();
+  await page.getByRole("button", { name: "Hiệu ứng mở thiệp", exact: true }).click();
+  const opening = page.getByRole("combobox", { name: /Màn mở thiệp/ });
+  await expect(opening).toHaveValue("silk-curtain");
+  await expect(opening.locator('option[value="envelope"]')).toContainText("Basic");
+  await expect(opening.locator('option[value="silk-curtain"]')).toContainText("Premium");
+  await expect(opening.locator('option[value="cinematic-intro"]')).toContainText("Luxury");
+  await opening.selectOption("none");
+  await page.getByRole("button", { name: /Quay lại hiệu ứng/ }).click();
+  await page.getByRole("button", { name: "Hiệu ứng xuất hiện", exact: true }).click();
+  await logState("only inherited entrance effects remain");
+  await indicator(page).locator("summary").click();
+  await expect(indicator(page).getByRole("note")).toContainText("sections.story");
+  await expect(indicator(page).getByRole("note")).toContainText("kế thừa từ mẫu");
+  await indicator(page).locator("summary").click();
+  await page.getByRole("combobox", { name: /Áp dụng cho/ }).selectOption("all");
+  const entrance = page.getByRole("region", { name: "Hiệu ứng xuất hiện", exact: true });
+  await entrance.locator(".animation-settings").getByRole("combobox", { name: /^Hiệu ứng/ }).selectOption("fade-up");
+  await logState("advanced Basic preset selected for all sections");
+  await expect(indicator(page)).toContainText("Basic · 129.000đ");
+  await entrance.locator(".animation-settings").getByRole("combobox", { name: /^Hiệu ứng/ }).selectOption("blur-reveal");
+  await expect(indicator(page)).toContainText("Premium · 249.000đ");
+  await page.getByRole("checkbox", { name: "Bật hiệu ứng", exact: true }).uncheck();
+  await logState("all entrance effects unchecked");
+  await expect(indicator(page)).toContainText("Basic · 129.000đ");
+  await page.getByRole("combobox", { name: /Áp dụng cho/ }).selectOption("section");
+  await page.getByRole("combobox", { name: /Phần thiệp/ }).selectOption("story");
+  await page.getByRole("button", { name: "Điện ảnh", exact: true }).click();
+  await expect(indicator(page)).toContainText("Premium · 249.000đ");
+  await page.getByRole("combobox", { name: /Phần thiệp/ }).selectOption("hero");
+  await expect(page.getByRole("checkbox", { name: "Bật hiệu ứng", exact: true })).not.toBeChecked();
+  await page.getByRole("combobox", { name: /Áp dụng cho/ }).selectOption("all");
+  await expect(page.getByRole("checkbox", { name: "Bật hiệu ứng", exact: true })).toBeChecked();
+  await page.getByRole("checkbox", { name: "Bật hiệu ứng", exact: true }).uncheck();
+  await expect(indicator(page)).toContainText("Basic · 129.000đ");
+  await page.getByRole("button", { name: /Quay lại hiệu ứng/ }).click();
+  await page.getByRole("button", { name: "Hiệu ứng mở thiệp", exact: true }).click();
+  for (const [value, price] of [["silk-curtain", "Premium · 249.000đ"], ["cinematic-intro", "Luxury · 349.000đ"], ["envelope", "Basic · 129.000đ"], ["none", "Basic · 129.000đ"]] as const) {
+    await opening.selectOption(value);
+    await expect(indicator(page)).toContainText(price);
+  }
+  await indicator(page).locator("summary").click();
+  await expect(indicator(page).getByRole("note")).toContainText("Các tính năng hiện tại phù hợp với gói Basic.");
+  await indicator(page).locator("summary").click();
+  await nav.getByRole("button", { name: "Hình ảnh", exact: true }).click();
+  const layouts = page.getByRole("group", { name: "Bố cục album", exact: true }).getByRole("button");
+  for (let index = 0; index < await layouts.count(); index++) {
+    await layouts.nth(index).click();
+    await expect(indicator(page)).toContainText("Basic · 129.000đ");
+  }
+  const slideshow = page.getByRole("checkbox", { name: "Cho phép khách bật trình chiếu (không tự chạy)", exact: true });
+  await slideshow.uncheck();
+  await expect(indicator(page)).toContainText("Basic · 129.000đ");
+  await slideshow.check();
+  await expect(indicator(page)).toContainText("Basic · 129.000đ");
+  await page.reload();
+  await expect(indicator(page)).toContainText("Basic · 129.000đ");
+});
+
+test("The Eternity with six Basic album photos immediately saves Basic entrance effects", async ({ page }) => {
+  await page.goto("/editor/the-eternity");
+  await expect(indicator(page)).toContainText("Premium");
+  await page.evaluate(({ defaults, initialDraft }) => {
+    const key = "hy:presentation:the-eternity:v1";
+    const theme = JSON.parse(localStorage.getItem(key) ?? JSON.stringify(defaults));
+    theme.effects.opening = "envelope";
+    theme.effects.falling = { enabled: false, preset: "stars" };
+    theme.removeBranding = false;
+    if (theme.giftSettings) theme.giftSettings.enabled = false;
+    theme.continuousSections = {};
+    theme.galleryLimit = 20;
+    theme.galleryImages = Array.from({ length: 6 }, (_, index) => ({ id: `photo-${index}`, src: "/images/couple.jpg", alt: `Ảnh ${index}` }));
+    localStorage.setItem(key, JSON.stringify(theme));
+    const draftKey = "hy:draft:the-eternity";
+    const draft = JSON.parse(localStorage.getItem(draftKey) ?? JSON.stringify(initialDraft));
+    draft.rsvpEnabled = false;
+    draft.visibleSections = draft.visibleSections.filter((section: string) => section !== "rsvp" && section !== "gift" && section !== "guestbook");
+    localStorage.setItem(draftKey, JSON.stringify(draft));
+    window.dispatchEvent(new Event("hy-studio-storage"));
+  }, { defaults: defaultPresentation("the-eternity"), initialDraft: createInitialDraft(freshInvitationWedding(templates.find(template => template.slug === "the-eternity")!)) });
+  await indicator(page).locator("summary").click();
+  await expect(indicator(page).getByRole("note")).toContainText("Từ mờ đến rõ");
+  await indicator(page).locator("summary").click();
+  const nav = page.getByRole("navigation", { name: "Công cụ thiết kế" });
+  await nav.getByRole("button", { name: "Hình ảnh", exact: true }).click();
+  await expect(page.getByLabel("Giới hạn ảnh theo gói")).toHaveValue("20");
+  await expect(page.locator(".gallery-settings-section h4").last()).toContainText("6/20");
+  await nav.getByRole("button", { name: "Hiệu ứng", exact: true }).click();
+  await page.getByRole("button", { name: "Hiệu ứng xuất hiện", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Thanh lịch", exact: true })).toHaveAttribute("aria-pressed", "false");
+  await page.getByRole("combobox", { name: /Áp dụng cho/ }).selectOption("all");
+  await page.getByRole("button", { name: "Thanh lịch", exact: true }).click();
+  await expect(indicator(page)).toContainText("Basic · 129.000đ");
+  expect(await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem("hy:presentation:the-eternity:v1")!).sections).every((value: unknown) =>
+    typeof value === "object" && value !== null && "preset" in value && value.preset === "fade-up"))).toBe(true);
+  await page.getByRole("button", { name: "Điện ảnh", exact: true }).click();
+  await expect(indicator(page)).toContainText("Premium · 249.000đ");
+  await page.getByRole("button", { name: "Thanh lịch", exact: true }).click();
+  await expect(indicator(page)).toContainText("Basic · 129.000đ");
+  await page.reload();
+  await expect(indicator(page)).toContainText("Basic · 129.000đ");
+});
+
+test("every template reprices from enabled effects instead of its default tier", async ({ page }) => {
+  test.setTimeout(90000);
+  for (const template of templates) {
+    await page.goto(`/editor/${template.slug}`);
+    await expect(indicator(page)).toBeVisible();
+    await page.evaluate(({ slug, defaults, initialDraft }) => {
+      const key = `hy:presentation:${slug}:v1`;
+      const theme = JSON.parse(localStorage.getItem(key) ?? JSON.stringify(defaults));
+      theme.galleryLimit = 100;
+      theme.effects = { opening: "none", scroll: false, hearts: false, petals: false, sparkles: false, butterflies: false, background: false, guestbook: false, falling: { enabled: false, preset: "butterflies" } };
+      theme.sections = Object.fromEntries(["hero", "couple", "story", "countdown", "events", "gallery", "rsvp", "gift", "guestbook", "closing"].map(section => [section, { enabled: false }]));
+      theme.elements = { "hero-photo": { enabled: false } };
+      theme.continuousSections = {};
+      theme.textElements = {};
+      theme.gallerySettings = { animation: "none" };
+      theme.removeBranding = false;
+      if (theme.giftSettings) theme.giftSettings.enabled = false;
+      localStorage.setItem(key, JSON.stringify(theme));
+      const draftKey = `hy:draft:${slug}`;
+      const draft = JSON.parse(localStorage.getItem(draftKey) ?? JSON.stringify(initialDraft));
+      draft.rsvpEnabled = false;
+      draft.visibleSections = draft.visibleSections.filter((section: string) => section !== "rsvp" && section !== "gift");
+      localStorage.setItem(draftKey, JSON.stringify(draft));
+      window.dispatchEvent(new Event("hy-studio-storage"));
+    }, { slug: template.slug, defaults: defaultPresentation(template.slug), initialDraft: createInitialDraft(freshInvitationWedding(template)) });
+    await expect(indicator(page)).toContainText("Basic · 129.000đ");
+    await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Hiệu ứng", exact: true }).click();
+    await page.getByRole("button", { name: "Hiệu ứng rơi", exact: true }).click();
+    for (const [preset, price] of [["stars", "Premium · 249.000đ"], ["butterflies", "Luxury · 349.000đ"], ["stars", "Premium · 249.000đ"], ["none", "Basic · 129.000đ"]] as const) {
+      await page.getByRole("button", { name: fallingLabels[preset], exact: true }).click();
+      await expect(indicator(page)).toContainText(price);
+    }
+  }
+});
 
 test("fresh direct editors match all advertised plans and the publishing dialog", async ({ page }) => {
   for (const [slug, plan] of [
@@ -129,7 +296,7 @@ async function setGallery(page: Page, count: number) {
   }, count);
 }
 
-test("album tier changes synchronize recommendation and persisted selection", async ({ page }) => {
+test("unused album capacity preserves settings without raising the price", async ({ page }) => {
   const paymentRequests: string[] = [];
   page.on("request", (request) => { if (new URL(request.url()).pathname.startsWith("/api/payments/")) paymentRequests.push(request.url()); });
   await page.goto("/editor/hy-su");
@@ -138,13 +305,13 @@ test("album tier changes synchronize recommendation and persisted selection", as
   const select = settings.getByLabel("Giới hạn ảnh theo gói");
   await expect(select).toHaveValue("20");
   await expect(settings).toContainText("Giới hạn mặc định của mẫu: 20 ảnh.");
-  for (const [limit, label] of [["20", "Basic · 129.000đ"], ["50", "Premium · 249.000đ"], ["100", "Luxury · 349.000đ"], ["50", "Premium · 249.000đ"], ["20", "Basic · 129.000đ"], ["100", "Luxury · 349.000đ"]] as const) {
+  for (const limit of ["20", "50", "100", "50", "20", "100"]) {
     await select.selectOption(limit);
-    await expect(indicator(page)).toContainText(label);
+    await expect(indicator(page)).toContainText("Basic · 129.000đ");
     await expect(settings.locator(".gallery-settings-section h4").last()).toContainText(`/${limit}`);
   }
   await page.reload();
-  await expect(indicator(page)).toContainText("Luxury · 349.000đ");
+  await expect(indicator(page)).toContainText("Basic · 129.000đ");
   await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Hình ảnh", exact: true }).click();
   await expect(select).toHaveValue("100");
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("hy:presentation:hy-su:v1")!).albumPlanSource)).toBe("manual");
@@ -181,7 +348,7 @@ test("premium defaults and legacy ambiguous limits remain intact until reset", a
   await page.reload();
   await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Hình ảnh", exact: true }).click();
   await expect(select).toHaveValue("100");
-  await expect(indicator(page)).toContainText("Luxury");
+  await expect(indicator(page)).toContainText("Premium");
   await page.getByRole("button", { name: "Khôi phục giới hạn mặc định" }).click();
   await expect(select).toHaveValue("50");
   await expect(indicator(page)).toContainText("Premium");

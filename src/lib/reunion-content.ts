@@ -49,6 +49,12 @@ export const reunionContentSchema = z.object({
 });
 
 export type ReunionContent = z.infer<typeof reunionContentSchema>;
+export const reunionDraftSchema = z.object({
+  version: z.literal(1), id: z.string().uuid(), templateSlug: z.literal("the-reunion"),
+  content: reunionContentSchema, title: plainText(80).refine(Boolean),
+  themeVariant: z.string().regex(/^[a-z][a-z0-9-]{0,39}$/).default("original"),
+}).strict();
+export const reunionDraftKey = (id: string) => `hy:reunion-draft:${id}:v1`;
 
 export function defaultReunionContent(): ReunionContent {
   return reunionContentSchema.parse({

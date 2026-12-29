@@ -22,6 +22,7 @@
 .editor-minimum-plan { position: relative; flex: none; color: #694851; font-size: 12px; }
 .editor-minimum-plan summary { cursor: pointer; list-style: none; padding: 8px; border-radius: 5px; background: #f8efed; white-space: nowrap; }
 .editor-minimum-plan summary::-webkit-details-marker { display: none; }
+.editor-plan-info { display: inline-block; margin-left: 4px; vertical-align: -2px; }
 .editor-minimum-plan summary:focus-visible { outline: 2px solid #792e3d; outline-offset: 2px; }
 .editor-minimum-plan[data-invalid] summary { color: #9c333d; background: #fff0ef; }
 .editor-minimum-plan-tooltip { display: none; position: absolute; z-index: 20; top: 100%; right: 0; width: min(320px, calc(100vw - 24px)); max-height: min(50dvh, 360px); overflow-y: auto; padding: 12px; border: 1px solid #e6d5d0; border-radius: 8px; background: #fffdfb; color: #514348; box-shadow: 0 8px 24px #40232824; line-height: 1.5; }
@@ -564,8 +565,8 @@
   .editor-top-actions { flex: 0 0 auto; margin: 0; gap: 2px; flex-wrap: nowrap; }
   .editor-top-actions .editor-preview-button, .editor-mobile-more > summary { display: grid; place-items: center; width: 44px; min-width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: transparent; color: #792e3d; }
   .editor-preview-button span { display: none; }
-  .editor-minimum-plan { position: static; order: 0; flex: 0 0 auto; max-width: 56px; text-align: left; }
-  .editor-minimum-plan summary { display: block; overflow: hidden; max-width: 56px; padding: 5px 4px; font-size: 10px; text-overflow: ellipsis; }
+  .editor-minimum-plan { position: static; order: 0; flex: 0 0 auto; max-width: 72px; text-align: left; }
+  .editor-minimum-plan summary { display: block; overflow: hidden; max-width: 72px; padding: 5px 4px; font-size: 10px; text-overflow: ellipsis; }
   .editor-plan-full { display: none; }
   .editor-plan-mobile { display: inline; }
   .editor-minimum-plan-tooltip { position: fixed; top: calc(58px + env(safe-area-inset-top)); right: 8px; }
@@ -607,6 +608,15 @@
   .editor-canvas-controls button { min-height: 44px; padding-inline: 8px; }
   .editor-quick-panel { display: none; }
   .editor-app :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"]), textarea, select) { font-size: 16px; }
+  .editor-app [contenteditable] { font-size: 16px; }
+  .editor-app[data-keyboard-open] { position: fixed; top: var(--editor-viewport-top, 0px); left: 0; height: var(--editor-viewport-height); padding-top: 0; }
+  .editor-app[data-keyboard-open] .editor-workarea { padding-bottom: 0; }
+  .editor-app[data-keyboard-open] :is(.editor-toolrail, .editor-more-tools-menu) { display: none; }
+  .editor-app[data-keyboard-open] .editor-toolpanel:not(.is-collapsed):not([data-sheet="collapsed"]) { inset: 0; height: 100%; max-height: 100%; border-radius: 0; }
+  .editor-app[data-keyboard-open] .editor-sheet-handle { display: none; }
+  .editor-app[data-keyboard-open] .editor-panel-content { padding-bottom: 16px; }
+  .editor-app[data-keyboard-open] .editor-inspector.is-text-editing { box-sizing: border-box; inset: 0; width: 100%; min-height: 0; max-height: 100%; overscroll-behavior: none; }
+  .editor-app[data-keyboard-open]:has(.editor-toolpanel:not(.is-collapsed):not([data-sheet="collapsed"])) .editor-canvas { pointer-events: none; }
   .editor-app .gallery-settings .gallery-layout-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .editor-app .gallery-mobile-count { display: inline; color: var(--editor-muted); font-size: 12px; font-weight: 400; }
   .editor-app .gallery-advanced-settings > summary { display: flex; align-items: center; min-height: 44px; color: #792e3d; font-weight: 600; cursor: pointer; }

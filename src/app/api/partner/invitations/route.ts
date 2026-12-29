@@ -20,7 +20,7 @@ export async function POST(request: Request) {
   }
   if (!customer.success || customer.data.partner_id !== access.partner.id || customer.data.id !== d.customerId)
     return partnerError("Không tìm thấy khách hàng.", 404);
-  if (customer.data.customer_type !== "wedding")
+  if ((d.template === "the-reunion") !== (customer.data.customer_type === "reunion"))
     return partnerError("Chưa có mẫu thiệp phù hợp với khách hàng này.", 400);
   const initial = createPartnerInvitationContent(d.template, d.invitationId, customer.data);
   const result = await access.client.rpc("create_partner_invitation", {

@@ -10,6 +10,7 @@ export interface ThemeVariant { id: string; name: string; swatch: string; tokens
 
 // Each row follows the existing swatches; the first preserves the original design.
 const palettes: Record<TemplateSlug, [string, string, string, string, string][]> = {
+  "the-reunion": [["original", "Trang vở cũ", "#f6f0e5", "#76583d", "#40372f"], ["school", "Sân trường", "#f3f5ec", "#47604a", "#293c2e"]],
   "the-dear-my-love": [["original", "Hồng thư tình", "#fff7f5", "#a52d46", "#63323d"], ["blush", "Hồng phấn", "#fff7f5", "#a05265", "#63323d"]],
   "moonlit-garden": [["original", "Ánh trăng", "#f7f5ef", "#38463d", "#202a35"], ["mist", "Sương đêm", "#e9e2d5", "#52655a", "#273d36"]],
   "hy-su": [["original", "Son truyền thống", "#fff7e8", "#85252d", "#702329"], ["champagne", "Vàng champagne", "#fbf3e3", "#725220", "#44341e"], ["ivory", "Lụa ngà", "#f6e9d2", "#785444", "#48332a"]],

@@ -112,14 +112,14 @@ function harness(options = {}) {
     "@/lib/payment-repository": { findPaymentOrder: async () => ({ ...order, status: "paid",
       fulfillment_status: state === "completed" ? "completed" : state === "processing" ? "processing" : "failed",
       fulfilled_at: state === "completed" ? "2026-01-01T00:00:00Z" : null }) },
-    "@/lib/cloud-invitation": { cloudRowSchema: z.any() },
+    "@/lib/cloud-invitation": { categoryAwareCloudRowSchema: z.any() },
     "@/lib/payment-plans": { getPaymentPlan },
     "@/lib/invitation-requirements": {
       countInvitationImages: () => options.imageCount ?? 0,
       validateInvitationPlan: (saved) => options.entitlement ?? (saved.theme_configuration.removeBranding && order.plan_key === "basic"
         ? { status: "upgrade_required" } : { status: "valid", minimumPlan: order.plan_key, imageCount: options.imageCount ?? 0 }),
     },
-    "@/lib/publishing-validation": { publishingValidationError: () => "" },
+    "@/lib/publishing-validation": { categoryPublishingError: () => "" },
     "@/lib/publication-snapshot": { createPublicInvitationSnapshot: (saved, mapping, config) => {
       assert.equal(saved.id, row.id);
       assert.equal(config.legacyBranding, !options.brandingVersion);

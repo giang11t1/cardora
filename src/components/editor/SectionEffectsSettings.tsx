@@ -2,7 +2,7 @@
 
 
 import { T, useAppLocale } from "@/components/i18n/LocaleProvider";
-import type { AnimationSettings as Settings } from "@/config/animation-presets";
+import { animationLabels, type AnimationSettings as Settings } from "@/config/animation-presets";
 import { EffectEntitlementLabel } from "@/components/PlanEntitlementLabel";
 import { AnimationSettings } from "./AnimationSettings";
 import { EffectsPresetGrid, EffectsSubpanel } from "./EffectsSubpanel";
@@ -35,11 +35,11 @@ export function SectionEffectsSettings({ category, value, section, sections, sel
 }) {
   const { t } = useAppLocale();
   const entrance = category === "entrance";
-  const current = selected ?? Math.max(0, entranceChoices.findIndex((choice) => value.enabled ? choice.preset === value.preset : choice.preset === null));
-  const choice = entranceChoices[current];
+  const current = selected ?? entranceChoices.findIndex((choice) => value.enabled ? choice.preset === value.preset : choice.preset === null);
+  const choice = entranceChoices[current] ?? { description: animationLabels[value.preset], preset: value.enabled ? value.preset : null };
   const patch = (change: Partial<Settings>) => onChange({ ...value, ...change });
   return <EffectsSubpanel title={entrance ? "Hiệu ứng xuất hiện" : "Hiệu ứng liên tục"} onBack={onBack} enabled={value.enabled} onEnabledChange={(enabled) => patch({ enabled })}>
-    <EffectsPresetGrid>{entrance ? entranceChoices.map((item, index) => <button key={item.name} type="button" title={t(item.description)} aria-pressed={current === index} onClick={() => { onSelect(index); onPreview({ ...value, enabled: item.preset !== null, preset: item.preset ?? value.preset }); }}><span aria-hidden="true">{item.icon}</span>{t(item.name)}{item.preset && <EffectEntitlementLabel kind="animation" id={item.preset} decorative />}</button>) : continuousChoices.map((item) => <button key={item.preset} type="button" aria-pressed={value.enabled && value.preset === item.preset} onClick={() => { const next = { ...value, preset: item.preset, enabled: true }; onChange(next); onPreview(next); }}><span aria-hidden="true">{item.icon}</span>{t(item.name)}<EffectEntitlementLabel kind="animation" id={item.preset} decorative /></button>)}</EffectsPresetGrid>
+    <EffectsPresetGrid>{entrance ? entranceChoices.map((item, index) => <button key={item.name} type="button" title={t(item.description)} aria-pressed={current === index} onClick={() => { onSelect(index); onApply({ ...value, enabled: item.preset !== null, preset: item.preset ?? value.preset }, scope === "all"); }}><span aria-hidden="true">{item.icon}</span>{t(item.name)}{item.preset && <EffectEntitlementLabel kind="animation" id={item.preset} decorative />}</button>) : continuousChoices.map((item) => <button key={item.preset} type="button" aria-pressed={value.enabled && value.preset === item.preset} onClick={() => { const next = { ...value, preset: item.preset, enabled: true }; onChange(next); onPreview(next); }}><span aria-hidden="true">{item.icon}</span>{t(item.name)}<EffectEntitlementLabel kind="animation" id={item.preset} decorative /></button>)}</EffectsPresetGrid>
     {entrance && <p className="effect-description">{t(choice.description)}</p>}
     <label><T text={"Phần thiệp"} /><select value={section} onChange={(event) => onSection(event.target.value)}>{Object.entries(sections).map(([id, name]) => <option key={id} value={id}>{t(name)}</option>)}</select></label>
     {entrance ? <>

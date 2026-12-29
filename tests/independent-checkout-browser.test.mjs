@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import { z } from "zod";
+import * as checkoutPerformance from "../src/lib/checkout-performance.ts";
 
 const userId = "11111111-1111-4111-8111-111111111111";
 const invitationId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -49,6 +50,7 @@ function harness({ operations = [], prepareStatus = 201, createStatus = 200, rel
   const context = vm.createContext({ module: testModule, exports: testModule.exports, fetch, Response, URL, Date });
   vm.runInContext(`(function(require,module,exports){${code}\n})`, context)((name) => {
     if (name === "zod") return { z };
+    if (name === "@/lib/checkout-performance") return checkoutPerformance;
     if (name === "@/lib/supabase/browser") return { browserSupabase: () => client };
     throw new Error(`Unexpected dependency ${name}`);
   }, testModule, testModule.exports);

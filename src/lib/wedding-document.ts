@@ -53,12 +53,19 @@ export function templateAlbumLimit(slug: TemplateSlug) {
   return getPaymentPlan(plan).imageLimit;
 }
 export function defaultPresentation(slug: TemplateSlug): WeddingPresentation {
+  if (slug === "the-reunion") return weddingPresentationSchema.parse({
+    version: 1, galleryLimit: 20, albumPlanSource: "default",
+    effects: { opening: "none", hearts: false, petals: false, sparkles: false, butterflies: false, background: false, guestbook: false, scroll: true },
+    music: defaultMusicSettings, themeVariant: "original", removeBranding: false,
+    liveWishes: { enabled: false, guestbookEnabled: false, allowSubmissions: false, hearts: false },
+  });
   return weddingPresentationSchema.parse({ version: 1, galleryLimit: templateAlbumLimit(slug), albumPlanSource: "default", sections: {}, elements: {}, effects: { ...templateAnimationProfiles[slug].effects }, music: { ...defaultMusicSettings, ...(DEMO_TEMPLATE_MUSIC_ENABLED ? { enabled: true, trackId: templateDefaultMusic[slug], start: "automatic" } : {}) } });
 }
 export const presentationKey = (id: string) => `hy:presentation:${id}:v1`;
 
 /** Legacy fields are projections; once edited, the document owns module content. */
 export function resolveWeddingDocument(data: WeddingData, document: WeddingDocument, slug: TemplateSlug) {
+  if (slug === "the-reunion") throw new Error("The Reunion requires its category-specific renderer.");
   const theme = resolveInvitationTheme(slug, data.theme, document.themeVariant);
   const themeTokens = theme.tokens;
   const weddingEvents = document.weddingEvents ?? data.events.map((event) => eventSchema.parse({ ...event, kind: event.family === "both" ? "reception" : event.family }));

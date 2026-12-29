@@ -101,7 +101,8 @@ test("all tools share one scroll body with fixed chrome and keyboard-aware sizin
     return rect.top >= panel.top && rect.bottom <= panel.bottom;
   })).toBe(true);
   expect(await previewPosition(page)).toBe(preview);
-  expect((await page.locator(".editor-toolrail").boundingBox())!.y + (await page.locator(".editor-toolrail").boundingBox())!.height).toBeLessThanOrEqual(460);
+  await expect(page.locator(".editor-toolrail")).toBeHidden();
+  expect((await page.locator(".editor-toolpanel").boundingBox())!.y + (await page.locator(".editor-toolpanel").boundingBox())!.height).toBeLessThanOrEqual(460);
 });
 
 for (const width of [390, 1440]) test(`combined map preview keeps event-specific directions explicit at ${width}px`, async ({ page, context }) => {

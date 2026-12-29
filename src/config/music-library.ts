@@ -36,7 +36,7 @@ export const DEMO_MUSIC_TRACK_ID = "demo:ngay-chung-doi";
 /** Temporary sample-template assignment; saved customer music is never overwritten. */
 export const DEMO_TEMPLATE_MUSIC_ENABLED = true;
 
-export const templateDefaultMusic = {
+export const templateDefaultMusic: Record<WeddingTemplateSlug, string> & { "the-reunion"?: never } = {
   "the-dear-my-love": "library:26ad3f8c-9221-4f04-becb-b347bd828221",
   "moonlit-garden": "demo:marry-you",
   "hy-su": "demo:dam-cuoi-tren-duong-que",
@@ -48,7 +48,7 @@ export const templateDefaultMusic = {
   "secret-garden": "demo:when-you-tell-me",
   amour: "demo:beautiful-in-white",
   "the-eternity": "demo:love-paradise",
-} as const satisfies Record<TemplateSlug, string>;
+};
 
 /** Supplied assets are not covered by the generated WAV's CC0 dedication. */
 const suppliedTracks: readonly MusicTrack[] = ([
@@ -100,4 +100,4 @@ export const musicLibrary: readonly MusicTrack[] = Object.freeze([...suppliedTra
   availablePlans: ["basic", "premium", "luxury", "demo"],
   publication: "allowed",
 }]);
-import type { TemplateSlug } from "../lib/catalog";
+import type { WeddingTemplateSlug } from "../lib/catalog";

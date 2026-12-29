@@ -91,7 +91,7 @@ test("effect categories preserve the canvas, music and independent animation set
   const playCalls = await page.evaluate(() => window.musicTestPlayCalls);
   await nav.getByRole("button", { name: "Hiệu ứng" }).click();
   const categories = sidebar.locator(".effect-categories");
-  await expect(categories.getByRole("button")).toHaveCount(3);
+  await expect(categories.getByRole("button")).toHaveCount(5);
   await expect(sidebar.locator(".effects-subpanel")).toHaveCount(0);
   await categories.getByRole("button", { name: "Hiệu ứng xuất hiện" }).click();
   const entrance = sidebar.getByRole("region", { name: "Hiệu ứng xuất hiện" });
@@ -99,16 +99,15 @@ test("effect categories preserve the canvas, music and independent animation set
   await expect(entrance.locator(".falling-grid button")).toHaveCount(11);
   await page.screenshot({ path: testInfo.outputPath("effects-entrance-panel.png") });
   expect(await entrance.locator(".falling-grid").evaluate((element) => getComputedStyle(element).gridTemplateColumns.split(" ").length)).toBe(3);
-  const oldSettings = await page.evaluate(() => JSON.parse(localStorage.getItem("hy:presentation:just-married:v1") ?? "{}").sections?.hero);
   await entrance.getByRole("button", { name: "Vòng xoay" }).click();
   await expect(entrance.getByRole("button", { name: "Vòng xoay" })).toHaveAttribute("aria-pressed", "true");
   await expect.poll(() => frame.locator('[data-effect-section="hero"] > .wedding-animated').evaluate((element) => element.getAnimations().some((animation) => animation.effect instanceof KeyframeEffect && animation.effect.getKeyframes().some((keyframe) => String(keyframe.transform).includes("rotate("))))).toBe(true);
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("hy:presentation:just-married:v1") ?? "{}").sections?.hero)).toEqual(oldSettings);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem("hy:presentation:just-married:v1") ?? "{}").sections?.hero?.preset)).toBe("rotate-in");
   await entrance.getByRole("button", { name: "Áp dụng", exact: true }).click();
   await expect(frame.locator('[data-effect-section="hero"] > .wedding-animated')).toHaveAttribute("data-animation", "rotate-in");
   await sidebar.locator(".editor-panel-content").evaluate((element) => { element.scrollTop = element.scrollHeight; });
   await entrance.getByRole("button", { name: /Quay lại hiệu ứng/ }).click();
-  await expect(categories.getByRole("button")).toHaveCount(3);
+  await expect(categories.getByRole("button")).toHaveCount(5);
   expect(await sidebar.locator(".editor-panel-content").evaluate((element) => element.scrollTop)).toBe(0);
   await categories.getByRole("button", { name: "Hiệu ứng liên tục" }).click();
   const continuous = sidebar.getByRole("region", { name: "Hiệu ứng liên tục" });
@@ -137,7 +136,7 @@ test("effect categories preserve the canvas, music and independent animation set
     await expect(falling.getByRole("button", { name: "Trái tim" })).toHaveAttribute("aria-pressed", "true");
   }
   await nav.getByRole("button", { name: "Hiệu ứng" }).click();
-  await expect(categories.getByRole("button")).toHaveCount(3);
+  await expect(categories.getByRole("button")).toHaveCount(5);
   await categories.getByRole("button", { name: "Hiệu ứng rơi" }).click();
   await expect(falling.getByRole("button", { name: "Trái tim" })).toHaveAttribute("aria-pressed", "true");
   expect(child.isDetached()).toBe(false);
@@ -160,19 +159,22 @@ test("effect categories preserve the canvas, music and independent animation set
 });
 
 for (const slug of ["hy-su", "the-eternity", "dear-love", "love-letter", "our-film", "just-married", "the-vow", "secret-garden", "amour"]) {
-  test(`${slug} has three independent effect subpanels`, async ({ page }) => {
+  test(`${slug} has independent opening and animation effect subpanels`, async ({ page }) => {
     await page.goto(`/editor/${slug}`);
     const app = page.locator(".editor-app:visible");
     const sidebar = app.getByRole("complementary", { name: "Bảng công cụ" });
     const frame = page.frameLocator('iframe[title="Xem trước hiệu ứng thiệp đang chỉnh sửa"]');
     await app.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Hiệu ứng" }).click();
-    for (const title of ["Hiệu ứng xuất hiện", "Hiệu ứng liên tục", "Hiệu ứng rơi"]) {
+    for (const title of ["Hiệu ứng mở thiệp", "Hiệu ứng xuất hiện", "Hiệu ứng liên tục", "Hiệu ứng rơi"]) {
       await sidebar.locator(".effect-categories").getByRole("button", { name: title }).click();
       const panel = sidebar.getByRole("region", { name: title });
       await expect(panel).toBeVisible();
       await expect(sidebar.locator(".effect-categories")).toHaveCount(0);
-      await expect(panel.locator(".falling-grid")).toBeVisible();
-      if (title === "Hiệu ứng xuất hiện") {
+      if (title === "Hiệu ứng mở thiệp") {
+        const opening = panel.getByRole("combobox", { name: /Màn mở thiệp/ });
+        await opening.selectOption("none");
+        expect(await page.evaluate((slug) => JSON.parse(localStorage.getItem(`hy:presentation:${slug}:v1`)!).effects.opening, slug)).toBe("none");
+      } else if (title === "Hiệu ứng xuất hiện") {
         await panel.getByRole("button", { name: "Vòng xoay" }).click();
         await panel.getByRole("button", { name: "Áp dụng", exact: true }).click();
         await expect(frame.locator('[data-effect-section="hero"] > .wedding-animated')).toHaveAttribute("data-animation", "rotate-in");

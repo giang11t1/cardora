@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { cloudRowSchema } from "./cloud-invitation";
+import { categoryAwareCloudRowSchema, type CloudContent } from "./cloud-invitation";
+import { reunionContentSchema } from "./reunion-content";
 import { savedArtworkSchema } from "./atelier";
 import { invitationImageOverridesSchema } from "./invitation-images";
 import { weddingPresentationSchema } from "./wedding-document";
@@ -15,9 +16,9 @@ export const publishRequestSchema = z.object({
 }).strict();
 
 export function createPublicInvitationSnapshot(row: unknown, assetMap: Record<string, string>, options: { legacyBranding?: boolean; independentPublication?: boolean } = {}) {
-  const invitation = cloudRowSchema.parse(row);
+  const invitation = categoryAwareCloudRowSchema.parse(row);
   const music = invitation.theme_configuration.music;
-  if (invitation.content.wedding.music.enabled && music.enabled && music.trackId?.startsWith("local:") &&
+  if ("wedding" in invitation.content && invitation.content.wedding.music.enabled && music.enabled && music.trackId?.startsWith("local:") &&
     !/\.(?:mp3|wav|ogg|m4a)$/.test(assetMap[music.trackId] ?? "")) {
     throw new Error("Tệp nhạc tải lên không hợp lệ. Hãy tải lại tệp âm thanh trước khi xuất bản.");
   }
@@ -29,22 +30,15 @@ export function createPublicInvitationSnapshot(row: unknown, assetMap: Record<st
     throw new Error("The asset list must match the invitation's exact referenced files.");
   }
 
-  const parsedWedding = weddingDataSchema.parse(invitation.content.wedding);
-  const wedding = weddingDataSchema.parse(projectPublicWedding(parsedWedding, crypto.randomUUID(), options.independentPublication));
-  if (parsedWedding.gift?.demo && !invitation.theme_configuration.giftSettings) wedding.gift.enabled = false;
-  const draft = draftSchema.parse(projectPublicDraft(invitation.content.draft));
-  const artwork = invitation.content.artwork ? savedArtworkSchema.parse(projectPublicArtwork(invitation.content.artwork)) : null;
-  const images = invitationImageOverridesSchema.parse(projectPublicImages(invitation.content.images));
   const safePresentation = weddingPresentationSchema.parse({
     ...projectPublicPresentation(invitation.theme_configuration),
     ...(!options.legacyBranding ? { brandingPolicyVersion: 1 } : {}),
   });
-
+  const content = "reunion" in invitation.content ? {
+    version: 1 as const, reunion: reunionContentSchema.parse(invitation.content.reunion),
+  } : publicWeddingContent(invitation.content, invitation.theme_configuration, options.independentPublication);
   const validatedSnapshot = {
-    version: 1 as const,
-    title: invitation.title,
-    content: { version: 1 as const, wedding, draft, artwork, images },
-    theme_configuration: safePresentation,
+    version: 1 as const, title: invitation.title, content, theme_configuration: safePresentation,
   };
   const snapshot = rewriteAssetReferences(validatedSnapshot, assetMap, new Set<string>()) as typeof validatedSnapshot;
   const snapshotPaths = new Set<string>();
@@ -55,8 +49,19 @@ export function createPublicInvitationSnapshot(row: unknown, assetMap: Record<st
   };
   collectPaths(snapshot);
   assertAssetPathsMatch(snapshotPaths, usedAssets);
-  return {
-    snapshot,
-    assetPaths: [...snapshotPaths],
-  };
+  return { snapshot, assetPaths: [...snapshotPaths] };
+}
+
+function publicWeddingContent(content: CloudContent, theme: z.infer<typeof weddingPresentationSchema>, independentPublication?: boolean) {
+  const parsedWedding = weddingDataSchema.parse(content.wedding);
+  const wedding = weddingDataSchema.parse(projectPublicWedding(parsedWedding, crypto.randomUUID(), independentPublication));
+  if (!independentPublication) {
+    // The legacy publisher's allowlist requires an empty, disabled guestbook.
+    wedding.guestbook.enabled = false;
+    wedding.sections.guestbook = false;
+  }
+  if (parsedWedding.gift?.demo && !theme.giftSettings) wedding.gift.enabled = false;
+  return { version: 1 as const, wedding, draft: draftSchema.parse(projectPublicDraft(content.draft)),
+    artwork: content.artwork ? savedArtworkSchema.parse(projectPublicArtwork(content.artwork)) : null,
+    images: invitationImageOverridesSchema.parse(projectPublicImages(content.images)) };
 }

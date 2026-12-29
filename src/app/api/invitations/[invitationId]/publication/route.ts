@@ -2,7 +2,7 @@ import { z } from "zod";
 import { serverSupabase } from "@/lib/supabase/server";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { publicationStateSchema } from "@/lib/invitation-publication";
-import { canonicalJson, cloudRowSchema } from "@/lib/cloud-invitation";
+import { canonicalJson, categoryAwareCloudRowSchema as cloudRowSchema } from "@/lib/cloud-invitation";
 import { resolveEffectiveInvitation } from "@/lib/effective-invitation";
 
 const headers = { "Cache-Control": "private, no-store, max-age=0" };

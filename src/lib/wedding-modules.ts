@@ -101,7 +101,7 @@ export const calendarSettingsSchema = z.object({
   timezone: timezoneSchema.default(DEFAULT_TIMEZONE),
 });
 export const venueSettingsSchema = z.object({ embed: z.boolean().default(true), photos: z.boolean().default(true) });
-export const moduleProfiles: Record<TemplateSlug, { gallery: GallerySettings["layout"]; music: string; venue: string }> = {
+export const moduleProfiles: Record<Exclude<TemplateSlug, "the-reunion">, { gallery: GallerySettings["layout"]; music: string; venue: string }> = {
   "the-dear-my-love": { gallery: "editorial", music: "Romantic Piano", venue: "postcard" },
   "moonlit-garden": { gallery: "editorial", music: "Romantic Piano", venue: "botanical" },
   "hy-su": { gallery: "grid", music: "Traditional Wedding", venue: "traditional" },

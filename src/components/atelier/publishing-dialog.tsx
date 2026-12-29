@@ -2,7 +2,7 @@
 
 
 import { useAppLocale } from "@/components/i18n/LocaleProvider";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Check, CheckCircle2, Copy, Download, X } from "lucide-react";
 import { publishingPackages } from "@/config/publishing-packages";
@@ -23,8 +23,9 @@ function T({ text }: { text: string }) {
   const { t } = useAppLocale();
   return <>{t(text)}</>;
 }
+const subscribeHydration = () => () => {};
 
-export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = "chú rể", invitationId, localDraftKey, onPublish, onCheckout, onPublished, requirements, editorHref, independent = false, hasPublications = false, onLegacyUpdate }: { onClose: () => void; brideName?: string; groomName?: string; invitationId?: string; localDraftKey?: string; onPublish?: (slug: string) => Promise<void>; onCheckout?: (plan: PaymentPlanKey, slug: string, onStage: (stage: CheckoutStage) => void, resumeOnly?: boolean, bilingual?: boolean) => Promise<CheckoutDetails>; onPublished?: () => void; requirements?: ReturnType<typeof useMinimumPlan>; editorHref?: string; independent?: boolean; hasPublications?: boolean; onLegacyUpdate?: () => void }) {
+export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = "chú rể", invitationId, localDraftKey, onPublish, onCheckout, onPublished, requirements, editorHref, independent = false, hasPublications = false, onLegacyUpdate, initialPlan, bilingualAvailable = true, onPlanChange }: { onClose: () => void; brideName?: string; groomName?: string; invitationId?: string; localDraftKey?: string; onPublish?: (slug: string) => Promise<void>; onCheckout?: (plan: PaymentPlanKey, slug: string, onStage: (stage: CheckoutStage) => void, resumeOnly?: boolean, bilingual?: boolean) => Promise<CheckoutDetails>; onPublished?: () => void; requirements?: ReturnType<typeof useMinimumPlan>; editorHref?: string; independent?: boolean; hasPublications?: boolean; onLegacyUpdate?: () => void; initialPlan?: PaymentPlanKey; bilingualAvailable?: boolean; onPlanChange?: (plan: PaymentPlanKey, bilingual: boolean) => void }) {
   const { t, locale } = useAppLocale();
   const errorText = (message: string) => {
     const upgrade = message.match(/^Thiệp này cần gói (BASIC|PREMIUM|LUXURY) hoặc cao hơn\. Hãy quay lại chọn gói phù hợp\.(.*)$/);
@@ -33,8 +34,8 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
       + (upgrade[2] ? ` ${t(upgrade[2].trim())}` : "");
   };
   const dialog = useRef<HTMLDialogElement>(null);
-  const [portalTarget, setPortalTarget] = useState<HTMLElement | null>(null);
-  const [selected, setSelected] = useState<PaymentPlanKey>(() => requirements?.minimumPlan ?? "premium");
+  const portalTarget = useSyncExternalStore(subscribeHydration, () => document.body, () => null);
+  const [selected, setSelected] = useState<PaymentPlanKey>(() => requirements?.minimumPlan ?? initialPlan ?? "basic");
   const [requestBilingual, setRequestBilingual] = useState(false);
   const [languageNotice, setLanguageNotice] = useState("");
   const [serverMinimum, setServerMinimum] = useState<PaymentPlanKey | null>(null);
@@ -69,6 +70,17 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
   const [restoreFailed, setRestoreFailed] = useState(false);
   const [confirmation, setConfirmation] = useState<"change" | "cancel" | null>(null);
   const [availabilityVersion, setAvailabilityVersion] = useState(0);
+  const requirementsKey = JSON.stringify([requirements, requestBilingual]);
+  const [selectionKey, setSelectionKey] = useState(requirementsKey);
+  if (selectionKey !== requirementsKey) {
+    setSelectionKey(requirementsKey);
+    setSelected(requestBilingual ? "luxury" : requirements?.minimumPlan ?? initialPlan ?? "basic");
+    setServerMinimum(null);
+    setServerReasons([]);
+    setPendingUpgrade(null);
+    setConfirmedPlan(null);
+  }
+  useEffect(() => { onPlanChange?.(checkout?.plan ?? existing?.plan ?? selected, requestBilingual); }, [selected, checkout?.plan, existing?.plan, requestBilingual, onPlanChange]);
   const availability = slugCheck?.slug === slug && slugCheck.version === availabilityVersion ? slugCheck.status : "checking";
   const [pollVersion, setPollVersion] = useState(0);
   const [pollPaused, setPollPaused] = useState(false);
@@ -91,7 +103,6 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
   const developmentPayment = process.env.NODE_ENV === "development" && process.env.NEXT_PUBLIC_CARDORA_DEV_PAYMENTS === "true" && !!onCheckout;
   const paymentEnabled = !!onCheckout && (process.env.NODE_ENV === "production" || developmentPayment);
   const developmentPublishing = process.env.NODE_ENV === "development" && !!onPublish && !developmentPayment;
-  useEffect(() => { setPortalTarget(document.body); }, []);
   useLayoutEffect(() => {
     if (!portalTarget || !dialog.current) return;
     const element = dialog.current;
@@ -268,7 +279,8 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
       if (failure instanceof PublicationSlugConflictError) { setAvailabilityVersion((version) => version + 1); setPendingUpgrade(null); }
       if (failure instanceof PlanUpgradeRequiredError) {
         if (!failure.reasons.length || failure.reasons.some((reason) => reason.kind !== "module" || reason.id !== "bilingualInvitation")) {
-          setServerMinimum((previous) => previous && planOrder.indexOf(previous) > planOrder.indexOf(failure.minimumPlan) ? previous : failure.minimumPlan);
+          setServerMinimum(failure.minimumPlan);
+          setSelected(failure.minimumPlan);
           setServerReasons(failure.reasons);
         }
         setReservationPending(failure.reservationPending);
@@ -401,7 +413,11 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
     setConfirmation(action);
   };
   if (!portalTarget) return null;
-  return createPortal(<dialog ref={dialog} className="publishing-dialog" lang={locale} onClose={() => { stopPolling.current?.(); onClose(); }} onCancel={(event) => { if (inFlight.current) event.preventDefault(); }} onClick={(event) => { if (event.target === dialog.current && !inFlight.current) dialog.current?.close(); }}>
+  return createPortal(<dialog ref={dialog} className="publishing-dialog" lang={locale} onClose={(event) => {
+    // Strict Mode can queue a cleanup close event before the dialog is reopened.
+    if (event.currentTarget.open) return;
+    stopPolling.current?.(); onClose();
+  }} onCancel={(event) => { if (inFlight.current) event.preventDefault(); }} onClick={(event) => { if (event.target === dialog.current && !inFlight.current) dialog.current?.close(); }}>
     <div className={`publishing-dialog-surface${checkout || verified ? " publishing-dialog-surface-payment" : ""}`}>
     <button className="publishing-close" aria-label={t("Đóng")} disabled={busy} onClick={() => dialog.current?.close()}><X size={20} /></button>
     {choosing ? <div>
@@ -502,7 +518,7 @@ export function PublishingDialog({ onClose, brideName = "cô dâu", groomName = 
     {availability === "taken" && slugCheck?.suggestion && <p><T text={"Đường dẫn gợi ý:"} />{" "}
       <button type="button" className="text-link" disabled={busy} onClick={() => setCustomSlug(slugCheck.suggestion!)}>{slugCheck.suggestion}</button></p>}
     {availability === "taken" && slugCheck?.suggestionError && <p role="status"><T text={"Không thể tìm đường dẫn gợi ý. Hãy thử đường dẫn khác."} /></p>}
-    <label className="publishing-bilingual"><input type="checkbox" checked={requestBilingual} disabled={busy} onChange={(event) => { const checked = event.target.checked; setRequestBilingual(checked); setLanguageNotice(""); if (checked && selected !== "luxury") { setSelected("luxury"); setConfirmedPlan(null); } if (!reservationPending) setPublishError(""); }} /><span>{t("Tôi muốn xuất bản thiệp song ngữ (cần gói Luxury)")}</span><span className="publishing-bilingual-badge" aria-hidden="true">Luxury</span></label>
+    {bilingualAvailable && <label className="publishing-bilingual"><input type="checkbox" checked={requestBilingual} disabled={busy} onChange={(event) => { const checked = event.target.checked; setRequestBilingual(checked); setLanguageNotice(""); if (checked && selected !== "luxury") { setSelected("luxury"); setConfirmedPlan(null); } if (!reservationPending) setPublishError(""); }} /><span>{t("Tôi muốn xuất bản thiệp song ngữ (cần gói Luxury)")}</span><span className="publishing-bilingual-badge" aria-hidden="true">Luxury</span></label>}
     {languageNotice && <p role="status">{t(languageNotice)}</p>}
     <p>{t("Basic và Premium xuất bản bằng tiếng Việt; Luxury bao gồm chuyển đổi tiếng Việt và tiếng Anh.")}</p>
     {publishError && <p className="form-error" role="alert">{errorText(publishError)}</p>}

@@ -4,6 +4,7 @@ import { z } from "zod";
 import { browserSupabase } from "@/lib/supabase/browser";
 import type { PaymentPlanKey } from "@/lib/payment-plans";
 import type { UpgradeReason } from "@/lib/invitation-requirements";
+import { measureCheckoutStep } from "@/lib/checkout-performance";
 
 const checkoutSchema = z.object({
   orderId: z.string().uuid(), orderCode: z.number().int().safe().positive(),
@@ -20,7 +21,7 @@ async function planUpgradeMessage(response: Response, reservationPending = false
   const body = await response.json().catch(() => null);
   const plan = z.enum(["basic", "premium", "luxury"]);
   const reason = z.union([
-    z.object({ kind: z.enum(["template", "animation", "falling", "opening"]), id: z.string(), minimumPlan: plan }),
+    z.object({ kind: z.enum(["template", "animation", "falling", "opening"]), id: z.string(), minimumPlan: plan, sources: z.array(z.object({ setting: z.string(), inherited: z.boolean() })).optional() }),
     z.object({ kind: z.literal("module"), id: z.enum(["rsvp", "weddingGiftQr", "backgroundMusic", "photoAlbum", "weddingSchedule", "map", "guestManagement", "brandingRemoval", "bilingualInvitation"]), minimumPlan: plan }),
     z.object({ kind: z.literal("images"), id: z.string(), minimumPlan: plan, imageCount: z.number().int().nonnegative() }),
   ]);
@@ -70,21 +71,21 @@ export async function beginPublicationCheckout(options: {
   onStage: (stage: CheckoutStage) => void;
 }): Promise<CheckoutDetails> {
   options.onStage("checking");
-  let operation = await findActivePublicationCheckout(options.invitationId);
+  let operation = await measureCheckoutStep("editor.existing-order", () => findActivePublicationCheckout(options.invitationId));
   if (operation && !options.resumeOnly && operation.orderId) throw new ExistingCheckoutError(operation.orderId, operation.plan);
   if (operation && !options.resumeOnly) throw new Error("Bản chuẩn bị trước vẫn đang giữ đường dẫn. Hãy xem đơn hiện có.");
   if (!operation) {
     if (options.resumeOnly) throw new Error("Chưa tìm thấy đơn thanh toán để tiếp tục.");
     options.onStage("uploading");
-    const assetMap = await options.uploadAssets();
+    const assetMap = await measureCheckoutStep("editor.assets", options.uploadAssets);
     options.onStage("preparing");
     let response: Response;
     try {
-      response = await fetch("/api/payments/prepare", {
+      response = await measureCheckoutStep("api.prepare", () => fetch("/api/payments/prepare", {
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ operationType: "publication", invitationId: options.invitationId,
           plan: options.plan, slug: options.slug, assetMap, expectedUpdatedAt: options.expectedUpdatedAt, bilingual: options.bilingual }),
-      });
+      }));
     } catch {
       throw new Error("Chưa xác nhận được bước chuẩn bị. Hãy thử lại để kiểm tra bản chuẩn bị hiện có.");
     }
@@ -103,10 +104,10 @@ export async function beginPublicationCheckout(options: {
   options.onStage("creating");
   let response: Response;
   try {
-    response = await fetch("/api/payments/create", {
+    response = await measureCheckoutStep("api.create", () => fetch("/api/payments/create", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ operationId: operation.operationId }),
-    });
+    }));
   } catch {
     throw new Error("Chưa rõ trạng thái đơn thanh toán. Hãy mở lại để đối soát đơn cũ; không tạo đơn khác.");
   }

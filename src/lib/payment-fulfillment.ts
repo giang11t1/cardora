@@ -3,10 +3,10 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { adminSupabase } from "@/lib/supabase/admin";
 import { findPaymentOrder } from "@/lib/payment-repository";
-import { cloudRowSchema } from "@/lib/cloud-invitation";
+import { categoryAwareCloudRowSchema as cloudRowSchema } from "@/lib/cloud-invitation";
 import { getPaymentPlan } from "@/lib/payment-plans";
 import { createPublicInvitationSnapshot } from "@/lib/publication-snapshot";
-import { publishingValidationError } from "@/lib/publishing-validation";
+import { categoryPublishingError } from "@/lib/publishing-validation";
 import { countInvitationImages, validateInvitationPlan } from "@/lib/invitation-requirements";
 import { fulfillPendingPaidPublication } from "@/lib/pending-publication-fulfillment";
 
@@ -160,7 +160,7 @@ export async function fulfillPayment(orderId: string): Promise<PaymentFulfillmen
       || row.id !== order.invitation_id || row.owner_id !== order.user_id
       || order.currency !== plan.currency
       || Object.keys(destinationMap).length !== Object.keys(preparation.asset_map).length
-      || publishingValidationError(row.content.draft, [], row.title)) {
+      || categoryPublishingError(row)) {
       if (newValidation) failureCode = "entitlement_invalid";
       throw new Error("Invalid protected preparation.");
     }
@@ -176,7 +176,7 @@ export async function fulfillPayment(orderId: string): Promise<PaymentFulfillmen
     }
     const { snapshot, assetPaths } = createPublicInvitationSnapshot(row, destinationMap, { legacyBranding: !currentBrandingRules });
 
-    if (!newValidation && order.plan_key === "basic") {
+    if (!newValidation && order.plan_key === "basic" && "wedding" in snapshot.content) {
       // Preserve the established publication behavior for preparations created before entitlement validation.
       snapshot.content.wedding.rsvp.enabled = false;
       snapshot.content.wedding.sections.rsvp = false;
@@ -211,11 +211,15 @@ export async function fulfillPayment(orderId: string): Promise<PaymentFulfillmen
     const completion = await admin.rpc("complete_payment_fulfillment", {
       p_order_id: orderId, p_token: claim.token, p_snapshot: snapshot, p_asset_paths: assetPaths,
     });
-    if (completion.error) throw new Error("Publication failed.");
+    if (completion.error) {
+      console.error("[payment fulfillment] Publication RPC failed", completion.error.code);
+      throw new Error("Publication failed.");
+    }
     const completed = await confirmedCompletion();
     if (!completed) throw new Error("Publication was not confirmed.");
     return completed;
-  } catch {
+  } catch (error) {
+    console.error("[payment fulfillment] Failed", { stage: failureCode, message: error instanceof Error ? error.message : "Unexpected error" });
     // A timed-out completion may have committed; never turn that success into a failure.
     let completed: PaymentFulfillmentResult | null = null;
     try { completed = await confirmedCompletion(); }

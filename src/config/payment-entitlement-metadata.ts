@@ -17,6 +17,7 @@ type FallingPreset = typeof fallingPresets[number];
 export const templatePlanMetadata: Readonly<
   Record<TemplateSlug, MinimumPlanMetadata>
 > = {
+  "the-reunion": { minimumPlan: "basic" },
   "hy-su": { minimumPlan: "basic" },
   "dear-love": { minimumPlan: "basic" },
   "just-married": { minimumPlan: "basic" },

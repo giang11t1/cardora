@@ -39,7 +39,7 @@ export function ThumbnailInvitation({ template, wedding }: { template: TemplateI
     <AnimationProvider slug={template.slug} document={silent}>
       <AmbientEffects />
       <InvitationImageProvider value={{}}>
-        <WeddingGuestbookProvider initialEntries={data.guestbook.entries}><Template data={data} storageKey={`hy:thumbnail:${template.slug}`} /></WeddingGuestbookProvider>
+        <WeddingGuestbookProvider initialEntries={data.guestbook.entries}>{Template && <Template data={data} storageKey={`hy:thumbnail:${template.slug}`} />}</WeddingGuestbookProvider>
       </InvitationImageProvider>
     </AnimationProvider>
   </div></InvitationLocaleProvider>;

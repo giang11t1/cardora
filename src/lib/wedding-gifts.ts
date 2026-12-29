@@ -1,13 +1,13 @@
 import { z } from "zod";
 import { imageSourceSchema, plainText } from "./wedding-modules.ts";
-import type { TemplateSlug } from "./catalog";
+import type { WeddingTemplateSlug } from "./catalog";
 
 export const giftStyles = ["traditional", "letter", "pastel", "cinematic", "car", "editorial", "botanical", "heart", "luxury"] as const;
 export const giftStyleLabels: Record<typeof giftStyles[number], string> = {
   traditional: "Đỏ vàng song hỷ", letter: "Phong thư sáp hồng", pastel: "Hộp quà hồng", cinematic: "Hộp phim",
   car: "Xe cưới chở quà", editorial: "Đen trắng tạp chí", botanical: "Giỏ hoa", heart: "Hộp trái tim", luxury: "Champagne ánh vàng",
 };
-export const templateGiftStyles: Record<TemplateSlug, typeof giftStyles[number]> = {
+export const templateGiftStyles: Record<WeddingTemplateSlug, typeof giftStyles[number]> = {
   "the-dear-my-love": "heart",
   "moonlit-garden": "botanical",
   "hy-su": "traditional", "love-letter": "letter", "dear-love": "pastel", "our-film": "cinematic",

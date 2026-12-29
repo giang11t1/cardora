@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import { z } from "zod";
+import * as checkoutPerformance from "../src/lib/checkout-performance.ts";
 
 const owner = "11111111-1111-4111-8111-111111111111";
 const otherOwner = "22222222-2222-4222-8222-222222222222";
@@ -29,6 +30,8 @@ function publication(id, slug, name) {
 
 function harness(options = {}) {
   const calls = [];
+  const storageChecks = [];
+  let activeStorage = 0, peakStorage = 0, authenticationCalls = 0;
   let rows = [publication(publicationA, "publication-a", "A"), publication(publicationB, "publication-b", "B")];
   if (options.assetPath) {
     rows[0].published_snapshot.content.images.cover = `storage://${options.assetPath}`;
@@ -53,7 +56,7 @@ function harness(options = {}) {
     function resolve() {
       calls.push(["select", table, isAdmin, columns, ...filters]);
       if (table === "invitations") return filters.some(([key, value]) => key === "owner_id" && value === owner)
-        ? [{ id: invitationId }] : [];
+        ? [options.draftRow ?? { id: invitationId }] : [];
       if (table === "invitation_publications") return rows.filter((row) =>
         filters.every(([key, value]) => key === "id" ? row.id === value
           : key === "owner_id" ? row.owner_id === value
@@ -71,14 +74,27 @@ function harness(options = {}) {
     return builder;
   };
   const sessionClient = {
-    auth: { getUser: async () => ({ data: { user: options.user === null ? null : { id: options.user ?? owner } }, error: null }) },
+    auth: { getUser: async () => {
+      authenticationCalls++;
+      return { data: { user: options.user === null ? null : { id: options.user ?? owner } }, error: null };
+    } },
     from: (table) => query(table, false),
   };
   const admin = {
     from: (table) => query(table, true),
+    storage: { from: () => ({ info: async path => {
+      storageChecks.push(path);
+      activeStorage++;
+      peakStorage = Math.max(peakStorage, activeStorage);
+      try {
+        await new Promise(resolve => setTimeout(resolve, 5));
+        return path === options.missingAsset ? { data: null, error: { status: 404 } } : { data: { size: 100 }, error: null };
+      } finally { activeStorage--; }
+    } }) },
     rpc: async (name, args) => {
       calls.push(["rpc", name, args]);
       if (options.rpcError) return { data: null, error: { code: options.rpcError, message: "injected" } };
+      if (name === "prepare_pending_publication") return { data: publicationA, error: null };
       const current = rows.find((row) => row.id === args.p_publication_id);
       if (!current || current.updated_at !== args.p_expected_updated_at) return { data: null, error: { code: "40001" } };
       const next = {
@@ -107,8 +123,9 @@ function harness(options = {}) {
   const dependencies = {
     "server-only": {}, zod: { z },
     "@/lib/supabase/server": { serverSupabase: async () => sessionClient },
+    "@/lib/checkout-performance": checkoutPerformance,
     "@/lib/supabase/admin": { adminSupabase: () => admin },
-    "@/lib/cloud-invitation": { cloudRowSchema: z.any() },
+    "@/lib/cloud-invitation": { categoryAwareCloudRowSchema: z.any(), reunionCloudContentSchema: z.object({ version: z.literal(1), reunion: z.object({ className: z.string() }) }).strict() },
     "@/lib/effective-invitation": { resolveEffectiveInvitation: (value) => value },
     "@/lib/invitation-requirements": {
       giftPublicationError: () => "",
@@ -116,8 +133,8 @@ function harness(options = {}) {
         ? { status: "upgrade_required", details: { minimumPlan: "luxury", imageCount: 0, upgradeReasons: [] } }
         : { status: "valid", minimumPlan: plan, imageCount: 0 },
     },
-    "@/lib/publishing-validation": { publishingValidationError: () => "" },
-    "@/lib/publication-snapshot": { createPublicInvitationSnapshot: () => ({}) },
+    "@/lib/publishing-validation": { categoryPublishingError: () => "" },
+    "@/lib/publication-snapshot": { createPublicInvitationSnapshot: () => ({ assetPaths: options.assetPaths ?? [] }) },
     "@/lib/wedding-slug": { isValidWeddingSlug: () => true },
     "@/lib/payment-plans": { getPaymentPlan: (key) => ({ key, amount: key === "basic" ? 129000 : key === "premium" ? 249000 : 349000 }) },
     "@/lib/atelier": { savedArtworkSchema: z.any() },
@@ -135,8 +152,34 @@ function harness(options = {}) {
     if (!(name in dependencies)) throw new Error(`Unexpected dependency ${name}`);
     return dependencies[name];
   }, loaded, loaded.exports);
-  return { service: loaded.exports, calls, rows };
+  return { service: loaded.exports, calls, rows, storageChecks,
+    metrics: () => ({ activeStorage, peakStorage, authenticationCalls }) };
 }
+
+test("publication reservation validates every asset with bounded concurrency and reuses the authenticated scope", async () => {
+  const assetPaths = Array.from({ length: 9 }, (_, index) => `asset-${index}`);
+  const h = harness({ assetPaths, draftRow: { id: invitationId, owner_id: owner, updated_at: updatedAt, content: {}, theme_configuration: {} } });
+  const reservation = await h.service.preparePendingPublicationReservation({
+    invitationId, slug: "local-publication", plan: "basic", assetMap: {}, expectedUpdatedAt: updatedAt,
+  });
+  assert.equal(reservation.id, publicationA);
+  assert.equal(reservation.ownerId, owner);
+  assert.deepEqual(h.storageChecks, assetPaths);
+  assert.deepEqual(h.metrics(), { activeStorage: 0, peakStorage: 4, authenticationCalls: 1 });
+  assert.equal(h.calls.filter(call => call[0] === "rpc").length, 1);
+});
+
+test("publication asset failure drains all in-flight checks and never reserves a snapshot", async () => {
+  const assetPaths = Array.from({ length: 9 }, (_, index) => `asset-${index}`);
+  const h = harness({ assetPaths, missingAsset: assetPaths[0],
+    draftRow: { id: invitationId, owner_id: owner, updated_at: updatedAt, content: {}, theme_configuration: {} } });
+  await assert.rejects(h.service.preparePendingPublicationReservation({
+    invitationId, slug: "local-publication", plan: "basic", assetMap: {}, expectedUpdatedAt: updatedAt,
+  }), /Could not verify an invitation asset/);
+  assert.deepEqual(h.storageChecks, assetPaths.slice(0, 4));
+  assert.equal(h.metrics().activeStorage, 0);
+  assert.equal(h.calls.filter(call => call[0] === "rpc").length, 0);
+});
 
 test("the owner list includes both publications and each publication's own entitlement metadata", async () => {
   const h = harness();

@@ -2,10 +2,11 @@ import "server-only";
 import { z } from "zod";
 import { serverSupabase } from "@/lib/supabase/server";
 import { adminSupabase } from "@/lib/supabase/admin";
-import { cloudRowSchema } from "@/lib/cloud-invitation";
+import { categoryAwareCloudRowSchema as cloudRowSchema } from "@/lib/cloud-invitation";
 import { resolveEffectiveInvitation } from "@/lib/effective-invitation";
 import { giftPublicationError, validateInvitationPlan } from "@/lib/invitation-requirements";
-import { publishingValidationError } from "@/lib/publishing-validation";
+import { categoryPublishingError } from "@/lib/publishing-validation";
+import { reunionCloudContentSchema } from "@/lib/cloud-invitation";
 import { createPublicInvitationSnapshot } from "@/lib/publication-snapshot";
 import { isValidWeddingSlug } from "@/lib/wedding-slug";
 import { getPaymentPlan, type PaymentPlanKey } from "@/lib/payment-plans";
@@ -14,6 +15,7 @@ import { invitationImageOverridesSchema } from "@/lib/invitation-images";
 import { draftSchema } from "@/lib/wedding-draft-schema";
 import { weddingDataSchema } from "@/lib/wedding-drafts";
 import { weddingPresentationSchema } from "@/lib/wedding-document";
+import { forEachCheckoutAsset, measureCheckoutStep } from "@/lib/checkout-performance";
 
 const publicationSchema = z.object({
   id: z.string().uuid(),
@@ -45,13 +47,13 @@ const entitlementSchema = z.object({
 const publicSnapshotSchema = z.object({
   version: z.literal(1),
   title: z.string().min(1).max(200),
-  content: z.object({
+  content: z.union([reunionCloudContentSchema, z.object({
     version: z.literal(1),
     wedding: weddingDataSchema,
     draft: draftSchema,
     artwork: savedArtworkSchema.nullable(),
     images: invitationImageOverridesSchema,
-  }).strict(),
+  }).strict()]),
   theme_configuration: weddingPresentationSchema,
   bilingual: z.literal(true).optional(),
 }).strict();
@@ -266,10 +268,11 @@ export async function updateManagedInvitationPublication(
   });
   if (!parsedSnapshot.success) throw new PublicationManagementError("invalid");
   const updatedSnapshot = parsedSnapshot.data;
+  const validationSnapshot = publicSnapshotSchema.parse(mapStoredAssets(updatedSnapshot));
   const requirementInput = {
     template_id: publication.template_id,
-    content: { wedding: updatedSnapshot.content.wedding },
-    theme_configuration: updatedSnapshot.theme_configuration,
+    content: validationSnapshot.content,
+    theme_configuration: validationSnapshot.theme_configuration,
   };
   const validation = validateInvitationPlan(requirementInput, entitlement.data.package_id);
   if (validation.status === "upgrade_required") {
@@ -284,8 +287,9 @@ export async function updateManagedInvitationPublication(
     });
   }
   if (validation.status !== "valid"
-    || publishingValidationError(updatedSnapshot.content.draft, [], updatedSnapshot.title)
+    || categoryPublishingError({ ...requirementInput, title: updatedSnapshot.title })
     || giftPublicationError(requirementInput)) {
+    console.error("[invitation publication] Content validation failed", { validation: validation.status });
     throw new PublicationManagementError("invalid");
   }
   if (updatedSnapshot.bilingual && entitlement.data.package_id !== "luxury") {
@@ -306,6 +310,7 @@ export async function updateManagedInvitationPublication(
     p_required_plan: updatedSnapshot.bilingual ? "luxury" : validation.minimumPlan,
   });
   if (error) {
+    console.error("[invitation publication] Snapshot update rejected", { code: error.code });
     if (error.code === "40001") throw new PublicationManagementError("conflict");
     if (error.code === "42501") throw new PublicationManagementError("entitlement_expired");
     if (error.code === "P0002") throw new PublicationManagementError("not_found");
@@ -358,16 +363,20 @@ const pendingRequestSchema = z.object({
 }).strict();
 
 export async function preparePendingPublication(input: z.input<typeof pendingRequestSchema>): Promise<string> {
+  return (await preparePendingPublicationReservation(input)).id;
+}
+
+export async function preparePendingPublicationReservation(input: z.input<typeof pendingRequestSchema>) {
   const request = pendingRequestSchema.parse(input);
-  const { client, ownerId } = await ownerClient();
-  const { data, error } = await client.from("invitations")
+  const { client, ownerId } = await measureCheckoutStep("publication.auth", ownerClient);
+  const { data, error } = await measureCheckoutStep("publication.read-draft", async () => await client.from("invitations")
     .select("id, owner_id, template_id, title, content, theme_configuration, updated_at")
-    .eq("id", request.invitationId).eq("owner_id", ownerId).maybeSingle();
+    .eq("id", request.invitationId).eq("owner_id", ownerId).maybeSingle());
   if (error) throw new Error("Could not load invitation.", { cause: error });
   if (!data) throw new Error("Invitation not found.");
   const row = cloudRowSchema.parse(data);
   if (row.updated_at !== request.expectedUpdatedAt) throw new Error("Invitation changed; save it again before preparing publication.");
-  if (publishingValidationError(row.content.draft, [], row.title)) throw new Error("Invitation content is invalid.");
+  if (categoryPublishingError(row)) throw new Error("Invitation content is invalid.");
   const effective = cloudRowSchema.parse(resolveEffectiveInvitation(row));
   if (request.bilingual && request.plan !== "luxury") {
     throw new Error("Bilingual publishing requires Luxury.");
@@ -380,16 +389,16 @@ export async function preparePendingPublication(input: z.input<typeof pendingReq
   const { assetPaths } = createPublicInvitationSnapshot(effective, request.assetMap);
   const admin = adminSupabase();
   if (!admin) throw new Error("Publication preparation is not configured.");
-  for (const path of assetPaths) {
+  await measureCheckoutStep("publication.asset-validation", () => forEachCheckoutAsset(assetPaths, async (path) => {
     const result = await admin.storage.from("invitation-assets").info(path);
     if (result.error || !result.data) throw new Error("Could not verify an invitation asset.", { cause: result.error });
-  }
-  const result = await admin.rpc("prepare_pending_publication", {
+  }));
+  const result = await measureCheckoutStep("publication.reserve-snapshot", async () => await admin.rpc("prepare_pending_publication", {
     p_invitation_id: row.id, p_owner_id: ownerId, p_slug: request.slug, p_plan_key: request.plan,
     p_content_snapshot: { ...effective, bilingual: request.bilingual === true },
     p_theme_snapshot: effective.theme_configuration,
     p_asset_map: request.assetMap, p_expected_updated_at: request.expectedUpdatedAt,
-  });
+  }));
   if (result.error) throw new Error("Could not prepare publication.", { cause: result.error });
-  return z.string().uuid().parse(result.data);
+  return { id: z.string().uuid().parse(result.data), client, ownerId };
 }

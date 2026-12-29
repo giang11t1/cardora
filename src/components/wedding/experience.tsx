@@ -93,6 +93,7 @@ function WeddingExperienceContent({ template, wedding, embed = false, themeVaria
   const accent = readableAccent(data.theme.accent);
   const customPalette = settings.invitationTheme.custom ? settings.themeTokens : null;
   const Template = templateRegistry[template.slug];
+  if (!Template) throw new Error("Wedding renderer cannot render this template category.");
   return <GiftPreviewContext.Provider value={!published && !showcase && (editorPreview || autoPreview)}><PublicationGuestIdentityProvider publicationId={publicationId} independentPublication={published && !!publicationId && !legacyPublication}><WeddingGuestbookProvider key={`${publicationId ?? "demo"}:${publicationSlug ?? storageId ?? template.slug}`}
     initialEntries={published ? [] : data.guestbook.entries}
     publicationId={published && data.guestbook.enabled && settings.liveWishes.guestbookEnabled ? publicationId : undefined}

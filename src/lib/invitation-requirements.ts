@@ -1,15 +1,16 @@
 import { animationSchema, defaultAnimation, resolveFallingEffects } from "../config/animation-presets.ts";
 import { templateAnimationProfiles } from "../config/template-animation-profiles.ts";
 import { getTemplate, type TemplateSlug } from "./catalog.ts";
-import { minimumPlanForEffect, minimumPlanForInvitation, minimumPlanForTemplate, type EffectKind, type EnabledEffect, type ModuleFeature, type MetadataIssue } from "./invitation-entitlements.ts";
+import { minimumPlanForEffect, minimumPlanForInvitation, type EffectKind, type EnabledEffect, type ModuleFeature, type MetadataIssue } from "./invitation-entitlements.ts";
 import { getPaymentPlan, minimumPlanForFeature, planOrder, type PaymentPlanKey } from "./payment-plans.ts";
 import { defaultPresentation, resolveWeddingDocument, weddingPresentationSchema } from "./wedding-document.ts";
 import type { WeddingData } from "./wedding.ts";
 import { configuredRecipient, visibleGiftRecipients } from "./wedding-gifts.ts";
+import { reunionContentSchema, type ReunionContent } from "./reunion-content.ts";
 
 export type RequirementSource = {
   template_id: string;
-  content: { wedding: WeddingData };
+  content: { wedding: WeddingData } | { reunion: ReunionContent };
   theme_configuration?: unknown;
 };
 
@@ -20,7 +21,7 @@ export type RequirementIssue =
   | { code: "image_limit_exceeded"; imageCount: number };
 
 export type UpgradeReason =
-  | { kind: "template" | EffectKind; id: string; minimumPlan: PaymentPlanKey }
+  | { kind: "template" | EffectKind; id: string; minimumPlan: PaymentPlanKey; sources?: { setting: string; inherited: boolean }[] }
   | { kind: "module"; id: ModuleFeature; minimumPlan: PaymentPlanKey }
   | { kind: "images"; id: string; minimumPlan: PaymentPlanKey; imageCount: number };
 
@@ -30,6 +31,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 /** Counts gallery slots plus unique local images elsewhere, matching payment preparation. */
 export function countInvitationImages(content: unknown, themeConfiguration: unknown): number {
+  if (isRecord(content) && isRecord(content.reunion)) {
+    const reunion = content.reunion;
+    return (Array.isArray(reunion.gallery) ? reunion.gallery.length : 0) + (reunion.cover ? 1 : 0);
+  }
   const wedding = isRecord(content) && isRecord(content.wedding) ? content.wedding : {};
   const theme = isRecord(themeConfiguration) ? themeConfiguration : {};
   const configuredGallery = Array.isArray(theme.galleryImages) ? theme.galleryImages : undefined;
@@ -118,22 +123,25 @@ function collectEnabledEffects(
   slug: TemplateSlug,
   data: WeddingData,
   document: ReturnType<typeof resolveWeddingDocument>,
-): EnabledEffect[] {
-  const effects = new Map<string, EnabledEffect>();
-  const add = (kind: EffectKind, id: string) => {
+): (EnabledEffect & { sources: { setting: string; inherited: boolean }[] })[] {
+  const effects = new Map<string, EnabledEffect & { sources: { setting: string; inherited: boolean }[] }>();
+  const add = (kind: EffectKind, id: string, setting: string, inherited = false) => {
     if (id === "none") return;
-    effects.set(`${kind}:${id}`, { kind, id });
+    const key = `${kind}:${id}`;
+    const effect = effects.get(key) ?? { kind, id, sources: [] };
+    effect.sources.push({ setting, inherited });
+    effects.set(key, effect);
   };
-  const addAnimation = (value: unknown, sectionControlled = false) => {
+  const addAnimation = (value: unknown, setting: string, sectionControlled = false, inherited = false) => {
     const parsed = animationSchema.safeParse(value);
     if (!parsed.success || !parsed.data.enabled || (sectionControlled && !document.effects.scroll && parsed.data.trigger === "on-scroll")) return;
-    add("animation", parsed.data.preset);
+    add("animation", parsed.data.preset, setting, inherited);
   };
   const activeSection = (section: keyof WeddingData["sections"]) => sectionIsRendered(data, section, document);
 
-  if (document.effects.opening !== "none") add("opening", document.effects.opening);
+  if (document.effects.opening !== "none") add("opening", document.effects.opening, "effects.opening");
   const falling = resolveFallingEffects(document.effects);
-  if (falling.enabled && falling.preset !== "none") add("falling", falling.preset);
+  if (falling.enabled && falling.preset !== "none") add("falling", falling.preset, "effects.falling", !document.effects.falling);
 
   if (activeSection("hero")) {
     const heroNames = animationSchema.parse({
@@ -142,44 +150,68 @@ function collectEnabledEffects(
       ...document.elements["hero-names"],
       ...document.sections.hero,
     });
-    addAnimation(heroNames, true);
+    addAnimation(heroNames, "sections.hero", true, !document.sections.hero?.preset && !document.elements["hero-names"]?.preset);
     if (["love-letter", "our-film", "the-vow", "secret-garden", "amour"].includes(slug)) {
       addAnimation({
         ...defaultAnimation,
         ...templateAnimationProfiles[slug].photo,
         ...document.elements["hero-photo"],
-      }, true);
+      }, "elements.hero-photo", true, !document.elements["hero-photo"]?.preset);
     }
-    if (slug === "love-letter") addAnimation({ ...defaultAnimation, preset: "typewriter", duration: 1.8 }, true);
-    if (slug === "our-film" || slug === "the-vow") addAnimation({ ...defaultAnimation, preset: "parallax", intensity: 0.4 }, true);
-    if (slug === "secret-garden") addAnimation({ ...defaultAnimation, preset: "rotate-in", duration: 2 }, true);
+    if (slug === "love-letter") addAnimation({ ...defaultAnimation, preset: "typewriter", duration: 1.8 }, "template.hero", true, true);
+    if (slug === "our-film" || slug === "the-vow") addAnimation({ ...defaultAnimation, preset: "parallax", intensity: 0.4 }, "template.hero", true, true);
+    if (slug === "secret-garden") addAnimation({ ...defaultAnimation, preset: "rotate-in", duration: 2 }, "template.hero", true, true);
     const continuous = document.continuousSections?.hero;
-    if (continuous) addAnimation(continuous);
+    if (continuous) addAnimation(continuous, "continuousSections.hero");
   }
 
   const sections = Object.keys(data.sections) as (keyof WeddingData["sections"])[];
   for (const section of sections) {
     if (section === "hero" || !activeSection(section)) continue;
     const settings = animationSchema.parse({ ...templateAnimationProfiles[slug].section, ...document.sections[section] });
-    addAnimation({ ...settings, enabled: settings.enabled && document.effects.scroll });
+    addAnimation({ ...settings, enabled: settings.enabled && document.effects.scroll }, `sections.${section}`, false, !document.sections[section]?.preset);
     const continuous = document.continuousSections?.[section];
-    if (continuous) addAnimation(continuous);
+    if (continuous) addAnimation(continuous, `continuousSections.${section}`);
 
     if (section === "gallery" && document.galleryImages.length) {
       const animation = document.gallerySettings.animation;
-      if (animation === "profile") addAnimation({ ...defaultAnimation, ...templateAnimationProfiles[slug].photo });
-      else if (animation !== "none") addAnimation({ ...defaultAnimation, preset: animation });
+      if (animation === "profile") addAnimation({ ...defaultAnimation, ...templateAnimationProfiles[slug].photo }, "gallerySettings.animation", true, true);
+      else if (animation !== "none") addAnimation({ ...defaultAnimation, ...templateAnimationProfiles[slug].photo, preset: animation }, "gallerySettings.animation", true);
     }
   }
 
   for (const [id, settings] of Object.entries(document.textElements ?? {})) {
     const section = sectionForTextId(id);
-    if ((section && activeSection(section) || id === "footer.credit") && settings.animation) addAnimation(settings.animation);
+    if ((section && activeSection(section) || id === "footer.credit" && !document.removeBranding) && settings.animation) addAnimation(settings.animation, `textElements.${id}.animation`);
   }
   return [...effects.values()];
 }
 
 export function extractInvitationRequirements(invitation: RequirementSource, legacyGiftRules = false) {
+  if ("reunion" in invitation.content) {
+    const valid = invitation.template_id === "the-reunion" && reunionContentSchema.safeParse(invitation.content.reunion).success;
+    const configuration = weddingPresentationSchema.safeParse(invitation.theme_configuration);
+    const imageCount = countInvitationImages(invitation.content, invitation.theme_configuration);
+    const modules: ModuleFeature[] = ["photoAlbum", "weddingSchedule", "map"];
+    const validationIssues: RequirementIssue[] = [];
+    if (!getTemplate(invitation.template_id)) validationIssues.push({ code: "unknown_template", templateId: invitation.template_id });
+    if (!valid || !configuration.success) validationIssues.push({ code: "invalid_configuration", path: "reunion", message: "Invalid reunion content or theme." });
+    const theme = configuration.success ? configuration.data : null;
+    if (theme && (theme.liveWishes?.enabled || theme.liveWishes?.guestbookEnabled || theme.liveWishes?.allowSubmissions ||
+      theme.effects.guestbook || theme.effects.hearts || theme.giftSettings?.enabled || theme.rsvpCeremonySelectionEnabled ||
+      theme.music.enabled || theme.effects.opening !== "none" || theme.effects.petals || theme.effects.sparkles || theme.effects.butterflies ||
+      theme.effects.background || theme.removeBranding || theme.effects.falling?.enabled)) {
+      validationIssues.push({ code: "invalid_configuration", path: "theme", message: "Unsupported reunion features." });
+    }
+    const minimumPlan = imageCount <= 20 ? "basic" as const : imageCount <= 50 ? "premium" as const : imageCount <= 100 ? "luxury" as const : null;
+    if (!minimumPlan) validationIssues.push({ code: "image_limit_exceeded", imageCount });
+    return {
+      requirements: { templateId: invitation.template_id, enabledEffects: [] as EnabledEffect[], modules, imageCount },
+      minimumPlan: validationIssues.length ? null : minimumPlan,
+      upgradeReasons: minimumPlan && minimumPlan !== "basic" ? [{ kind: "images" as const, id: "reunion-gallery", minimumPlan, imageCount }] : [],
+      validationIssues,
+    };
+  }
   const templateId = invitation.template_id;
   const content = invitation.content;
   const legacyPresentation = content.wedding.presentation;
@@ -216,12 +248,10 @@ export function extractInvitationRequirements(invitation: RequirementSource, leg
     if (data.sections.gift && document.giftSettings.enabled && realGift &&
       (!legacyGiftRules || (!data.gift.demo && visibleGiftRecipients(document.giftSettings, false).length > 0))) modules.push("weddingGiftQr");
 
-    requirements.enabledEffects = enabledEffects;
+    requirements.enabledEffects = enabledEffects.map(({ kind, id }) => ({ kind, id }));
     requirements.modules = modules;
     const result = minimumPlanForInvitation(requirements);
     minimumPlan = result.minimumPlan;
-    const albumPlan = planOrder.find((plan) => document.galleryLimit <= getPaymentPlan(plan).imageLimit);
-    if (minimumPlan && albumPlan && planOrder.indexOf(albumPlan) > planOrder.indexOf(minimumPlan)) minimumPlan = albumPlan;
     validationIssues.push(...result.issues.map((issue) => ({
       code: issue.status === "unknown" ? "unknown_metadata" as const : "unclassified_metadata" as const,
       kind: issue.kind,
@@ -229,22 +259,15 @@ export function extractInvitationRequirements(invitation: RequirementSource, leg
     })));
     if (result.imageLimitExceeded) validationIssues.push({ code: "image_limit_exceeded", imageCount });
 
-    const templateRequirement = minimumPlanForTemplate(templateId);
-    if (templateRequirement.status === "classified" && planOrder.indexOf(templateRequirement.minimumPlan) > 0) {
-      upgradeReasons.push({ kind: "template", id: templateId, minimumPlan: templateRequirement.minimumPlan });
-    }
     for (const effect of enabledEffects) {
       const requirement = minimumPlanForEffect(effect.kind, effect.id);
       if (requirement.status === "classified" && planOrder.indexOf(requirement.minimumPlan) > 0) {
-        upgradeReasons.push({ kind: effect.kind, id: effect.id, minimumPlan: requirement.minimumPlan });
+        upgradeReasons.push({ kind: effect.kind, id: effect.id, minimumPlan: requirement.minimumPlan, sources: effect.sources });
       }
     }
     for (const feature of modules) {
       const requiredPlan = minimumPlanForFeature(feature);
       if (planOrder.indexOf(requiredPlan) > 0) upgradeReasons.push({ kind: "module", id: feature, minimumPlan: requiredPlan });
-    }
-    if (albumPlan && planOrder.indexOf(albumPlan) > 0) {
-      upgradeReasons.push({ kind: "images", id: "gallery-plan", minimumPlan: albumPlan, imageCount: document.galleryLimit });
     }
     if (imageCount > getPaymentPlan("basic").imageLimit) {
       const requiredPlan = planOrder.find((plan) => imageCount <= getPaymentPlan(plan).imageLimit);
@@ -257,6 +280,7 @@ export function extractInvitationRequirements(invitation: RequirementSource, leg
 }
 
 export function giftPublicationError(invitation: RequirementSource): string {
+  if ("reunion" in invitation.content) return "";
   const { template, document } = effectivePresentation(invitation.template_id, invitation.theme_configuration, invitation.content.wedding.presentation);
   if (!template || !document) return "";
   const data = invitation.content.wedding;

@@ -6,14 +6,15 @@ import { adminSupabase } from "@/lib/supabase/admin";
 import { findPaymentOrder } from "@/lib/payment-repository";
 import { getPaymentPlan } from "@/lib/payment-plans";
 import { serverSupabase } from "@/lib/supabase/server";
-import { cloudRowSchema } from "@/lib/cloud-invitation";
-import { publishingValidationError } from "@/lib/publishing-validation";
+import { categoryAwareCloudRowSchema as cloudRowSchema } from "@/lib/cloud-invitation";
+import { categoryPublishingError } from "@/lib/publishing-validation";
 import { validateInvitationPlan, type PlanUpgradeDetails } from "@/lib/invitation-requirements";
 import { vietQrAccountNumber } from "@/lib/payment-vietqr";
 import { paymentTransferDetailsSchema } from "@/lib/payment-transfer-details";
 import { paymentBankName } from "@/lib/payment-bank";
 import { canAccessInvitation } from "@/lib/partner-invitation-access";
 import { configuredSiteOrigin } from "@/lib/site-metadata";
+import { measureCheckoutStep } from "@/lib/checkout-performance";
 
 const claimSchema = z.object({
   order_id: z.string().uuid(),
@@ -82,12 +83,14 @@ async function checkoutForOrder(
 
   if (!claim.created) {
     try {
-      const current = await provider.paymentRequests.get(order.provider_order_code);
+      const [current, { data: saved, error }] = await Promise.all([
+        provider.paymentRequests.get(order.provider_order_code),
+        admin.from("payment_orders").select("provider_transfer_details")
+          .eq("id", order.id).eq("user_id", userId).maybeSingle(),
+      ]);
       if (current.orderCode !== order.provider_order_code || current.amount !== order.amount) throw new PaymentCheckoutError("conflict");
       if (!order.provider_payment_link_id || !order.checkout_url || !claim.qr_code) throw new PaymentCheckoutError("unavailable");
       if (current.id !== order.provider_payment_link_id || current.status !== "PENDING") throw new PaymentCheckoutError("conflict");
-      const { data: saved, error } = await admin.from("payment_orders").select("provider_transfer_details")
-        .eq("id", order.id).eq("user_id", userId).maybeSingle();
       if (error || !saved) throw new PaymentCheckoutError("unavailable");
       const raw = z.object({ provider_transfer_details: z.unknown().optional() }).parse(saved).provider_transfer_details;
       const details = raw == null ? null : paymentTransferDetailsSchema.parse(raw);
@@ -96,7 +99,7 @@ async function checkoutForOrder(
       return { orderId: order.id, orderCode: order.provider_order_code, amount: order.amount, currency: order.currency,
         checkoutUrl: order.checkout_url, qrCode: claim.qr_code,
         accountNumber: details?.accountNumber ?? vietQrAccountNumber(claim.qr_code),
-        bin: details?.bin ?? null, bankName: details ? await paymentBankName(details.bin) : null,
+        bin: details?.bin ?? null, bankName: details ? await paymentBankName(details.bin, 250) : null,
         accountName: details?.accountName ?? null, description: details?.description ?? null,
         expiresAt: order.expires_at, status: order.status };
     } catch (error) {
@@ -106,10 +109,10 @@ async function checkoutForOrder(
   }
 
   try {
-    const link = await provider.paymentRequests.create({
+    const link = await measureCheckoutStep("payos.create", () => provider.paymentRequests.create({
       orderCode: order.provider_order_code, amount: order.amount, description: "Cardora checkout",
       cancelUrl: returnUrl, returnUrl, expiredAt: expiresAt,
-    });
+    }));
     if (link.orderCode !== order.provider_order_code || link.amount !== order.amount || link.currency !== order.currency
       || link.status !== "PENDING" || !link.paymentLinkId || !link.qrCode || !link.checkoutUrl
       || (link.expiredAt !== undefined && link.expiredAt !== expiresAt)
@@ -120,17 +123,20 @@ async function checkoutForOrder(
     });
     if (!parsedDetails.success) console.warn("[payment checkout] Provider transfer details unavailable");
     const details = parsedDetails.success ? parsedDetails.data : null;
-    const { error } = await admin.rpc("store_prepared_payment_link_details", {
-      p_order_id: order.id, p_user_id: userId, p_link_id: link.paymentLinkId, p_checkout_url: link.checkoutUrl,
-      p_qr_code: link.qrCode, p_expires_at: order.expires_at,
-      p_transfer_details: details,
-    });
+    const [{ error }, bankName] = await Promise.all([
+      measureCheckoutStep("order.persist-link", async () => await admin.rpc("store_prepared_payment_link_details", {
+        p_order_id: order.id, p_user_id: userId, p_link_id: link.paymentLinkId, p_checkout_url: link.checkoutUrl,
+        p_qr_code: link.qrCode, p_expires_at: order.expires_at,
+        p_transfer_details: details,
+      })),
+      details ? measureCheckoutStep("bank.optional-directory", () => paymentBankName(details.bin, 250)) : Promise.resolve(null),
+    ]);
     if (error) throw new Error("Could not save payment link.", { cause: error });
     const accountNumber = typeof link.accountNumber === "string" && /^[a-z0-9]{1,32}$/i.test(link.accountNumber)
       ? link.accountNumber : vietQrAccountNumber(link.qrCode);
     return { orderId: order.id, orderCode: order.provider_order_code, amount: order.amount, currency: order.currency,
       checkoutUrl: link.checkoutUrl, qrCode: link.qrCode, accountNumber,
-      bin: details?.bin ?? null, bankName: details ? await paymentBankName(details.bin) : null,
+      bin: details?.bin ?? null, bankName,
       accountName: details?.accountName ?? null, description: details?.description ?? null,
       expiresAt: order.expires_at, status: order.status };
   } catch {
@@ -147,13 +153,13 @@ async function checkoutForOrder(
   }
 }
 
-export async function createPreparedCheckout(preparationId: string, userId: string) {
+export async function createPreparedCheckout(preparationId: string, userId: string, kind?: "preparation" | "publication" | "upgrade") {
   const session = await serverSupabase();
   if (!session) throw new PaymentCheckoutError("unavailable");
-  const { data: { user }, error: authError } = await session.auth.getUser();
+  const { data: { user }, error: authError } = await measureCheckoutStep("create.auth", () => session.auth.getUser());
   if (authError || !user || user.id !== userId) throw new PaymentCheckoutError("not_found");
 
-  const { data: rawPreparation, error: preparationError } = await session.from("payment_preparations")
+  const { data: rawPreparation, error: preparationError } = kind && kind !== "preparation" ? { data: null, error: null } : await session.from("payment_preparations")
     .select("id, user_id, invitation_id, plan_key, payment_order_id, status, content_snapshot")
     .eq("id", preparationId).eq("user_id", userId).maybeSingle();
   if (preparationError) throw new PaymentCheckoutError("unavailable");
@@ -169,7 +175,7 @@ export async function createPreparedCheckout(preparationId: string, userId: stri
     }
     const snapshot = cloudRowSchema.safeParse(preparation.data.content_snapshot);
     if (!snapshot.success || snapshot.data.id !== preparation.data.invitation_id || snapshot.data.owner_id !== userId
-      || publishingValidationError(snapshot.data.content.draft, [], snapshot.data.title)) {
+      || categoryPublishingError(snapshot.data)) {
       throw new PaymentCheckoutError("conflict");
     }
     const currentGiftRules = z.object({ gift_entitlement_version: z.literal(1) }).safeParse(preparation.data.content_snapshot).success;
@@ -202,7 +208,7 @@ export async function createPreparedCheckout(preparationId: string, userId: stri
     return checkoutForOrder(claim.order_id, userId, claim, plan.key, context);
   }
 
-  const { data: rawOperation, error: operationError } = await session.from("pending_publication_operations")
+  const { data: rawOperation, error: operationError } = kind && kind !== "publication" ? { data: null, error: null } : await session.from("pending_publication_operations")
     .select("id, owner_id, plan_key, status").eq("id", preparationId).eq("owner_id", userId).maybeSingle();
   if (operationError) throw new PaymentCheckoutError("unavailable");
   if (rawOperation) {

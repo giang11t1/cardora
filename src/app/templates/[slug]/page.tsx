@@ -19,12 +19,23 @@ export function generateStaticParams() { return templates.map(({ slug }) => ({ s
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const template = getTemplate((await params).slug);
   if (!template) notFound();
+  if (template.slug === "the-reunion") return pageMetadata(`/templates/${template.slug}`, "The Reunion — Thiệp họp lớp",
+    `${template.description} Chỉnh lớp, trường, niên khóa và lịch họp lớp. Xuất bản từ Basic.`, template.image);
   return pageMetadata(`/templates/${template.slug}`, `Mẫu thiệp cưới ${template.name} – Phong cách ${template.category.toLowerCase()}`,
     `${template.description} Xem mẫu thiệp cưới ${template.name}, chỉnh ảnh và nội dung; xuất bản từ gói ${getTemplatePackage(template.slug).name}.`, template.image);
 }
 async function TemplateDetailContent({ params }: { params: Promise<{ slug: string }> }) {
   const template = getTemplate((await params).slug);
   if (!template) notFound();
+  if (template.slug === "the-reunion") return <main id="main-content" className="container detail-page">
+    <Link className="text-link back-link" href="/templates"><ArrowLeft size={16} />Bộ sưu tập thiệp</Link>
+    <DetailThemeProvider template={template}><div className="template-detail-grid">
+      <div className="detail-cover"><DetailLivePreview template={template} /></div>
+      <div className="detail-copy"><div className="section-note">Họp lớp · Basic</div><h1>{template.name}</h1><p>{template.description}</p>
+        <DetailThemeSwatches template={template} /><div className="detail-price">Từ <DetailPrice price={template.price} /></div>
+        <TemplateDetailActions template={template} /><div className="detail-features">{["Tên lớp, trường & niên khóa", "Lịch họp lớp & bản đồ địa điểm", "Album ảnh & thông tin ban liên lạc", "Basic: tiếng Việt, không RSVP hay sổ lưu bút"].map((item) => <span key={item}><Check size={16} />{item}</span>)}</div>
+      </div></div></DetailThemeProvider>
+  </main>;
   return <main id="main-content" className="container detail-page">
     <Breadcrumbs items={[{ label: "Cardora", href: "/" }, { label: "Thiệp cưới online", href: "/thiep-cuoi-online" },
       { label: "Mẫu thiệp cưới", href: "/templates" }, { label: template.name, href: `/templates/${template.slug}` }]} />
@@ -42,5 +53,5 @@ async function TemplateDetailContent({ params }: { params: Promise<{ slug: strin
     <section className="related-templates"><h2><T text="Có thể bạn cũng thích" /></h2><TemplateCollection featured exclude={template.slug} previewEnabled={false} /></section></main>;
 }
 export default async function TemplateDetailPage({ params }: { params: Promise<{ slug: string }> }) {
-  return <SiteShell>{await TemplateDetailContent({ params })}</SiteShell>;
+  return <SiteShell><Suspense fallback={<main className="container detail-page" role="status">Đang mở mẫu thiệp…</main>}><TemplateDetailContent params={params} /></Suspense></SiteShell>;
 }

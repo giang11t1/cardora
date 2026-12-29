@@ -10,8 +10,15 @@ import { presentationKey } from "@/lib/wedding-document";
 import { canonicalJson, cloudRowSchema } from "@/lib/cloud-invitation";
 import type { z } from "zod";
 import { EditorWorkspace } from "./workspace";
+import { categoryAwareCloudRowSchema } from "@/lib/cloud-invitation";
+import { ReunionWorkspace } from "@/components/reunion/ReunionWorkspace";
 
 export function CloudEditorLoader({ raw }: { raw: unknown }) {
+  const reunion = categoryAwareCloudRowSchema.safeParse(raw);
+  if (reunion.success && reunion.data.template_id === "the-reunion") {
+    if (!getTemplate("the-reunion")) return <main className="route-state"><p role="alert">Mẫu thiệp chưa khả dụng.</p></main>;
+    return <ReunionWorkspace row={reunion.data} />;
+  }
   const parsed = cloudRowSchema.safeParse(raw);
   if (!parsed.success) return <main className="route-state"><p role="alert"><T text={"Dữ liệu thiệp không hợp lệ hoặc chưa được hỗ trợ."} /></p></main>;
   return <CloudEditorWorkspace row={parsed.data} />;

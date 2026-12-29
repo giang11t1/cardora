@@ -1,21 +1,29 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { reunionContentSchema, type ReunionContent } from "@/lib/reunion-content";
 import { localDateTime, zonedDateTimeToIso } from "@/lib/wedding-calendar";
 import { reorderItems } from "@/lib/wedding-modules";
 import "./reunion-editor.css";
 
-export function ReunionContentEditor({ initial, save, images }: {
+export function ReunionContentEditor({ initial, save, images, onChange }: {
   initial: ReunionContent;
   save: (content: ReunionContent) => Promise<void>;
   images?: (content: ReunionContent, change: (content: ReunionContent) => void) => ReactNode;
+  onChange?: (content: ReunionContent) => void;
 }) {
   const [content, setContent] = useState(initial);
   const [date, setDate] = useState(() => localDateTime(initial.date, initial.timezone));
   const [locationDates, setLocationDates] = useState(() => Object.fromEntries(initial.locations.map((location) => [location.id, localDateTime(location.date, initial.timezone)])));
   const [status, setStatus] = useState("");
   const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    if (!onChange) return;
+    try {
+      onChange({ ...content, date: zonedDateTimeToIso(date, content.timezone),
+        locations: content.locations.map((location) => ({ ...location, date: zonedDateTimeToIso(locationDates[location.id] ?? "", content.timezone) })) });
+    } catch { onChange(content); }
+  }, [content, date, locationDates, onChange]);
   const update = <K extends keyof ReunionContent>(key: K, value: ReunionContent[K]) => setContent((current) => ({ ...current, [key]: value }));
   const updateSchedule = (id: string, patch: Partial<ReunionContent["schedule"][number]>) => setContent((current) => ({
     ...current, schedule: current.schedule.map((item) => item.id === id ? { ...item, ...patch } : item),

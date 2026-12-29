@@ -10,6 +10,7 @@ const schema = z.union([
 const headers = { "Cache-Control": "no-store" };
 
 export async function POST(request: Request) {
+  const started = performance.now();
   const authorization = await authorizePayment(request);
   if (authorization.error) {
     authorization.error.headers.set("Cache-Control", "no-store");
@@ -31,8 +32,9 @@ export async function POST(request: Request) {
   try {
     const checkoutId = "preparationId" in parsed.data ? parsed.data.preparationId
       : "operationId" in parsed.data ? parsed.data.operationId : parsed.data.orderId;
-    const result = await createPreparedCheckout(checkoutId, authorization.user.id);
-    return Response.json(result, { headers });
+    const kind = "preparationId" in parsed.data ? "preparation" : "operationId" in parsed.data ? "publication" : "upgrade";
+    const result = await createPreparedCheckout(checkoutId, authorization.user.id, kind);
+    return Response.json(result, { headers: { ...headers, "Server-Timing": `checkout;dur=${(performance.now() - started).toFixed(1)}` } });
   } catch (error) {
     if (error instanceof PaymentCheckoutError) {
       if (error.code === "not_found") return Response.json({ error: "Preparation not found." }, { status: 404, headers });

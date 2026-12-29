@@ -7,6 +7,7 @@ import { createWeddingDraft } from "@/lib/wedding-drafts";
 import { themeHref } from "@/lib/template-themes";
 import { defaultPresentation } from "@/lib/wedding-document";
 import { primeInvitationMusic } from "../wedding/music/shared-playback";
+import { defaultReunionContent, reunionDraftKey, reunionDraftSchema } from "@/lib/reunion-content";
 
 export function useCreateInvitation(template: TemplateInfo, variant: string, onCreated?: () => void) {
   const router = useRouter();
@@ -20,6 +21,14 @@ export function useCreateInvitation(template: TemplateInfo, variant: string, onC
     creating.current = true;
     setError("");
     try {
+      if (template.slug === "the-reunion") {
+        const id = crypto.randomUUID();
+        localStorage.setItem(reunionDraftKey(id), JSON.stringify(reunionDraftSchema.parse({
+          version: 1, id, templateSlug: template.slug, content: defaultReunionContent(), title: "Thiệp họp lớp", themeVariant: variant,
+        })));
+        startTransition(() => { router.push(`/editor/${id}`); onCreated?.(); });
+        return;
+      }
       const draft = createWeddingDraft(template, window.localStorage, undefined, undefined, variant);
       window.dispatchEvent(new Event("hy-studio-storage"));
       primeInvitationMusic(`invitation:${draft.id}`, draft.wedding.presentation?.music ?? defaultPresentation(template.slug).music, `/editor/${draft.id}`);

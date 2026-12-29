@@ -10,7 +10,7 @@ import { defaultPresentation, presentationKey, resolveWeddingDocument, weddingPr
 import { weddingForTemplate, type WeddingData } from "@/lib/wedding";
 import { weddingSections } from "@/lib/wedding-modules";
 import { templateAnimationProfiles } from "@/config/template-animation-profiles";
-import { WeddingEffectsSettings } from "./WeddingEffectsSettings";
+import { WeddingEffectsSettings, WeddingOpeningSettings } from "./WeddingEffectsSettings";
 import { MusicSettings } from "./MusicSettings";
 import { WeddingUtilitySettings, GallerySettingsPanel, SectionOrderSettings } from "./WeddingModuleSettings";
 import { TemplateSwitch } from "./WeddingTemplateSwitch";
@@ -38,7 +38,7 @@ export function WeddingDocumentSettings({ template, storageId, initialWedding, a
   const draft = useDemoStorage(`hy:draft:${id}`, draftSchema, createInitialDraft(initialWedding ?? weddingForTemplate(template)));
   const [section, setSection] = useState("hero");
   const [internalTab, setTab] = useState<DocumentTab>("animation");
-  const [effectCategory, setEffectCategory] = useState<"entrance" | "continuous" | "falling" | "wishes" | null>(null);
+  const [effectCategory, setEffectCategory] = useState<"opening" | "entrance" | "continuous" | "falling" | "wishes" | null>(null);
   const [selectedPreset, setSelectedPreset] = useState<number | null>(null);
   const [scope, setScope] = useState<"section" | "all">("section");
   const [effectHistory, setEffectHistory] = useState<{ undo: (FallingEffects | undefined)[]; redo: (FallingEffects | undefined)[] }>({ undo: [], redo: [] });
@@ -163,6 +163,8 @@ export function WeddingDocumentSettings({ template, storageId, initialWedding, a
   const demo = `/demo/${template.slug}?${storageId ? `draft=${storageId}&` : ""}editorPreview=true`;
   const sections = { hero: "Trang mở đầu", countdown: "Đếm ngược", couple: "Cô dâu và chú rể", story: "Chuyện tình", gallery: "Album", events: "Lễ cưới", rsvp: "Xác nhận tham dự", guestbook: "Sổ lưu bút", gift: "Quà cưới", closing: "Lời cảm ơn" };
   const currentAnimation = document.value.sections[section] ?? templateAnimationProfiles[template.slug].section;
+  const entranceAnimation = scope === "all" ? { ...currentAnimation, enabled: weddingSections.some((id) =>
+    document.value.sections[id]?.enabled ?? templateAnimationProfiles[template.slug].section.enabled) } : currentAnimation;
   const continuous = document.value.continuousSections?.[section] ?? animationSchema.parse({ preset: "floating", trigger: "continuous", duration: 5, enabled: false });
   return <section ref={settingsRoot} id="wedding-modules" className="wedding-document-editor" aria-label={t("Hiệu ứng và nhạc cưới")}>
     {!activeTab && <><h2><T text={"Nhịp điệu của ngày chung đôi"} /></h2><p className="form-hint"><T text={"Thiết lập tự lưu trên thiết bị. Nhạc thử tự phát theo thiết lập và chính sách trình duyệt."} /></p>
@@ -176,15 +178,24 @@ export function WeddingDocumentSettings({ template, storageId, initialWedding, a
           navigateSection("guestbook", { after: { ...afterPresentation(), ...(visibilityChanged ? afterDraft() : {}) }, fallback: ["rsvp", "gift", "closing", "events", "hero"] });
         }
       }} /> : tab === "animation" ? <>{effectCategory === null ? <div className="effect-categories" aria-label={t("Nhóm hiệu ứng")}>{([
+        ["opening", "Hiệu ứng mở thiệp", "Thiết lập màn mở đầu khi khách mở thiệp", Sparkles],
         ["entrance", "Hiệu ứng xuất hiện", "Chuyển động khi nội dung hiện ra", Sparkles],
         ["continuous", "Hiệu ứng liên tục", "Chuyển động nhẹ khi xem thiệp", Repeat2],
         ["falling", "Hiệu ứng rơi", "Cánh hoa, trái tim và nhiều hơn", Stars],
         ["wishes", "Lời chúc", "Thiết lập lời chúc và xem thử", MessageCircleHeart],
-      ] as const).map(([id, title, description, Icon]) => <button type="button" key={id} aria-label={t(title)} onClick={() => navigateEffects(id)}><Icon size={20} aria-hidden="true" /><span><strong>{t(title)}</strong><small>{t(description)}</small></span><ChevronRight size={16} aria-hidden="true" /></button>)}</div> : effectCategory === "falling" ? <FallingEffectsSettings value={document.value.effects} onChange={changeFalling} onBack={() => navigateEffects(null)} onUndo={() => moveFallingHistory("undo")} onRedo={() => moveFallingHistory("redo")} canUndo={effectHistory.undo.length > 0} canRedo={effectHistory.redo.length > 0} /> : <>
-        <SectionEffectsSettings category={effectCategory === "entrance" ? "entrance" : "continuous"} value={effectCategory === "entrance" ? currentAnimation : continuous} section={section} sections={sections} selected={selectedPreset} scope={scope} onSection={(next) => { setSection(next); setSelectedPreset(null); navigateSection(next); }} onSelect={setSelectedPreset} onScope={setScope} onBack={() => navigateEffects(null)} onPreview={previewEffect} onChange={(value) => {
+      ] as const).map(([id, title, description, Icon]) => <button type="button" key={id} aria-label={t(title)} onClick={() => navigateEffects(id)}><Icon size={20} aria-hidden="true" /><span><strong>{t(title)}</strong><small>{t(description)}</small></span><ChevronRight size={16} aria-hidden="true" /></button>)}</div> : effectCategory === "opening" ? <section className="effects-subpanel" aria-label={t("Hiệu ứng mở thiệp")}>
+        <button className="falling-back" type="button" onClick={() => navigateEffects(null)}><T text={"‹ Quay lại hiệu ứng"} /></button>
+        <h3><T text={"Hiệu ứng mở thiệp"} /></h3>
+        <WeddingOpeningSettings value={document.value.effects.opening} onChange={(opening) => {
+          if (save({ ...document.value, effects: { ...document.value.effects, opening } })) navigateSection("hero", { after: afterPresentation() });
+        }} />
+      </section> : effectCategory === "falling" ? <FallingEffectsSettings value={document.value.effects} onChange={changeFalling} onBack={() => navigateEffects(null)} onUndo={() => moveFallingHistory("undo")} onRedo={() => moveFallingHistory("redo")} canUndo={effectHistory.undo.length > 0} canRedo={effectHistory.redo.length > 0} /> : <>
+        <SectionEffectsSettings category={effectCategory === "entrance" ? "entrance" : "continuous"} value={effectCategory === "entrance" ? entranceAnimation : continuous} section={section} sections={sections} selected={selectedPreset} scope={scope} onSection={(next) => { setSection(next); setSelectedPreset(null); navigateSection(next); }} onSelect={setSelectedPreset} onScope={setScope} onBack={() => navigateEffects(null)} onPreview={previewEffect} onChange={(value) => {
           if (effectCategory === "entrance") {
             if (value.preset !== currentAnimation.preset || value.enabled !== currentAnimation.enabled) setSelectedPreset(null);
-            if (save({ ...document.value, sections: { ...document.value.sections, [section]: value } })) navigateSection(section, { after: afterPresentation(), onReady: () => animateEffect(value) });
+            const all = scope === "all";
+            const next = all ? { ...document.value.sections, ...Object.fromEntries(weddingSections.map((id) => [id, value])) } : { ...document.value.sections, [section]: value };
+            if (save({ ...document.value, sections: next })) navigateSection(all ? "hero" : section, { after: afterPresentation(), onReady: () => animateEffect(value, all ? "hero" : section) });
           } else if (save({ ...document.value, continuousSections: { ...document.value.continuousSections, [section]: value } })) navigateSection(section, { after: afterPresentation(), onReady: () => animateEffect(value) });
         }} onApply={(value, all) => {
           const next = all ? { ...document.value.sections, ...Object.fromEntries(weddingSections.map((id) => [id, value])) } : { ...document.value.sections, [section]: value };

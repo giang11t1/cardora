@@ -2,13 +2,14 @@ import "server-only";
 import { z } from "zod";
 import { serverSupabase } from "@/lib/supabase/server";
 import { adminSupabase } from "@/lib/supabase/admin";
-import { cloudRowSchema } from "@/lib/cloud-invitation";
-import { publishingValidationError } from "@/lib/publishing-validation";
+import { categoryAwareCloudRowSchema as cloudRowSchema } from "@/lib/cloud-invitation";
+import { categoryPublishingError } from "@/lib/publishing-validation";
 import { createPublicInvitationSnapshot } from "@/lib/publication-snapshot";
 import { getPaymentPlan, type PaymentPlanKey } from "@/lib/payment-plans";
 import { isValidWeddingSlug } from "@/lib/wedding-slug";
 import { giftPublicationError, validateInvitationPlan, type PlanUpgradeDetails } from "@/lib/invitation-requirements";
 import { resolveEffectiveInvitation } from "@/lib/effective-invitation";
+import { forEachCheckoutAsset, measureCheckoutStep } from "@/lib/checkout-performance";
 
 const requestSchema = z.object({
   invitationId: z.string().uuid(),
@@ -66,7 +67,7 @@ export async function preparePayment(input: PreparePaymentInput): Promise<Paymen
   if (readError) throw new PaymentPreparationError("unavailable", "Could not read invitation.", { cause: readError });
   if (!row || row.owner_id !== user.id) throw new PaymentPreparationError("not_found", "Invitation not found.");
   const invitation = cloudRowSchema.safeParse(row);
-  if (!invitation.success || publishingValidationError(invitation.data.content.draft, [], invitation.data.title)) {
+  if (!invitation.success || categoryPublishingError(invitation.data)) {
     throw new PaymentPreparationError("invalid", "Invitation content is invalid.");
   }
   if (invitation.data.updated_at !== expectedUpdatedAt) throw new PaymentPreparationError("stale", "Invitation has changed since it was saved.");
@@ -109,14 +110,14 @@ export async function preparePayment(input: PreparePaymentInput): Promise<Paymen
   }
   const admin = adminSupabase();
   if (!admin) throw new PaymentPreparationError("unavailable", "Payment preparation service is not configured.");
-  for (const path of assetPaths) {
+  await measureCheckoutStep("legacy.asset-validation", () => forEachCheckoutAsset(assetPaths, async (path) => {
     const { data, error } = await admin.storage.from("invitation-assets").info(path);
     if (error) {
       if (error.status === 404) throw new PaymentPreparationError("invalid", "An uploaded invitation asset is missing.", { cause: error });
       throw new PaymentPreparationError("unavailable", "Could not verify uploaded invitation assets.", { cause: error });
     }
     if (!data) throw new PaymentPreparationError("unavailable", "Could not verify uploaded invitation assets.");
-  }
+  }));
 
   const batchId = crypto.randomUUID();
   const protectedMap = Object.fromEntries(Object.entries(assetMap).map(([key, path]) => [key, `${batchId}/${path}`]));
@@ -125,7 +126,7 @@ export async function preparePayment(input: PreparePaymentInput): Promise<Paymen
   });
   if (beginError) throw new PaymentPreparationError("unavailable", "Could not prepare invitation assets.", { cause: beginError });
 
-  for (const path of assetPaths) {
+  await measureCheckoutStep("legacy.asset-protection", () => forEachCheckoutAsset(assetPaths, async (path) => {
     const protectedPath = `${batchId}/${path}`;
     const { error } = await admin.storage.from("invitation-assets").copy(path, protectedPath, {
       destinationBucket: "payment-preparation-assets",
@@ -135,7 +136,7 @@ export async function preparePayment(input: PreparePaymentInput): Promise<Paymen
     if (verified.error || !verified.data) {
       throw new PaymentPreparationError("unavailable", "Could not verify protected invitation assets.", { cause: verified.error });
     }
-  }
+  }));
 
   const { data, error } = await admin.rpc("finalize_preparation_assets", {
     p_batch_id: batchId,

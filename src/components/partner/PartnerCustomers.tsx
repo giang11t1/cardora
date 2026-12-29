@@ -183,8 +183,7 @@ export function PartnerCustomers({ invitations = false, ownerId, newCustomerRequ
         </div>
         <div className="partner-customer-actions">
           <Link href={`/partner/invitations?customer=${item.id}`}>{t("Xem thiệp")} ({data.customerInvitationCounts[item.id] ?? 0})</Link>
-          {!item.archived && item.customer_type === "wedding" && <button type="button" disabled={busy} onClick={() => { invitationId.current = null; setTemplate(templates[0].slug); setError(""); setCreating(item); }}><Plus size={16} aria-hidden="true" />{t("Tạo thiệp cho khách hàng")}</button>}
-          {!item.archived && item.customer_type === "reunion" && <span>{t("Mẫu thiệp họp lớp chưa khả dụng.")}</span>}
+          {!item.archived && templates.some((entry) => (entry.slug === "the-reunion") === (item.customer_type === "reunion")) && <button type="button" disabled={busy} onClick={() => { invitationId.current = null; setTemplate(item.customer_type === "reunion" ? "the-reunion" : templates[0].slug); setError(""); setCreating(item); }}><Plus size={16} aria-hidden="true" />{t("Tạo thiệp cho khách hàng")}</button>}
         </div>
       </article>)}
       {source !== "direct" && referrals.map((item) => <article key={item.id}>
@@ -221,7 +220,7 @@ export function PartnerCustomers({ invitations = false, ownerId, newCustomerRequ
           {creating.wedding_date && <span><CalendarDays size={15} aria-hidden="true" />{date(creating.wedding_date)}</span>}
         </div>
         <fieldset className="partner-template-fieldset" disabled={busy}><legend>{t("Chọn mẫu thiệp")}</legend><div className="partner-template-grid">
-          {templates.map((item) => <label className="partner-template-option" key={item.slug}><input type="radio" name="template" value={item.slug} checked={template === item.slug} onChange={() => setTemplate(item.slug)} /><span>
+          {templates.filter((item) => (item.slug === "the-reunion") === (creating.customer_type === "reunion")).map((item) => <label className="partner-template-option" key={item.slug}><input type="radio" name="template" value={item.slug} checked={template === item.slug} onChange={() => setTemplate(item.slug)} /><span>
             <Image src={item.image} alt="" width={300} height={180} /><strong>{item.name}</strong><small>{t(item.category)}</small><Check size={18} aria-hidden="true" />
           </span></label>)}
         </div></fieldset>

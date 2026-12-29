@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import ts from "typescript";
 import { z } from "zod";
+import * as checkoutPerformance from "../src/lib/checkout-performance.ts";
 
 const prep = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const id = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
@@ -36,6 +37,7 @@ function harness({ records = [], responses = [], user = { id: "owner" }, queryEr
   } });
   vm.runInContext(`(function(require,module,exports){${code}\n})`, context)((name) => {
     if (name === "zod") return { z };
+    if (name === "@/lib/checkout-performance") return checkoutPerformance;
     if (name === "@/lib/supabase/browser") return { browserSupabase: () => client };
     throw new Error(name);
   }, module, module.exports);

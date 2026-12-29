@@ -40,7 +40,7 @@ function harness(options = {}) {
     "next/cache": { revalidatePath: (path) => calls.push(["invalidate", path]) }, zod: { z },
     "@/lib/supabase/server": { serverSupabase: async () => client },
     "@/lib/supabase/admin": { adminSupabase: () => admin },
-    "@/lib/cloud-invitation": { cloudRowSchema: z.object({ id: z.string(), owner_id: z.string(), updated_at: z.string(), content: z.any(), theme_configuration: z.any() }) },
+    "@/lib/cloud-invitation": { categoryAwareCloudRowSchema: z.object({ id: z.string(), owner_id: z.string(), updated_at: z.string(), content: z.any(), theme_configuration: z.any() }) },
     "@/lib/invitation-publication": { republicationRequestSchema, republicationResultSchema },
     "@/lib/effective-invitation": { resolveEffectiveInvitation: (value) => ({ ...value,
       content: { ...value.content, wedding: { couple: { bride: { name: value.content.draft.brideName } } } } }) },
@@ -153,7 +153,7 @@ test("legacy editor refresh recognizes only the exact original protected payment
   const dependencies = {
     zod: { z }, "@/lib/supabase/server": { serverSupabase: async () => client }, "@/lib/supabase/admin": { adminSupabase: () => admin },
     "@/lib/invitation-publication": { publicationStateSchema },
-    "@/lib/cloud-invitation": { cloudRowSchema: z.object({ template_id: z.string(), title: z.string(), updated_at: z.string(),
+    "@/lib/cloud-invitation": { categoryAwareCloudRowSchema: z.object({ template_id: z.string(), title: z.string(), updated_at: z.string(),
       content: z.any(), theme_configuration: z.any() }), canonicalJson: JSON.stringify },
     "@/lib/effective-invitation": { resolveEffectiveInvitation: (row) => ({ ...row, content: { ...row.content,
       wedding: { bride: row.content.draft.brideName } } }) },
@@ -204,7 +204,7 @@ test("editor bilingual capability is derived from the owned paid Luxury invitati
   const dependencies = {
     zod: { z }, "@/lib/supabase/server": { serverSupabase: async () => client }, "@/lib/supabase/admin": { adminSupabase: () => admin },
     "@/lib/invitation-publication": { publicationStateSchema },
-    "@/lib/cloud-invitation": { cloudRowSchema: z.any(), canonicalJson: JSON.stringify },
+    "@/lib/cloud-invitation": { categoryAwareCloudRowSchema: z.any(), canonicalJson: JSON.stringify },
     "@/lib/effective-invitation": { resolveEffectiveInvitation: (value) => value },
   };
   const code = ts.transpileModule(readFileSync(new URL("../src/app/api/invitations/[invitationId]/publication/route.ts", import.meta.url), "utf8"), {

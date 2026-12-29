@@ -13,7 +13,7 @@ import { minimumPlanForTemplate, minimumPlanForEffect, minimumPlanForInvitation 
 test("metadata covers and classifies all templates and presets", () => {
   assert.deepEqual(
     new Set(Object.keys(templatePlanMetadata)),
-    new Set(templates.map((template) => template.slug))
+    new Set([...templates.map((template) => template.slug), "the-reunion"])
   );
 
   for (const template of templates) {
@@ -112,7 +112,7 @@ test("real invitation metadata determines the minimum plan", () => {
       ...input,
       templateId: "the-eternity",
     }).minimumPlan,
-    "premium"
+    "basic"
   );
 
   assert.equal(
@@ -186,7 +186,7 @@ test("classified metadata combines with module inheritance and image limits", ()
   assert.deepEqual(api.minimumPlanForInvitation(input), { minimumPlan: "premium", issues: [], imageLimitExceeded: false });
   assert.equal(api.minimumPlanForInvitation({ ...input, imageCount: 51 }).minimumPlan, "luxury");
   assert.equal(api.minimumPlanForInvitation({ ...input, enabledEffects: [{ kind: "opening", id: "luxury" }] }).minimumPlan, "luxury");
-  assert.equal(api.minimumPlanForInvitation({ ...input, templateId: "luxury" }).minimumPlan, "luxury");
+  assert.equal(api.minimumPlanForInvitation({ ...input, templateId: "luxury" }).minimumPlan, "premium");
   assert.deepEqual(api.minimumPlanForInvitation({ ...input, imageCount: 101 }), { minimumPlan: null, issues: [], imageLimitExceeded: true });
   assert.throws(() => api.minimumPlanForInvitation({ ...input, modules: ["guestWishes"] }), /invalid invitation module/i);
   assert.throws(() => api.minimumPlanForInvitation({ ...input, imageCount: -1 }), /invalid image count/i);

@@ -335,7 +335,9 @@ test.describe("published invitation viewing languages", () => {
   });
   for (const width of [390, 1440]) test(`published music toggle reflects playback at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await mockManagedMusic(page, [templateDefaultMusic[templates[0].slug]]);
+    const slug = templates[0].slug;
+    if (slug === "the-reunion") throw new Error("This regression requires a wedding template.");
+    await mockManagedMusic(page, [templateDefaultMusic[slug]]);
     await page.goto("/w/cover-language");
     await page.getByRole("button", { name: "Mở thiệp cưới" }).click();
     const toggle = page.locator(".wedding-music-toggle");

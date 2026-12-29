@@ -1,4 +1,4 @@
-import type { TemplateInfo, TemplateSlug } from "./catalog";
+import type { TemplateInfo, WeddingTemplateSlug } from "./catalog";
 import type { WeddingPresentation } from "./wedding-document";
 import type { GiftRecipient } from "./wedding-gifts";
 
@@ -74,7 +74,7 @@ export const mockWedding: WeddingData = {
 
 export const defaultGroomIntroduction = "Một chàng trai thích nhiếp ảnh, những tách cà phê ngon và cùng người thương đi qua mọi mùa trong đời.";
 
-const templateCouples: Record<TemplateSlug, { groom: string; bride: string }> = {
+const templateCouples: Record<WeddingTemplateSlug, { groom: string; bride: string }> = {
   "the-dear-my-love": { groom: "Gia Bảo", bride: "Minh Châu" },
   "hy-su": { groom: "Đức Anh", bride: "Ngọc Mai" },
   "the-eternity": { groom: "Minh Quân", bride: "Thanh Huyền" },
@@ -99,6 +99,7 @@ export function mapUrl(address: string) {
 }
 
 export function weddingForTemplate(template: TemplateInfo): WeddingData {
+  if (template.slug === "the-reunion") throw new Error("The Reunion requires reunion content, not wedding data.");
   const { groom, bride } = templateCouples[template.slug];
   return {
     ...mockWedding,

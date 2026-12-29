@@ -9,6 +9,7 @@ import { getPaymentPlan } from "../src/lib/payment-plans.ts";
 import { vietQrAccountNumber } from "../src/lib/payment-vietqr.ts";
 import { paymentTransferDetailsSchema } from "../src/lib/payment-transfer-details.ts";
 import { configuredSiteOrigin } from "../src/lib/site-metadata.ts";
+import * as checkoutPerformance from "../src/lib/checkout-performance.ts";
 
 const user = "11111111-1111-4111-8111-111111111111";
 const prep = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -55,6 +56,8 @@ function harness(options = {}) {
     expires_at: expiresAt, provider_payment_link_id: null, checkout_url: null, ...options.checkoutOrder };
   let created = options.existingLink ?? false, qr = options.existingLink ? options.qrCode ?? "legacy-qr" : null, creates = 0, gets = 0, rpcCalls = 0;
   let transferDetails = options.transferDetails ?? null, liveMarkers = 0;
+  const bankTimeouts = [];
+  const queriedTables = [];
   if (options.existingLink) {
     order.provider_payment_link_id = "legacy-link";
     order.checkout_url = "https://pay.payos.vn/legacy-link";
@@ -62,6 +65,7 @@ function harness(options = {}) {
 
   const provider = { paymentRequests: {
     create: async (request) => {
+      if (options.providerDelay) await new Promise(resolve => setTimeout(resolve, options.providerDelay));
       creates++;
       assert.equal(request.amount, expectedAmount);
       assert.equal(request.orderCode, order.provider_order_code);
@@ -110,6 +114,7 @@ function harness(options = {}) {
   const session = {
     auth: { getUser: async () => ({ data: { user: { id: user } }, error: null }) },
     from: (table) => ({ select: () => {
+      queriedTables.push(table);
       const query = {
         eq: () => query,
         maybeSingle: async () => ({ data: table === "payment_preparations" ? rawPreparation : rawOperation, error: null }),
@@ -123,6 +128,7 @@ function harness(options = {}) {
   } });
   const service = load("../src/lib/payment-checkout.ts", {
     "server-only": {}, "node:crypto": { randomInt }, zod: { z },
+    "@/lib/checkout-performance": checkoutPerformance,
     "@/lib/payos": {
       payosClient: () => { if (options.configError) throw new Error("Missing credentials"); return provider; },
       partnerCommissionCheckoutEnabled: () => !options.mockProvider
@@ -132,8 +138,8 @@ function harness(options = {}) {
     "@/lib/payment-repository": { findPaymentOrder: async () => order },
     "@/lib/payment-plans": { getPaymentPlan },
     "@/lib/supabase/server": { serverSupabase: async () => session },
-    "@/lib/cloud-invitation": { cloudRowSchema: { safeParse: (value) => ({ success: true, data: value }) } },
-    "@/lib/publishing-validation": { publishingValidationError: () => "" },
+    "@/lib/cloud-invitation": { categoryAwareCloudRowSchema: { safeParse: (value) => ({ success: true, data: value }) } },
+    "@/lib/publishing-validation": { categoryPublishingError: () => "" },
     "@/lib/invitation-requirements": {
       validateInvitationPlan: (saved) => options.entitlement ?? (saved.theme_configuration.removeBranding
         ? { status: "upgrade_required", details: { selectedPlan: "basic", minimumPlan: "premium" } }
@@ -141,12 +147,16 @@ function harness(options = {}) {
     },
     "@/lib/payment-vietqr": { vietQrAccountNumber },
     "@/lib/payment-transfer-details": { paymentTransferDetailsSchema },
-    "@/lib/payment-bank": { paymentBankName: async (bin) => options.bankUnavailable ? null : `Bank for ${bin}` },
+    "@/lib/payment-bank": { paymentBankName: async (bin, timeout) => {
+      bankTimeouts.push(timeout);
+      if (options.bankDelay) await new Promise(resolve => setTimeout(resolve, Math.min(options.bankDelay, timeout ?? options.bankDelay)));
+      return options.bankUnavailable || options.bankDelay > timeout ? null : `Bank for ${bin}`;
+    } },
     "@/lib/partner-invitation-access": { canAccessInvitation: async () => !options.restricted },
     "@/lib/site-metadata": { configuredSiteOrigin },
   });
 
-  return { ...service, get creates() { return creates; }, get gets() { return gets; }, get rpcCalls() { return rpcCalls; }, get liveMarkers() { return liveMarkers; } };
+  return { ...service, bankTimeouts, queriedTables, get creates() { return creates; }, get gets() { return gets; }, get rpcCalls() { return rpcCalls; }, get liveMarkers() { return liveMarkers; } };
 }
 
 test("suspended business invitation checkout never contacts PayOS", async () => {
@@ -154,6 +164,18 @@ test("suspended business invitation checkout never contacts PayOS", async () => 
   await assert.rejects(h.createPreparedCheckout(prep, user), { code: "not_found" });
   assert.equal(h.creates, 0);
   assert.equal(h.gets, 0);
+});
+test("profiles checkout with a slow optional bank directory", async () => {
+  const h = harness({ providerDelay: 100, bankDelay: 600, bin: "970422", accountNumber: account, accountName: "Cardora", description: "Checkout" });
+  const started = performance.now();
+  const checkout = await h.createPreparedCheckout(prep, user);
+  const duration = performance.now() - started;
+  console.log(`checkout (100ms PayOS + 600ms bank directory): ${duration.toFixed(1)}ms`);
+  assert.equal(checkout.amount, 129000);
+  assert.ok(checkout.qrCode);
+  assert.equal(h.creates, 1);
+  assert.deepEqual(h.bankTimeouts, [250]);
+  assert.ok(duration < 2000, `Local checkout should remain under two seconds: ${duration.toFixed(1)}ms`);
 });
 test("copies the PayOS recipient account on creation and restores it from the saved VietQR", async () => {
   const h = harness({ qrCode: vietQr, accountNumber: account });
@@ -293,11 +315,21 @@ test("creates a checkout for a pending independent publication operation", async
     operation: { id: operationId, owner_id: user, plan_key: "premium", status: "reserved" },
     plan: "premium",
   });
+
   const result = await h.createPreparedCheckout(operationId, user);
   assert.equal(result.amount, 249000);
   assert.equal(result.qrCode, "qr");
   assert.equal(h.creates, 1);
   assert.equal(h.rpcCalls, 2, "one order claim and one persisted checkout link");
+});
+
+test("typed publication checkout avoids probing the legacy preparation table and keeps idempotency", async () => {
+  const h = harness({ preparation: null, operation: { id: operationId, owner_id: user, plan_key: "premium", status: "reserved" }, plan: "premium" });
+  const first = await h.createPreparedCheckout(operationId, user, "publication");
+  const second = await h.createPreparedCheckout(operationId, user, "publication");
+  assert.equal(first.orderId, second.orderId);
+  assert.equal(h.creates, 1);
+  assert.deepEqual(h.queriedTables, ["pending_publication_operations", "pending_publication_operations"]);
 });
 
 test("creates publication-upgrade checkout at the persisted incremental amount", async () => {

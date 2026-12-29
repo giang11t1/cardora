@@ -1,7 +1,7 @@
 import "server-only";
 import { randomInt } from "node:crypto";
 import { z } from "zod";
-import { preparePendingPublication } from "@/lib/invitation-publications-repository";
+import { preparePendingPublicationReservation } from "@/lib/invitation-publications-repository";
 import { getPaymentPlan } from "@/lib/payment-plans";
 import { findPaymentOrder } from "@/lib/payment-repository";
 import { serverSupabase } from "@/lib/supabase/server";
@@ -50,19 +50,16 @@ export async function preparePublicationPayment(input: {
     });
   }
   try {
-    const operationId = await preparePendingPublication(input);
-    const session = await serverSupabase();
-    if (!session) throw new PublicationPaymentPreparationError("unavailable");
-    const { data: { user }, error: authError } = await session.auth.getUser();
-    if (authError || !user) throw new PublicationPaymentPreparationError("unauthorized");
+    const { id: operationId, client: session, ownerId } = await preparePendingPublicationReservation(input);
     const { data, error } = await session.from("pending_publication_operations")
-      .select("id, owner_id, plan_key, slug, expires_at").eq("id", operationId).eq("owner_id", user.id).maybeSingle();
+      .select("id, owner_id, plan_key, slug, expires_at").eq("id", operationId).eq("owner_id", ownerId).maybeSingle();
     if (error) throw new PublicationPaymentPreparationError("unavailable");
     const operation = z.object({
       id: z.string().uuid(), owner_id: z.string().uuid(), plan_key: z.enum(["basic", "premium", "luxury"]),
       slug: z.string(), expires_at: z.string().datetime({ offset: true }),
     }).safeParse(data);
-    if (!operation.success || operation.data.plan_key !== plan.key) {
+    if (!operation.success || operation.data.id !== operationId || operation.data.owner_id !== ownerId
+      || operation.data.plan_key !== plan.key || operation.data.slug !== input.slug) {
       throw new PublicationPaymentPreparationError("unavailable");
     }
     return {

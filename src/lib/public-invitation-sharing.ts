@@ -3,7 +3,7 @@ import { cache } from "react";
 import { createHash } from "node:crypto";
 import { io } from "next/cache";
 import { z } from "zod";
-import { cloudContentSchema } from "@/lib/cloud-invitation";
+import { categoryAwareCloudContentSchema as cloudContentSchema } from "@/lib/cloud-invitation";
 import { weddingPresentationSchema } from "@/lib/wedding-document";
 import { getTemplate } from "@/lib/catalog";
 import { resolveInvitationTheme } from "@/lib/invitation-palette";
@@ -43,6 +43,19 @@ export function publicShareData(data: unknown) {
   const snapshot = snapshotSchema.safeParse(hydrateSnapshot(row.snapshot, row.publication_id));
   if (!template || !snapshot.success) return null;
   const { content, theme_configuration: theme } = snapshot.data;
+  if ("reunion" in content) {
+    if (template.slug !== "the-reunion") return null;
+    const reunion = content.reunion;
+    const colors = resolveInvitationTheme(template.slug, template.theme, theme.themeVariant).tokens;
+    const date = new Intl.DateTimeFormat("vi-VN", { dateStyle: "short", timeZone: reunion.timezone }).format(new Date(reunion.date));
+    return {
+      title: snapshot.data.title, names: `${reunion.className} — ${reunion.schoolName}`, bride: reunion.className, groom: reunion.schoolName,
+      date, template, colors, candidates: [reunion.cover?.src, ...reunion.gallery.map((image) => image.src), template.image].filter((src): src is string => !!src),
+      publicationId: row.publication_id, bilingual: false,
+      version: createHash("sha256").update(JSON.stringify(row.snapshot)).digest("hex").slice(0, 24),
+    };
+  }
+  if (template.slug === "the-reunion") return null;
   const names = [content.draft.brideName, content.draft.groomName].join(" & ");
   const title = snapshot.data.title.trim() || names;
   const date = new Intl.DateTimeFormat("vi-VN", {

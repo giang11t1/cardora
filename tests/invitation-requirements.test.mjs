@@ -19,6 +19,7 @@ const { createInitialDraft } = require("../src/lib/draft.ts");
 const { resolveEffectiveInvitation } = require("../src/lib/effective-invitation.ts");
 const { extractInvitationRequirements, validateInvitationPlan, countInvitationImages, giftPublicationError } = require("../src/lib/invitation-requirements.ts");
 const { minimumPlanForEffect } = require("../src/lib/invitation-entitlements.ts");
+const { getPaymentPlan } = require("../src/lib/payment-plans.ts");
 
 const image = (index) => ({ src: `/images/photo-${index}.jpg`, alt: `Photo ${index}` });
 
@@ -61,6 +62,117 @@ function initializedInvitation(templateId) {
 function hideSections(data, except = []) {
   for (const section of Object.keys(data.sections)) data.sections[section] = except.includes(section);
 }
+
+test("The Eternity six-photo Basic album reprices after replacing inherited blur-reveal", () => {
+  const source = initializedInvitation("the-eternity");
+  const theme = source.theme_configuration;
+  source.content.wedding.rsvp.enabled = false;
+  source.content.wedding.sections.rsvp = false;
+  source.content.wedding.sections.guestbook = false;
+  source.content.wedding.sections.gift = false;
+  theme.removeBranding = false;
+  theme.effects.opening = "envelope";
+  theme.effects.falling = { enabled: false, preset: "stars" };
+  theme.continuousSections = {};
+  theme.galleryLimit = 20;
+  theme.galleryImages = Array.from({ length: 6 }, (_, index) => ({ id: `photo-${index}`, ...image(index) }));
+  const before = extractInvitationRequirements(source);
+  assert.equal(before.minimumPlan, "premium", JSON.stringify(before.validationIssues));
+  assert.deepEqual(before.upgradeReasons.map(({ id }) => id), ["blur-reveal"]);
+  assert.ok(before.upgradeReasons[0].sources.some(({ setting, inherited }) => setting === "sections.story" && inherited));
+  theme.sections = Object.fromEntries(Object.keys(source.content.wedding.sections).map(section => [section, { preset: "fade-up", enabled: true }]));
+  const after = extractInvitationRequirements(source);
+  assert.equal(after.minimumPlan, "basic");
+  assert.deepEqual(after.upgradeReasons, []);
+  assert.equal(getPaymentPlan(after.minimumPlan).amount, 129000);
+  assert.equal(validateInvitationPlan(source, "basic").status, "valid");
+  assert.equal(validateInvitationPlan(source, "premium").status, "valid");
+  theme.sections.story.preset = "blur-reveal";
+  const storyEffect = extractInvitationRequirements(source);
+  assert.equal(storyEffect.minimumPlan, "premium");
+  assert.deepEqual(storyEffect.upgradeReasons[0].sources, [{ setting: "sections.story", inherited: false }]);
+  theme.sections.story.enabled = false;
+  assert.equal(extractInvitationRequirements(source).minimumPlan, "basic");
+});
+
+test("hidden branding text animations cannot raise the plan", () => {
+  const source = initializedInvitation("the-eternity");
+  const theme = source.theme_configuration;
+  hideSections(source.content.wedding);
+  theme.effects.opening = "none";
+  theme.effects.falling = { enabled: false, preset: "stars" };
+  theme.removeBranding = true;
+  theme.textElements = { "footer.credit": { animation: { enabled: true, preset: "flower-bloom" } } };
+  const hidden = extractInvitationRequirements(source);
+  assert.equal(hidden.minimumPlan, "premium"); // Branding removal itself is Premium.
+  assert.ok(!hidden.requirements.enabledEffects.some(({ id }) => id === "flower-bloom"));
+  theme.removeBranding = false;
+  assert.equal(extractInvitationRequirements(source).minimumPlan, "luxury");
+});
+
+test("disabled gallery scroll effects preserve presets without requiring higher plans", () => {
+  for (const slug of ["the-eternity", "the-vow", "our-film"]) {
+    const source = initializedInvitation(slug);
+    const theme = source.theme_configuration;
+    hideSections(source.content.wedding, ["gallery"]);
+    theme.effects.opening = "none";
+    theme.effects.falling = { enabled: false, preset: "stars" };
+    theme.galleryImages = [{ id: "photo-0", ...image(0) }];
+    theme.sections.gallery = { enabled: false };
+    theme.effects.scroll = false;
+    for (const [preset, expected] of [["profile", slug === "the-eternity" ? "basic" : "premium"], ["clip-reveal", "premium"], ["flower-bloom", "luxury"]]) {
+      theme.gallerySettings = { animation: preset };
+      const disabled = extractInvitationRequirements(source);
+      assert.equal(disabled.minimumPlan, "basic", `${slug}: disabled ${preset} ${JSON.stringify(disabled.validationIssues)}`);
+      theme.effects.scroll = true;
+      assert.equal(extractInvitationRequirements(source).minimumPlan, expected, `${slug}: enabled ${preset}`);
+      theme.effects.scroll = false;
+      assert.equal(validateInvitationPlan(source, "basic").status, "valid");
+      assert.equal(theme.gallerySettings.animation, preset);
+    }
+  }
+});
+
+test("all templates automatically upgrade and downgrade from currently enabled features", () => {
+  for (const template of templates) {
+    const source = initializedInvitation(template.slug);
+    source.content.wedding.rsvp.enabled = false;
+    source.content.wedding.sections.rsvp = false;
+    source.content.wedding.sections.gift = false;
+    source.content.wedding.sections.guestbook = false;
+    source.theme_configuration.removeBranding = false;
+    source.theme_configuration.effects.scroll = false;
+    source.theme_configuration.effects.opening = "none";
+    source.theme_configuration.effects.falling = { enabled: false, preset: "butterflies" };
+    source.theme_configuration.sections = Object.fromEntries(Object.keys(source.content.wedding.sections).map((section) => [section, { enabled: false }]));
+    source.theme_configuration.elements = { "hero-photo": { enabled: false } };
+    source.theme_configuration.continuousSections = {};
+    source.theme_configuration.gallerySettings = { animation: "none" };
+    source.theme_configuration.galleryLimit = 100;
+    for (const [preset, enabled, expected, amount] of [
+      ["stars", false, "basic", 129000],
+      ["stars", true, "premium", 249000],
+      ["butterflies", true, "luxury", 349000],
+      ["stars", true, "premium", 249000],
+      ["stars", false, "basic", 129000],
+    ]) {
+      source.theme_configuration.effects.falling = { enabled, preset };
+      const result = extractInvitationRequirements(source);
+      assert.equal(result.minimumPlan, expected, `${template.slug}: ${preset}/${enabled}`);
+      assert.equal(getPaymentPlan(result.minimumPlan).amount, amount);
+      assert.equal(validateInvitationPlan(source, expected).status, "valid");
+      assert.ok(!result.upgradeReasons.some((reason) => reason.kind === "template" || reason.id === "gallery-plan"));
+    }
+    source.theme_configuration.removeBranding = true;
+    assert.equal(extractInvitationRequirements(source).minimumPlan, "premium");
+    source.theme_configuration.effects.falling = { enabled: true, preset: "butterflies" };
+    assert.equal(extractInvitationRequirements(source).minimumPlan, "luxury");
+    source.theme_configuration.effects.falling.enabled = false;
+    assert.equal(extractInvitationRequirements(source).minimumPlan, "premium");
+    source.theme_configuration.removeBranding = false;
+    assert.equal(extractInvitationRequirements(source).minimumPlan, "basic");
+  }
+});
 
 test("generated embeds have the same map entitlement as manual embeds", () => {
   const source = initializedInvitation("hy-su");
@@ -204,18 +316,12 @@ test("counts actual server-side images at plan boundaries, not galleryLimit", ()
   assert.equal(countInvitationImages(duplicateRefs, {}), 3);
 });
 
-test("selected album plan and features determine the server-side minimum in both directions", () => {
+test("unused album capacity does not raise the server-side minimum", () => {
   const source = initializedInvitation("hy-su");
-  for (const [limit, plan] of [[20, "basic"], [50, "premium"], [100, "luxury"], [50, "premium"], [20, "basic"]]) {
+  for (const limit of [20, 50, 100, 50, 20]) {
     source.theme_configuration.galleryLimit = limit;
-    assert.equal(extractInvitationRequirements(source).minimumPlan, plan);
-    assert.equal(validateInvitationPlan(source, plan).status, "valid");
-    if (limit === 100) {
-      const validation = validateInvitationPlan(source, "premium");
-      assert.equal(validation.status, "upgrade_required");
-      assert.equal(validation.details.minimumPlan, "luxury");
-      assert.ok(validation.details.upgradeReasons.some(({ id }) => id === "gallery-plan"));
-    }
+    assert.equal(extractInvitationRequirements(source).minimumPlan, "basic");
+    assert.equal(validateInvitationPlan(source, "basic").status, "valid");
   }
   source.theme_configuration.effects.falling = { enabled: true, preset: "butterflies", density: "medium", speed: "slow", size: 1, opacity: 0.8, loop: true };
   assert.equal(extractInvitationRequirements(source).minimumPlan, "luxury");
@@ -249,7 +355,7 @@ test("template album defaults follow original plan metadata and keep legacy limi
   assert.equal(restored.albumPlanSource, undefined);
   assert.equal(restored.galleryLimit, 100);
   assert.equal(restored.galleryImages.length, 21);
-  assert.equal(extractInvitationRequirements(source).minimumPlan, "luxury");
+  assert.equal(extractInvitationRequirements(source).minimumPlan, "premium");
 });
 
 test("legacy presentations without an album limit retain the schema's existing limit", () => {
@@ -258,7 +364,7 @@ test("legacy presentations without an album limit retain the schema's existing l
   delete source.theme_configuration.albumPlanSource;
   source.theme_configuration.galleryImages = Array.from({ length: 21 }, (_, index) => ({ id: `photo-${index}`, ...image(index) }));
   const result = extractInvitationRequirements(source);
-  assert.equal(result.minimumPlan, "luxury");
+  assert.equal(result.minimumPlan, "premium");
   assert.equal(result.validationIssues.length, 0);
 });
 
@@ -296,6 +402,7 @@ test("newly initialized templates exactly match their advertised minimum plans",
     { template: "secret-garden", advertised: "premium", extracted: "premium" },
     { template: "amour", advertised: "premium", extracted: "premium" },
     { template: "moonlit-garden", advertised: "premium", extracted: "premium" },
+    { template: "the-dear-my-love", advertised: "premium", extracted: "premium" },
   ]);
 });
 

@@ -24,8 +24,6 @@ export const cloudRowSchema = z.object({
   draft_revision: z.string().optional(),
 });
 
-// The reunion slug is deliberately kept out of the public catalog until its
-// editor and publication lifecycle are available.
 export const reunionCloudContentSchema = z.object({
   version: z.literal(1),
   reunion: reunionContentSchema,
@@ -42,6 +40,8 @@ export const categoryAwareCloudRowSchema = z.union([
     path: ["template_id"], message: "Template and invitation content do not match.",
   }),
 ]);
+export const categoryAwareCloudContentSchema = z.union([reunionCloudContentSchema, cloudContentSchema]);
+export type CategoryAwareCloudRow = z.infer<typeof categoryAwareCloudRowSchema>;
 export type CloudContent = z.infer<typeof cloudContentSchema>;
 export type CloudIdentity = { id: string; ownerId: string; updatedAt: string; draftRevision?: string; editorRevision?: string };
 

@@ -740,6 +740,8 @@ export const editorDictionary: Record<string, string> = {
   "Nhanh": "Fast",
   "Hiện trên thiệp": "Show on invitation",
   "Hiệu ứng xuất hiện": "Entrance effects",
+  "Hiệu ứng mở thiệp": "Invitation opening effects",
+  "Thiết lập màn mở đầu khi khách mở thiệp": "Choose the opening effect when guests open the invitation",
   "Hiệu ứng liên tục": "Continuous effects",
   "Chuyển động khi nội dung hiện ra": "Motion when content appears",
   "Chuyển động nhẹ khi xem thiệp": "Gentle motion while viewing",

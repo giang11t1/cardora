@@ -8,6 +8,8 @@ import { z } from "zod";
 import { validateAssetMap, rewriteAssetReferences, assertAssetPathsMatch } from "../src/lib/publication-assets.ts";
 import { getPaymentPlan } from "../src/lib/payment-plans.ts";
 import { isValidWeddingSlug } from "../src/lib/wedding-slug.ts";
+import { reunionContentSchema } from "../src/lib/reunion-content.ts";
+import * as checkoutPerformance from "../src/lib/checkout-performance.ts";
 
 const require = createRequire(import.meta.url);
 const owner = "11111111-1111-4111-8111-111111111111";
@@ -22,16 +24,17 @@ const cloudSchema = { parse: (value) => value, safeParse: (value) => ({ success:
 function load(file, dependencies) {
   const source = readFileSync(new URL(file, import.meta.url), "utf8");
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const module = { exports: {} };
+  const testModule = { exports: {} };
   vm.runInThisContext(`(function(require,module,exports){${compiled}\n})`, { filename: file })(
-    (name) => Object.hasOwn(dependencies, name) ? dependencies[name] : require(name), module, module.exports,
+    (name) => Object.hasOwn(dependencies, name) ? dependencies[name] : require(name), testModule, testModule.exports,
   );
-  return module.exports;
+  return testModule.exports;
 }
 
 const snapshot = load("../src/lib/publication-snapshot.ts", {
   zod: { z },
-  "./cloud-invitation": { cloudRowSchema: cloudSchema },
+  "./cloud-invitation": { categoryAwareCloudRowSchema: cloudSchema },
+  "./reunion-content": { reunionContentSchema },
   "./atelier": { savedArtworkSchema: passSchema },
   "./invitation-images": { invitationImageOverridesSchema: passSchema },
   "./wedding-document": { weddingPresentationSchema: passSchema },
@@ -46,7 +49,7 @@ const snapshot = load("../src/lib/publication-snapshot.ts", {
 function harness(overrides = {}) {
   const row = {
     id: invitation, owner_id: owner, template_id: "example", title: "Wedding", updated_at: "2026-01-01T00:00:00Z",
-    content: { version: 1, wedding: { gallery: [], heroImage: imageId, music: { enabled: false } }, draft: {}, artwork: null, images: {} },
+    content: { version: 1, wedding: { gallery: [], heroImage: imageId, music: { enabled: false }, guestbook: { enabled: false, entries: [] }, sections: { guestbook: false } }, draft: {}, artwork: null, images: {} },
     theme_configuration: { music: { enabled: false } },
   };
   let captured, batch, copies = [];
@@ -56,9 +59,13 @@ function harness(overrides = {}) {
   };
   const admin = {
     storage: { from: (bucket) => ({
-      info: async (path) => ({ data: overrides.missing || (bucket === "payment-preparation-assets" && overrides.protectedMissing) ? null : { name: path },
-        error: overrides.missing ? { status: 404 } : null }),
+      info: async (path) => {
+        if (overrides.storageDelay) await new Promise(resolve => setTimeout(resolve, overrides.storageDelay));
+        return { data: overrides.missing || (bucket === "payment-preparation-assets" && overrides.protectedMissing) ? null : { name: path },
+          error: overrides.missing ? { status: 404 } : null };
+      },
       copy: async (from, to, options) => {
+        if (overrides.storageDelay) await new Promise(resolve => setTimeout(resolve, overrides.storageDelay));
         copies.push({ from, to, options });
         return { error: overrides.copyError ? { message: "copy failed" } : null };
       },
@@ -80,9 +87,10 @@ function harness(overrides = {}) {
     "server-only": {}, zod: { z },
     "@/lib/supabase/server": { serverSupabase: async () => client },
     "@/lib/supabase/admin": { adminSupabase: () => admin },
-    "@/lib/cloud-invitation": { cloudRowSchema: cloudSchema },
+    "@/lib/checkout-performance": checkoutPerformance,
+    "@/lib/cloud-invitation": { categoryAwareCloudRowSchema: cloudSchema },
     "@/lib/effective-invitation": { resolveEffectiveInvitation: overrides.resolve ?? ((value) => value) },
-    "@/lib/publishing-validation": { publishingValidationError: () => "" },
+    "@/lib/publishing-validation": { categoryPublishingError: () => "" },
     "@/lib/publication-snapshot": snapshot,
     "@/lib/payment-plans": { getPaymentPlan },
     "@/lib/wedding-slug": { isValidWeddingSlug },
@@ -97,10 +105,28 @@ function harness(overrides = {}) {
       },
     },
   });
+
   return { ...service, row, get captured() { return captured; }, get batch() { return batch; }, get entitlementCalls() { return entitlementCalls; }, copies };
 }
 
 const input = { invitationId: invitation, plan: "basic", slug: "our-wedding", assetMap: { [imageId]: imagePath }, expectedUpdatedAt: "2026-01-01T00:00:00Z" };
+
+test("profiles six-asset preparation with controlled storage latency", async () => {
+  const h = harness({ storageDelay: 30 });
+  const images = Array.from({ length: 6 }, (_, index) => ({
+    id: `local-image:cccccccc-cccc-4ccc-8ccc-${String(index).padStart(12, "0")}`,
+    path: `${owner}/${invitation}/dddddddd-dddd-4ddd-8ddd-${String(index).padStart(12, "0")}.jpg`,
+  }));
+  h.row.content.wedding.heroImage = images[0].id;
+  h.row.content.wedding.gallery = images.map(({ id }) => ({ src: id }));
+  const started = performance.now();
+  const result = await h.preparePayment({ ...input, assetMap: Object.fromEntries(images.map(({ id, path }) => [id, path])) });
+  const duration = performance.now() - started;
+  console.log(`six-asset preparation (30ms/storage request): ${duration.toFixed(1)}ms`);
+  assert.equal(result.amount, 129000);
+  assert.equal(h.copies.length, 6);
+  assert.ok(duration < 2000, `Local preparation should remain under two seconds: ${duration.toFixed(1)}ms`);
+});
 
 test("valid preparation saves the exact snapshot and protected asset mapping with server price", async () => {
   const h = harness();
@@ -173,6 +199,22 @@ test("preparation validates and protects the same effective saved design", async
     await h.preparePayment({ ...input, plan: "premium" });
     assert.equal(h.captured.p_snapshot.theme_configuration.removeBranding, true);
     assert.equal(h.captured.p_snapshot.branding_entitlement_version, 1);
+    row.theme_configuration.removeBranding = false;
+    for (const [preset, enabled, plan, amount] of [
+      ["stars", false, "basic", 129000],
+      ["stars", true, "premium", 249000],
+      ["butterflies", true, "luxury", 349000],
+      ["stars", true, "premium", 249000],
+      ["stars", false, "basic", 129000],
+    ]) {
+      row.theme_configuration.effects.falling = { preset, enabled };
+      const result = await h.preparePayment({ ...input, plan });
+      assert.equal(result.plan, plan);
+      assert.equal(result.amount, amount);
+      assert.equal(h.captured.p_plan_key, plan);
+      assert.equal(h.captured.p_snapshot.theme_configuration.effects.falling.enabled, enabled);
+      if (plan !== "basic") await assert.rejects(h.preparePayment({ ...input, plan: "basic" }), { code: "plan_upgrade_required" });
+    }
   } finally {
     if (previous) require.extensions[".ts"] = previous;
     else delete require.extensions[".ts"];

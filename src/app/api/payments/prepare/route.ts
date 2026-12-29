@@ -33,11 +33,13 @@ const errors = {
   plan_upgrade_required: { status: 422, message: "The selected plan does not include all active invitation requirements." },
 } as const;
 
-function response(body: object, status: number) {
-  return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
+function response(body: object, status: number, started?: number) {
+  return Response.json(body, { status, headers: { "Cache-Control": "no-store",
+    ...(started === undefined ? {} : { "Server-Timing": `prepare;dur=${(performance.now() - started).toFixed(1)}` }) } });
 }
 
 export async function POST(request: Request) {
+  const started = performance.now();
   const origin = request.headers.get("origin");
   const url = new URL(request.url);
   if (!origin || origin !== `${url.protocol}//${request.headers.get("host") ?? url.host}`) return response({ error: "Invalid request origin." }, 403);
@@ -66,7 +68,7 @@ export async function POST(request: Request) {
       return response({
         operationId: result.id, operationType: "publication", planKey: result.plan,
         amount: result.amount, currency: result.currency, weddingSlug: result.slug, expiresAt: result.expiresAt,
-      }, 201);
+      }, 201, started);
     }
     if ("operationType" in parsed.data && parsed.data.operationType === "upgrade") {
       const result = await preparePublicationUpgrade({
@@ -75,7 +77,7 @@ export async function POST(request: Request) {
       return response({
         orderId: result.id, operationType: "upgrade", planKey: result.plan,
         amount: result.amount, currency: result.currency, weddingSlug: result.slug, expiresAt: result.expiresAt,
-      }, 201);
+      }, 201, started);
     }
     const result = await preparePayment(parsed.data);
     return response({
@@ -85,7 +87,7 @@ export async function POST(request: Request) {
       currency: result.currency,
       weddingSlug: result.slug,
       expiresAt: result.expiresAt,
-    }, 201);
+    }, 201, started);
   } catch (error) {
     if (error instanceof PublicationPaymentPreparationError) {
       if (error.code === "plan_upgrade_required" && error.details) {

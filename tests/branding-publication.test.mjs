@@ -34,7 +34,7 @@ function harness(plan, removeBranding) {
     zod: { z },
     "@/lib/supabase/server": { serverSupabase: async () => session },
     "@/lib/supabase/admin": { adminSupabase: () => admin },
-    "@/lib/cloud-invitation": { cloudRowSchema: { safeParse: (data) => ({ success: true, data }) } },
+    "@/lib/cloud-invitation": { categoryAwareCloudRowSchema: { safeParse: (data) => ({ success: true, data }) } },
     "@/lib/publication-snapshot": { createPublicInvitationSnapshot: () => ({ snapshot: {}, assetPaths: [] }), publishRequestSchema: z.object({ slug: z.string(), assetMap: z.record(z.string(), z.string()) }) },
     "@/lib/publication-assets": { validateAssetMap: () => [] },
     "@/lib/effective-invitation": { resolveEffectiveInvitation: (data) => data },

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { serverSupabase } from "@/lib/supabase/server";
 import { adminSupabase } from "@/lib/supabase/admin";
-import { cloudRowSchema } from "@/lib/cloud-invitation";
+import { categoryAwareCloudRowSchema as cloudRowSchema } from "@/lib/cloud-invitation";
 import { createPublicInvitationSnapshot, publishRequestSchema } from "@/lib/publication-snapshot";
 import { validateAssetMap } from "@/lib/publication-assets";
 import { resolveEffectiveInvitation } from "@/lib/effective-invitation";

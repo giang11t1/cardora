@@ -2,12 +2,16 @@
 
 import { useEffect, type RefObject } from "react";
 
-export function usePanelViewport(panel: RefObject<HTMLDivElement | null>, ready: boolean) {
+export function usePanelViewport(panel: RefObject<HTMLElement | null>, ready: boolean) {
   useEffect(() => {
     const content = panel.current;
     const app = content?.closest<HTMLElement>(".editor-app");
     if (!ready || !content || !app) return;
     const mobile = matchMedia("(max-width: 767px)");
+    const visual = window.visualViewport;
+    let baseline = Math.max(window.innerHeight, document.documentElement.clientHeight);
+    let width = window.innerWidth;
+    let keyboard = false;
     let animation = 0;
     let lastTouchY: number | null = null;
     const needsBoundaryGuard = !CSS.supports("overscroll-behavior-y", "none");
@@ -22,19 +26,49 @@ export function usePanelViewport(panel: RefObject<HTMLDivElement | null>, ready:
     const update = () => {
       cancelAnimationFrame(animation);
       animation = requestAnimationFrame(() => {
-        if (!mobile.matches) { app.style.removeProperty("--editor-viewport-height"); return; }
-        app.style.setProperty("--editor-viewport-height", `${window.visualViewport?.height ?? window.innerHeight}px`);
+        if (!mobile.matches) {
+          clear();
+          return;
+        }
         const input = document.activeElement;
-        if (!(input instanceof HTMLElement) || !content.contains(input) || !input.matches("input, textarea, select")) return;
-        const bounds = input.getBoundingClientRect(), viewport = content.getBoundingClientRect();
-        if (bounds.bottom > viewport.bottom - 16) content.scrollTop += bounds.bottom - viewport.bottom + 16;
-        else if (bounds.top < viewport.top + 16) content.scrollTop -= viewport.top + 16 - bounds.top;
+        const editable = input instanceof HTMLElement && app.contains(input) && input.matches(
+          'textarea:not([readonly]):not([disabled]), select:not([disabled]), input:not([readonly]):not([disabled]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]):not([type="button"]):not([type="submit"]), [contenteditable="true"], [contenteditable=""]',
+        );
+        const height = visual?.height ?? window.innerHeight;
+        const layoutHeight = Math.max(window.innerHeight, document.documentElement.clientHeight);
+        if (window.innerWidth !== width) { baseline = layoutHeight; width = window.innerWidth; }
+        if (!editable && !keyboard) baseline = layoutHeight;
+        else baseline = Math.max(baseline, layoutHeight);
+        // Pinch zoom also shrinks the visual viewport; it is not a keyboard.
+        const zoomed = visual && Math.abs(visual.scale - 1) >= 0.05;
+        const reduced = !zoomed && baseline - height > Math.max(100, baseline * 0.15);
+        keyboard = reduced && (editable || keyboard && input === document.body);
+        app.toggleAttribute("data-keyboard-open", keyboard);
+        app.style.setProperty("--editor-viewport-height", `${zoomed ? layoutHeight : height}px`);
+        app.style.setProperty("--editor-viewport-top", `${visual?.offsetTop ?? 0}px`);
+        if (!editable) return;
+        const scroller = content.contains(input) ? content : input.closest<HTMLElement>(".editor-inspector.is-text-editing");
+        if (!scroller) return;
+        const bounds = input.getBoundingClientRect(), viewport = scroller.getBoundingClientRect();
+        const top = Math.max(viewport.top, visual?.offsetTop ?? 0) + 12;
+        const bottom = Math.min(viewport.bottom, (visual?.offsetTop ?? 0) + height) - 12;
+        if (bounds.height > bottom - top || bounds.top < top) scroller.scrollTop += bounds.top - top;
+        else if (bounds.bottom > bottom) scroller.scrollTop += bounds.bottom - bottom;
       });
     };
+    const clear = () => {
+      keyboard = false;
+      app.removeAttribute("data-keyboard-open");
+      app.style.removeProperty("--editor-viewport-height");
+      app.style.removeProperty("--editor-viewport-top");
+    };
     update();
-    content.addEventListener("focusin", update);
-    window.visualViewport?.addEventListener("resize", update);
+    app.addEventListener("focusin", update);
+    app.addEventListener("focusout", update);
+    visual?.addEventListener("resize", update);
+    visual?.addEventListener("scroll", update);
     window.addEventListener("resize", update);
+    window.addEventListener("orientationchange", update);
     mobile.addEventListener("change", update);
     if (needsBoundaryGuard) {
       content.addEventListener("touchstart", touchStart, { passive: true });
@@ -42,13 +76,16 @@ export function usePanelViewport(panel: RefObject<HTMLDivElement | null>, ready:
     }
     return () => {
       cancelAnimationFrame(animation);
-      content.removeEventListener("focusin", update);
-      window.visualViewport?.removeEventListener("resize", update);
+      app.removeEventListener("focusin", update);
+      app.removeEventListener("focusout", update);
+      visual?.removeEventListener("resize", update);
+      visual?.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
+      window.removeEventListener("orientationchange", update);
       mobile.removeEventListener("change", update);
       content.removeEventListener("touchstart", touchStart);
       content.removeEventListener("touchmove", touchMove);
-      app.style.removeProperty("--editor-viewport-height");
+      clear();
     };
   }, [panel, ready]);
 }

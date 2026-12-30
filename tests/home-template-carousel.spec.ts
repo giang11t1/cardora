@@ -5,7 +5,7 @@ async function collection(page: import("@playwright/test").Page) {
   await page.goto("/", { waitUntil: "domcontentloaded" });
   await expect(page.locator("#collection .home-carousel-row:visible")).toBeVisible();
   const width = page.viewportSize()!.width;
-  await expect(page.locator("#collection .home-carousel-row:visible")).toHaveAttribute("data-per-view", String(width >= 1024 ? 4 : width >= 640 ? 3 : 2));
+  await expect(page.locator("#collection .home-carousel-row:visible")).toHaveAttribute("data-per-view", String(width >= 1024 ? 4 : width >= 640 ? 3 : width >= 375 ? 1.5 : 1.2));
   await expect(page.locator("#collection .home-carousel-row:visible")).toHaveAttribute("data-offset", /.+/);
   await page.evaluate(() => {
     const collection = document.querySelector("#collection")!;
@@ -20,13 +20,13 @@ async function hoverCard(page: import("@playwright/test").Page, card: import("@p
   await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + 50);
 }
 
-for (const [width, count] of [[1440, 4], [820, 3], [390, 2], [320, 2]]) {
-  test(`${width}px displays ${count} consistent cards without page overflow`, async ({ page }) => {
+for (const [width, count] of [[1440, 4], [820, 3], [390, 1.5], [375, 1.5], [374, 1.2], [320, 1.2]]) {
+  test(`${width}px displays ${count} consistent cards without page overflow`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 1000 });
     const row = await collection(page);
     const slides = row.locator('.home-carousel-slide[aria-hidden="false"]');
-    await expect.poll(() => slides.count()).toBeGreaterThanOrEqual(count);
-    expect(await slides.count()).toBeLessThanOrEqual(count + 1);
+    await expect.poll(() => slides.count()).toBeGreaterThanOrEqual(Math.ceil(count));
+    expect(await slides.count()).toBeLessThanOrEqual(Math.ceil(count) + 1);
     const sizes = await slides.evaluateAll((elements) => elements.map((element) => {
       const card = element.querySelector(".template-card")!.getBoundingClientRect();
       const cover = element.querySelector(".template-cover")!.getBoundingClientRect();
@@ -52,9 +52,83 @@ for (const [width, count] of [[1440, 4], [820, 3], [390, 2], [320, 2]]) {
     await expect(page.getByRole("heading", { name: "Mỗi lời mời, một dấu ấn riêng.", exact: true })).toBeVisible();
     const textFits = await slides.locator(".template-meta h3").evaluateAll((elements) => elements.every((element) => element.scrollWidth <= element.clientWidth && element.scrollHeight <= element.clientHeight));
     expect(textFits).toBe(true);
+    if (width < 640) {
+      const geometry = await slides.first().evaluate((element) => {
+        const box = (selector: string) => element.querySelector(selector)!.getBoundingClientRect();
+        const card = box(".template-image-wrap"), preview = box(".template-thumbnail-viewport"), cover = box(".template-cover");
+        const badge = element.querySelector(".template-badge")?.getBoundingClientRect(), plan = box(".template-plan-badge"), actions = box(".template-actions");
+        return { cardWidth: card.width, previewWidth: preview.width, previewHeight: preview.height, coverWidth: cover.width, coverHeight: cover.height,
+          badgesSeparate: !badge || badge.right <= plan.left, badgesAbove: Math.max(badge?.bottom ?? 0, plan.bottom) <= preview.top,
+          actionsBelow: actions.top >= preview.bottom };
+      });
+      expect(geometry.cardWidth).toBeGreaterThan(width / count - 22);
+      expect(geometry.previewHeight).toBeCloseTo(geometry.previewWidth * 4 / 3, 0);
+      expect(geometry.coverWidth).toBeCloseTo(geometry.previewWidth, 0);
+      expect(geometry.coverHeight).toBeCloseTo(geometry.previewHeight, 0);
+      expect(geometry.badgesSeparate).toBe(true);
+      expect(geometry.badgesAbove).toBe(true);
+      expect(geometry.actionsBelow).toBe(true);
+      if (width === 390) await page.locator("#collection").screenshot({ path: testInfo.outputPath("mobile-showcase.png") });
+    }
     await expect(page.getByRole("link", { name: "Khám phá tất cả mẫu thiệp", exact: true })).toHaveAttribute("href", "/templates");
   });
 }
+
+for (const width of [320, 390]) {
+  test(`${width}px fractional cards loop without gaps and resume after touch release`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    const row = await collection(page);
+    const total = await row.locator(".home-carousel-indicators button").count();
+    await row.getByRole("button", { name: `Đến mẫu thiệp ${total}`, exact: true }).click();
+    await expect(row).toHaveAttribute("data-moving", "false");
+    await page.evaluate(() => (document.activeElement as HTMLElement)?.blur());
+    await page.mouse.move(0, 0);
+    await page.clock.install();
+    await page.clock.pauseAt(new Date(Date.now() + 1000));
+    await page.clock.runFor(100);
+    const step = await row.locator(".home-carousel-track").evaluate((element) =>
+      element.querySelector(".home-carousel-slide")!.getBoundingClientRect().width + parseFloat(getComputedStyle(element).columnGap));
+    const initial = Number(await row.getAttribute("data-offset"));
+    await page.clock.runFor((total - initial) * step / 18 * 1000 - 100);
+    const before = Number(await row.getAttribute("data-offset"));
+    await page.clock.runFor(200);
+    const after = Number(await row.getAttribute("data-offset"));
+    expect(after).toBeLessThan(.1);
+    expect((after + total - before) * step).toBeCloseTo(3.6, 0);
+    const viewport = row.locator(".home-carousel-viewport");
+    const bounds = (await viewport.boundingBox())!;
+    const slides = await row.locator('.home-carousel-slide[aria-hidden="false"]').evaluateAll((elements) => elements.map((element) => {
+      const rect = element.getBoundingClientRect(); return { left: rect.left, right: rect.right };
+    }));
+    expect(slides[0].left).toBeLessThanOrEqual(bounds.x + 1);
+    expect(slides.at(-1)!.right).toBeGreaterThanOrEqual(bounds.x + bounds.width - 1);
+    await viewport.dispatchEvent("touchstart", { touches: [{ identifier: 1, clientX: 100, clientY: 100 }] });
+    await expect(row).toHaveAttribute("data-autoplay", "false");
+    const held = await row.getAttribute("data-offset");
+    await page.clock.runFor(1000);
+    expect(await row.getAttribute("data-offset")).toBe(held);
+    await viewport.dispatchEvent("touchend", { changedTouches: [{ identifier: 1, clientX: 100, clientY: 100 }] });
+    await expect(row).toHaveAttribute("data-autoplay", "true");
+    await page.clock.runFor(100);
+    expect((Number(await row.getAttribute("data-offset")) - Number(held)) * step).toBeGreaterThan(1);
+  });
+}
+
+test("mobile reduced-motion navigation reaches the fractional final position", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 1000 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  const row = await collection(page);
+  const indicators = row.locator(".home-carousel-indicators button");
+  const total = await indicators.count();
+  await indicators.last().click();
+  await expect(row.getByRole("button", { name: "Mẫu thiệp tiếp theo", exact: true })).toBeDisabled();
+  await expect(indicators.last()).toHaveAttribute("aria-current", "true");
+  const bounds = (await row.locator(".home-carousel-viewport").boundingBox())!;
+  const last = await row.locator('.home-carousel-slide[aria-hidden="false"]').last().boundingBox();
+  expect(last!.x + last!.width).toBeCloseTo(bounds.x + bounds.width, 0);
+  await row.getByRole("button", { name: "Mẫu thiệp trước", exact: true }).click();
+  await expect(row).toHaveAttribute("data-position", String(total - 3));
+});
 
 test("scrolls at constant speed and resumes immediately from the exact hovered position", async ({ page }) => {
   const row = await collection(page);

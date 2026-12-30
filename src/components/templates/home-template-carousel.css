@@ -29,7 +29,7 @@
   .home-template-carousel { --carousel-per-view: 3; --carousel-gap: 20px; }
 }
 @media (max-width: 639px) {
-  .home-template-carousel { --carousel-per-view: 2; --carousel-gap: 12px; }
+  .home-template-carousel { --carousel-per-view: 1.5; --carousel-gap: 8px; }
   .storefront .home-carousel-slide .template-image-wrap { padding: 5px; border-radius: 10px; }
   .storefront .home-carousel-slide .template-meta { gap: 8px; margin-top: 12px; min-height: 128px; }
   .storefront .home-carousel-slide .template-meta h3 { font-size: 18px; }
@@ -126,19 +126,33 @@
 }
 @media (max-width: 639px) {
   .home-invitation-showcase { padding-block: 48px 58px; }
-  .home-showcase-content { width: calc(100% - 32px); }
+  .home-showcase-content { width: calc(100% - 20px); }
   .home-showcase-heading { margin-bottom: 24px; }
   .home-showcase-eyebrow { font-size: 10px; letter-spacing: .16em; gap: 10px; }
   .home-showcase-eyebrow::before, .home-showcase-eyebrow::after { width: 18px; }
   .storefront .home-showcase-heading h2 { font-size: 38px; }
   .home-invitation-showcase .filter-tabs { gap: 8px; }
   .storefront .home-invitation-showcase .filter-tabs button { font-size: 11px; padding: 9px 13px; }
-  .storefront .home-invitation-showcase .template-meta { min-height: 132px; }
+  .storefront .home-invitation-showcase .template-meta { min-height: 96px; margin-top: 8px; gap: 3px; }
+  .storefront .home-invitation-showcase .template-meta h3 { font-size: 14px; line-height: 1.35; }
+  .storefront .home-invitation-showcase .template-price { padding-top: 0; gap: 3px; }
+  .storefront .home-invitation-showcase .template-image-wrap { aspect-ratio: auto; padding: 34px 5px 48px; }
+  .storefront .home-invitation-showcase .template-preview-thumbnail { position: relative; inset: auto; width: 100%; overflow: visible; border-radius: 6px; }
+  .home-invitation-showcase .template-thumbnail-viewport { container-type: inline-size; height: auto; aspect-ratio: 3 / 4; border-radius: 6px; }
+  .storefront .home-invitation-showcase .template-cover { width: 390px; height: 520px; aspect-ratio: auto; zoom: calc(100cqw / 390px); }
+  .storefront .home-invitation-showcase .template-card:hover .template-thumbnail-viewport { transform: none; }
+  .storefront .home-invitation-showcase .template-badge { top: 8px; left: 6px; max-width: calc(100% - 88px); padding: 4px 6px; font-size: 9px; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .home-invitation-showcase .template-plan-badge.entitlement-label { top: -27px; right: 0; padding: 4px 6px; font-size: 10px; line-height: 1.35; border-radius: 4px; }
+  .storefront .home-invitation-showcase .template-actions { left: 6px; right: 6px; bottom: 6px; grid-template-columns: minmax(0, 1fr) 36px; gap: 6px; opacity: 1; transform: none; }
+  .storefront .home-invitation-showcase .template-actions :is(button, a) { min-height: 36px; padding: 4px 6px; font-size: 11px; }
   .storefront .home-invitation-showcase .template-price > span { font-size: 12px !important; }
   .home-showcase-decoration span { width: 75px; height: 100px; opacity: .15; }
   .home-showcase-decoration span::before { display: none; }
   .home-invitation-showcase::before, .home-invitation-showcase::after { opacity: .4; }
   .storefront .home-invitation-showcase .home-carousel-all .button { padding: 15px 24px; font-size: 13px; }
+}
+@media (max-width: 374px) {
+  .home-template-carousel { --carousel-per-view: 1.2; --carousel-gap: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .storefront .home-invitation-showcase .template-image-wrap, .storefront .home-invitation-showcase .filter-tabs button, .storefront .home-invitation-showcase .home-carousel-all .button { transition: none; }

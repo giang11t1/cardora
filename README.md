@@ -786,7 +786,9 @@ Every existing catalog swatch resolves through `src/lib/template-themes.ts` to a
 Shared catalog cards use a 3:4 outer preview with 16px corners, a 10px inset and 10px inner corners across Homepage, collections, recommendations and saved templates. Desktop hover scales only the clipped inner preview to 1.03 over 300ms with a subtle frame shadow; card widths and grid positions stay unchanged. Reduced-motion and touch previews remain static. Invitation, Editor and Demo dimensions are unaffected.
 
 The homepage collection alone uses a lightweight horizontal carousel: four cards
-from 1024px, three from 640px and two below 640px. It scrolls continuously right
+from 1024px, three from 640px, 1.5 below 640px and 1.2 below 375px. Mobile
+previews scale a fixed 390px composition proportionally, with compact badge and
+action strips outside the invitation and tighter gutters/metadata. It scrolls continuously right
 to left at 18 pixels per second, with matching leading/trailing cards for seamless
 looping, arrows, position indicators and touch swipes. Motion pauses immediately
 on card hover and resumes from the same offset without a delay. It also pauses on keyboard focus,

@@ -10,13 +10,14 @@ import "./home-template-carousel.css";
 
 const desktop = "(min-width: 1024px)";
 const tablet = "(min-width: 640px)";
+const mobile = "(min-width: 375px)";
 const reduced = "(prefers-reduced-motion: reduce)";
 const subscribe = (notify: () => void) => {
-  const queries = [desktop, tablet, reduced].map((query) => window.matchMedia(query));
+  const queries = [desktop, tablet, mobile, reduced].map((query) => window.matchMedia(query));
   queries.forEach((query) => query.addEventListener("change", notify));
   return () => queries.forEach((query) => query.removeEventListener("change", notify));
 };
-const snapshot = () => `${window.matchMedia(desktop).matches ? 4 : window.matchMedia(tablet).matches ? 3 : 2}:${window.matchMedia(reduced).matches}`;
+const snapshot = () => `${window.matchMedia(desktop).matches ? 4 : window.matchMedia(tablet).matches ? 3 : window.matchMedia(mobile).matches ? 1.5 : 1.2}:${window.matchMedia(reduced).matches}`;
 const serverSnapshot = () => "4:false";
 
 export function HomeTemplateCarousel({ templates, previewEnabled, category }: { templates: TemplateInfo[]; previewEnabled: boolean; category: string }) {
@@ -46,6 +47,7 @@ function CarouselRow({ templates, perView, reducedMotion, previewEnabled, varian
   const touch = useRef<{ x: number; y: number } | null>(null);
   const dragged = useRef(false);
   const [position, setPosition] = useState(0);
+  const [atEnd, setAtEnd] = useState(false);
   const [range, setRange] = useState([0, perView]);
   const [moving, setMoving] = useState(false);
   const [hovered, setHovered] = useState(false);
@@ -56,17 +58,19 @@ function CarouselRow({ templates, perView, reducedMotion, previewEnabled, varian
   const [paused, setPaused] = useState(false);
   const canScroll = templates.length > perView;
   const loop = canScroll && !reducedMotion;
-  const padding = loop ? perView : 0;
+  const cloneCount = Math.ceil(perView);
+  const padding = loop ? cloneCount : 0;
   const last = Math.max(0, templates.length - perView);
-  const active = templates.length ? (position + templates.length) % templates.length : 0;
-  const indicators = loop ? templates.length : last + 1;
+  const active = !loop && atEnd && last > 0 ? Math.ceil(last) : templates.length ? (position + templates.length) % templates.length : 0;
+  const indicators = loop ? templates.length : Math.ceil(last) + 1;
   const entries = [
-    ...(loop ? templates.slice(-perView).map((template) => ({ template, key: `before:${template.slug}` })) : []),
+    ...(loop ? templates.slice(-cloneCount).map((template) => ({ template, key: `before:${template.slug}` })) : []),
     ...templates.map((template) => ({ template, key: template.slug })),
-    ...(loop ? templates.slice(0, perView).map((template) => ({ template, key: `after:${template.slug}` })) : []),
+    ...(loop ? templates.slice(0, cloneCount).map((template) => ({ template, key: `after:${template.slug}` })) : []),
   ];
   const paint = (next: number) => {
     offset.current = loop ? ((next % templates.length) + templates.length) % templates.length : Math.max(0, Math.min(last, next));
+    if (!loop) setAtEnd(offset.current >= last);
     const start = Math.floor(offset.current);
     const end = Math.ceil(offset.current + perView);
     track.current?.style.setProperty("transform", `translate3d(${-((offset.current + padding) * step.current)}px, 0, 0)`);
@@ -180,7 +184,7 @@ function CarouselRow({ templates, perView, reducedMotion, previewEnabled, varian
           aria-current={active === index ? "true" : undefined} disabled={moving || !canScroll}
           onClick={() => goTo(index)} />)}
       </div>
-      <button type="button" className="home-carousel-arrow" aria-label={t("Mẫu thiệp tiếp theo")} disabled={!canScroll || moving || !loop && position === last} onClick={() => move(1)}><ChevronRight size={19} aria-hidden="true" /></button>
+      <button type="button" className="home-carousel-arrow" aria-label={t("Mẫu thiệp tiếp theo")} disabled={!canScroll || moving || !loop && atEnd} onClick={() => move(1)}><ChevronRight size={19} aria-hidden="true" /></button>
       {loop && <button type="button" className="home-carousel-autoplay" aria-label={t(paused ? "Tiếp tục tự chuyển mẫu" : "Tạm dừng tự chuyển mẫu")}
         aria-pressed={paused} onClick={() => setPaused((current) => !current)}>{paused ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />}</button>}
     </div>

@@ -12,6 +12,7 @@ import { useId, useState, type CSSProperties } from "react";
 import { resolveThemeVariant, themeHref, themeVariables } from "@/lib/template-themes";
 import { ThemeSwatches, useVariantFrame } from "./templates/template-theme";
 import { TemplateEntitlementLabel } from "./PlanEntitlementLabel";
+import { ReunionThumbnail } from "./reunion/ReunionThumbnail";
 import { useAppLocale } from "./i18n/LocaleProvider";
 import "./wedding/the-vow.css";
 import "./wedding/dear-love-cover.css";
@@ -22,10 +23,7 @@ import "./wedding/dear-my-love-cover.css";
 export function TemplateCover({ template, data, variant = "original" }: { template: TemplateInfo; data?: WeddingData; variant?: string }) {
   const { t, locale } = useAppLocale();
   const theme = resolveThemeVariant(template.slug, variant);
-  if (template.slug === "the-reunion") return <div className="template-cover cover-the-reunion" style={themeVariables(theme.tokens) as CSSProperties} aria-hidden="true">
-    <Photo src={template.image} alt="Ảnh lớp học" sizes="(max-width: 700px) 90vw, 33vw" />
-    <div className="cover-minimal"><span>Họp lớp</span><h3>The Reunion</h3><span>Ngày trở về</span></div>
-  </div>;
+  if (template.slug === "the-reunion") return <div className="template-cover cover-the-reunion"><ReunionThumbnail /></div>;
   data ??= weddingForTemplate(template);
   return <div className={`template-cover cover-${template.slug}`} data-theme-variant={theme.id} style={themeVariables(theme.tokens) as CSSProperties} aria-hidden="true">
     <Photo src={template.image} alt={`${t("Ảnh minh họa mẫu thiệp cưới")} ${template.name}`} sizes="(max-width: 700px) 90vw, 33vw" />
@@ -37,10 +35,12 @@ export function TemplateCover({ template, data, variant = "original" }: { templa
   </div>;
 }
 
-export function TemplateCard({ template, onPreview, previewEnabled = true }: { template: TemplateInfo; onPreview?: () => void; previewEnabled?: boolean }) {
+export function TemplateCard({ template, onPreview, previewEnabled = true, selectedVariant, onVariantChange }: { template: TemplateInfo; onPreview?: () => void; previewEnabled?: boolean; selectedVariant?: string; onVariantChange?: (variant: string) => void }) {
   const { t, locale } = useAppLocale();
   const open = useTemplatePreview();
-  const [variant, setVariant] = useState("original");
+  const [localVariant, setLocalVariant] = useState("original");
+  const variant = selectedVariant ?? localVariant;
+  const setVariant = onVariantChange ?? setLocalVariant;
   const session = useId();
   const planDescription = `${session}-plan`;
   const detail = themeHref(`/templates/${template.slug}`, variant);

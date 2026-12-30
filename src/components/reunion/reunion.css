@@ -1,47 +1,66 @@
 .reunion-opening {
-  --reunion-paper: var(--invitation-background, #f5eedc);
-  --reunion-green: var(--invitation-primary, #234c3d);
+  --reunion-paper: var(--invitation-background, #faf6e9);
+  --reunion-green: var(--invitation-primary, #294b3d);
   display: grid; align-content: center; justify-items: center; min-height: 100vh; min-height: 100svh;
   padding: 28px; background: var(--reunion-paper); color: var(--reunion-green);
 }
 .reunion-notebook { width: min(76vw, 330px); aspect-ratio: 3 / 4; padding: 0; border: 0; background: transparent; perspective: 1300px; cursor: pointer; }
-.reunion-notebook-cover { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; width: 100%; height: 100%; padding: 24px; color: var(--reunion-paper); background: linear-gradient(90deg, #0003 0 4%, transparent 6%), var(--reunion-green); border: 1px solid #b49a72; box-shadow: 8px 8px 0 #e5d8bb, 11px 11px 0 #b49a72; transform-origin: left center; transition: transform .75s ease, opacity .75s ease; }
-.reunion-notebook-cover strong { font: 600 clamp(2.2rem, 8vw, 3.5rem)/1.1 "Cardora EB Garamond", Georgia, serif; }
-.reunion-notebook-cover em { margin-top: 20px; font: italic 1.4rem "Cardora Cormorant Garamond", Georgia, serif; }
-.reunion-notebook-line { font-size: .75rem; text-transform: uppercase; letter-spacing: .12em; }
+.reunion-notebook-cover { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 9px; width: 100%; height: 100%; padding: 24px; color: var(--reunion-paper); background: linear-gradient(90deg, #0003 0 4%, transparent 6%), var(--reunion-green); border: 1px solid #b49a72; box-shadow: 8px 8px 0 #e5d8bb, 11px 11px 0 #b49a72; transform-origin: left center; transition: transform .75s ease, opacity .75s ease; }
+.reunion-notebook-cover strong { font: 500 clamp(1.8rem, 7vw, 2.5rem)/1.1 "Cardora EB Garamond", Georgia, serif; }
+.reunion-notebook-cover em { font: italic 1.4rem "Cardora Cormorant Garamond", Georgia, serif; }
+.reunion-notebook-line { font-size: .7rem; }
+.reunion-notebook-cover > span:not(.reunion-notebook-photo) { font-size: .7rem; }
+.reunion-notebook-photo { display: block; width: 100%; margin: 6px 0; padding: 5px 5px 13px; background: #fffef7; transform: rotate(-4deg); }
+.reunion-notebook-photo .module-photo { position: relative; width: 100%; overflow: hidden; aspect-ratio: 1.7 !important; }
 .reunion-opening > p { margin: 30px 0 0; color: var(--reunion-green); }
 .reunion-opening.is-opening .reunion-notebook-cover { transform: rotateY(-100deg); opacity: .4; }
 .reunion-opening :focus-visible { outline: 3px solid #b3453d; outline-offset: 6px; }
 .reunion-invitation {
-  --reunion-paper: var(--invitation-background, #f5eedc);
-  --reunion-green: var(--invitation-primary, #234c3d);
-  --reunion-ink: var(--invitation-text, #403a32);
-  --reunion-red: #b3453d;
+  --reunion-paper: var(--invitation-background, #faf6e9);
+  --reunion-green: var(--invitation-primary, #294b3d);
+  --reunion-ink: var(--invitation-text, #413d32);
+  --reunion-red: #b73e36;
   max-width: 760px;
   margin: auto;
   overflow: clip;
   color: var(--reunion-ink);
-  background: var(--reunion-paper);
-  font: 16px/1.65 "Be Vietnam Pro", sans-serif;
+  background: radial-gradient(ellipse at 10% 20%, #c6b98c14, transparent 55%), repeating-linear-gradient(0deg, #6e654405 0 1px, transparent 1px 4px), var(--reunion-paper);
+  font: 16px/1.8 "Be Vietnam Pro", sans-serif;
 }
 .reunion-invitation *, .reunion-invitation *::before, .reunion-invitation *::after { box-sizing: border-box; }
-.reunion-cover, .reunion-closing { background: var(--reunion-green); color: var(--reunion-paper); text-align: center; }
+.reunion-cover, .reunion-closing { position: relative; text-align: center; }
 .reunion-cover :is(p, h1, time), .reunion-closing :is(p, strong, span) { color: inherit; }
-.reunion-cover { padding: clamp(42px, 8vw, 76px) clamp(24px, 7vw, 72px); }
+.reunion-cover { padding: 48px clamp(20px, 5vw, 46px) 48px; color: var(--reunion-green); border-bottom: 1px solid #a898713d; }
 .reunion-cover p { margin: 0; }
-.reunion-cover-label { text-transform: uppercase; letter-spacing: .14em; font-size: .73rem; }
+.reunion-cover-label { font-size: .8rem; }
 .reunion-cover-script, .reunion-letter h2 { font: italic 1.65rem/1.2 "Cardora Cormorant Garamond", Georgia, serif; }
-.reunion-cover-script { margin-top: 24px !important; }
-.reunion-cover h1 { margin: 0; font: 600 clamp(3rem, 11vw, 6rem)/1 "Cardora EB Garamond", Georgia, serif; }
-.reunion-anniversary { margin: 18px 0 24px !important; letter-spacing: .16em; font-size: .72rem; text-transform: uppercase; }
-.reunion-cover-image { border: 5px solid var(--reunion-paper); margin: 0 auto 22px; max-width: 520px; }
+.reunion-cover-script { margin-top: 20px !important; font-size: clamp(2.1rem, 6vw, 3.2rem); }
+.reunion-cover h1 { position: relative; margin: 4px 0 0; font: 500 clamp(3.7rem, 13vw, 6.8rem)/.96 "Cardora EB Garamond", Georgia, serif; letter-spacing: -.035em; }
+.reunion-anniversary { margin: 14px 0 32px !important; font: italic 1.25rem "Cardora Cormorant Garamond", Georgia, serif; color: var(--reunion-red) !important; }
+.reunion-cover-image { position: relative; padding: 10px 10px 0; margin: 0 auto 30px; background: #fffef7; transform: rotate(-1.5deg); box-shadow: 0 12px 28px #413d3220, 0 0 0 1px #a898713d; }
+.reunion-cover-image::before, .reunion-memory-photo::before, .reunion-album figure::before { content: ""; position: absolute; z-index: 1; width: 70px; height: 24px; top: -10px; left: calc(50% - 35px); transform: rotate(-6deg); background: #c7b88978; border-left: 1px dashed #faf6e980; border-right: 1px dashed #faf6e980; }
+.reunion-cover-image figcaption { padding: 14px; font: italic 1.4rem "Cardora Cormorant Garamond", Georgia, serif; }
+.reunion-cover-details { margin: 0 auto 16px; }
+.reunion-cover-details p { font-size: .9rem; }
+.reunion-cover-details .reunion-class { font: 600 1.8rem "Cardora EB Garamond", Georgia, serif; }
+.reunion-cover > time { display: inline-block; padding: 10px 22px; border-block: 1px solid #a8987170; font-size: .85rem; }
+.reunion-sprig { position: absolute; width: 115px; height: 115px; right: 5px; top: 22px; color: var(--reunion-red); opacity: .85; pointer-events: none; }
 .reunion-invitation .module-photo { position: relative; overflow: hidden; width: 100%; }
 .reunion-class { font-weight: 700; }
-.reunion-section { margin: 0 clamp(22px, 6vw, 72px); padding: 38px 0; border-bottom: 1px solid #b49a72; text-align: center; }
-.reunion-section h2 { margin: 0 0 20px; color: var(--reunion-green); font: 600 1.2rem/1.3 "Cardora EB Garamond", Georgia, serif; }
-.reunion-letter { background: repeating-linear-gradient(transparent 0 31px, #b49a7222 32px); }
-.reunion-letter h2 { font-size: 2rem; }
-.reunion-letter p { max-width: 54ch; margin: auto; white-space: pre-line; }
+.reunion-section { margin: 0 clamp(22px, 6vw, 60px); padding: 56px 0; border-bottom: 1px solid #a898714d; text-align: center; }
+.reunion-section h2 { margin: 0 0 28px; color: var(--reunion-green); font: 500 clamp(1.8rem, 5vw, 2.5rem)/1.2 "Cardora EB Garamond", Georgia, serif; }
+.reunion-letter { display: grid; grid-template-columns: 1fr 1.35fr; gap: 28px; align-items: center; text-align: left; }
+.reunion-letter h2 { font-size: 2.4rem; }
+.reunion-letter p { max-width: 54ch; margin: auto; white-space: pre-line; font-size: .9rem; }
+.reunion-letter-paper { padding: 20px 0; background: repeating-linear-gradient(transparent 0 28px, #a8987120 29px); }
+.reunion-memory-photo { position: relative; margin: 0; padding: 8px 8px 0; background: #fffef7; box-shadow: 0 6px 18px #413d3218; }
+.reunion-memory-photo figcaption { padding: 12px 6px; font: italic 1.2rem/1.3 "Cardora Cormorant Garamond", Georgia, serif; color: var(--reunion-ink); }
+.reunion-letter-photo { transform: rotate(-5deg); }
+.reunion-letter-photo .module-photo { aspect-ratio: .8 !important; }
+.reunion-corridor-photo { margin: 0 0 36px; padding: 0; box-shadow: none; background: none; }
+.reunion-corridor-photo::before { display: none; }
+.reunion-corridor-photo .module-photo { aspect-ratio: 2.2 !important; }
+.reunion-corridor-photo figcaption { text-align: right; }
 .reunion-countdown-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
 .reunion-countdown-grid div { background: var(--reunion-green); color: var(--reunion-paper); padding: 10px 4px; border-radius: 4px; }
 .reunion-countdown-grid strong, .reunion-countdown-grid span { display: block; }
@@ -54,18 +73,33 @@
 .reunion-schedule time, .reunion-schedule span { display: block; }
 .reunion-schedule time { color: var(--reunion-red); font-weight: 700; }
 .reunion-album h2 { font-style: italic; font-size: 1.8rem; }
-.reunion-album-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
-.reunion-album figure { margin: 0; padding: 8px 8px 14px; background: #fffdf6; transform: rotate(-1deg); box-shadow: 0 3px 8px #403a3220; }
-.reunion-album figure:nth-child(even) { transform: rotate(1deg); margin-top: 14px; }
+.reunion-album-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 32px 22px; padding: 10px 4px; }
+.reunion-album-grid figure { position: relative; margin: 0; padding: 9px 9px 20px; background: #fffef7; --photo-turn: -3deg; transform: rotate(var(--photo-turn)); box-shadow: 0 7px 18px #413d3220; }
+.reunion-album-grid figure:nth-child(even) { --photo-turn: 3deg; margin-top: 48px; }
+.reunion-album-grid figure:nth-child(3n) { --photo-turn: -1deg; }
+.reunion-album-grid figure:nth-child(3n) { width: 92%; justify-self: center; }
+.reunion-album-grid figure:nth-child(4n)::before { transform: rotate(14deg); left: 12px; }
 .reunion-photo-button { display: block; width: 100%; padding: 0; border: 0; cursor: pointer; }
 .reunion-album figcaption { margin-top: 8px; overflow-wrap: anywhere; font: italic 1.15rem "Cardora Cormorant Garamond", Georgia, serif; }
 .reunion-locations article + article { border-top: 1px solid #b49a72; margin-top: 24px; padding-top: 24px; }
+.reunion-postcard { margin: 0 12px 36px; padding: 12px; transform: rotate(2deg); border: 1px solid #a898714d; background: repeating-linear-gradient(135deg, #faf6e9 0 6px, #b73e3630 6px 8px, #faf6e9 8px 14px, #294b3d30 14px 16px); }
+.reunion-postcard figcaption { background: #fffef7; }
+.reunion-postcard::before { display: none; }
 .reunion-locations h3, .reunion-locations p { margin: 6px 0; }
+.reunion-locations .venue-map { width: 100%; min-width: 0; min-height: 320px; margin: 18px 0; overflow: hidden; border: 1px solid #b49a72; border-radius: 14px; background: var(--reunion-paper); color: var(--reunion-green); }
+.reunion-locations .venue-map iframe { display: block; width: 100%; height: clamp(240px, 55vw, 320px); border: 0; }
+.reunion-locations .venue-map .venue-map-activate { display: block; width: 100%; min-height: 44px; margin: 0; border: 0; border-bottom: 1px solid #b49a72; border-radius: 0; background: transparent; color: var(--reunion-green); }
 .reunion-locations a, .reunion-locations button, .reunion-lightbox button { display: inline-flex; min-height: 44px; align-items: center; justify-content: center; padding: 8px 16px; border: 1px solid var(--reunion-green); border-radius: 4px; color: var(--reunion-paper); background: var(--reunion-green); text-decoration: none; cursor: pointer; }
 .reunion-locations button { margin: 8px; background: transparent; color: var(--reunion-green); }
-.reunion-closing { padding: 48px 24px; }
+.reunion-closing { padding: 60px clamp(24px, 6vw, 60px) 54px; background: var(--reunion-green); color: var(--reunion-paper); }
+.reunion-closing-photo { margin: 0 auto 40px; max-width: 480px; transform: rotate(-2deg); }
+.reunion-closing .reunion-sprig { top: auto; bottom: 18px; opacity: .7; }
 .reunion-closing p { max-width: 28ch; margin: 0 auto 24px; font: italic 600 clamp(1.6rem, 5vw, 2.4rem)/1.2 "Cardora EB Garamond", Georgia, serif; }
 .reunion-closing strong, .reunion-closing span { display: block; }
+.reunion-photo-credits { position: relative; margin: 30px auto 0; max-width: 52ch; font-size: .7rem; text-align: left; }
+.reunion-photo-credits summary { cursor: pointer; text-align: center; min-height: 32px; }
+.reunion-photo-credits p { max-width: none; margin: 10px 0; font: inherit; }
+.reunion-photo-credits a { color: inherit; text-decoration: underline; }
 .reunion-lightbox { width: min(94vw, 900px); max-width: none; max-height: 94dvh; padding: 16px; background: #f5eedc; border: 0; color: #234c3d; }
 .reunion-lightbox::backdrop { background: #101a16e8; }
 .reunion-lightbox .gallery-touch-frame { overflow: hidden; max-height: 65dvh; touch-action: pan-x pan-y; }
@@ -76,11 +110,32 @@
 @keyframes reunion-chalk { from { opacity: .55; clip-path: inset(0 100% 0 0); } to { opacity: 1; clip-path: inset(0); } }
 @keyframes reunion-paper { from { opacity: .65; transform: perspective(800px) rotateX(-4deg); } to { opacity: 1; transform: none; } }
 @keyframes reunion-line { from { border-left-color: transparent; } to { border-left-color: #b49a72; } }
+@keyframes reunion-cinema { from { transform: scale(1.06); } to { transform: scale(1); } }
+@keyframes reunion-unfold { from { opacity: .3; clip-path: inset(0 0 80%); transform: perspective(900px) rotateX(-18deg) rotate(-5deg); } to { opacity: 1; clip-path: inset(0); transform: rotate(-5deg); } }
+@keyframes reunion-horizontal { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes reunion-polaroid { from { opacity: .3; transform: translateY(24px) rotate(0); } to { opacity: 1; transform: rotate(var(--photo-turn)); } }
+@keyframes reunion-film { from { opacity: .3; filter: sepia(.65); } to { opacity: 1; filter: sepia(0); } }
 @media (prefers-reduced-motion: no-preference) {
   .reunion-cover[data-reunion-entered=true] h1 { animation: reunion-chalk .9s ease-out; }
-  .reunion-letter[data-reunion-entered=true] { animation: reunion-paper .7s ease-out; transform-origin: top; }
+  .reunion-cover[data-reunion-entered=true] .reunion-cover-image .module-photo { animation: reunion-cinema 7s ease-out both; }
+  .reunion-letter-photo[data-reunion-entered=true] { animation: reunion-unfold 1s ease-out; transform-origin: top; }
+  .reunion-corridor-photo[data-reunion-entered=true] .module-photo { animation: reunion-horizontal 1.2s ease-out; }
   .reunion-schedule[data-reunion-entered=true] ol { animation: reunion-line 1s ease-out; }
-  .reunion-album figure[data-reunion-entered=true] { animation: reunion-paper .65s ease-out; }
+  .reunion-album-grid figure[data-reunion-entered=true] { animation: reunion-polaroid .8s ease-out var(--photo-delay, 0ms) backwards; }
+  .reunion-closing-photo[data-reunion-entered=true] { animation: reunion-film 1.8s ease-out; }
+}
+@media (max-width: 540px) {
+  .reunion-letter { grid-template-columns: 1fr; gap: 20px; }
+  .reunion-letter-photo { width: 68%; margin: 0 auto 10px; }
+  .reunion-letter-photo .module-photo { aspect-ratio: 1.2 !important; }
+  .reunion-letter-paper { padding: 10px 4px; }
+  .reunion-section { padding: 42px 0; }
+  .reunion-sprig { width: 82px; top: 12px; right: -10px; opacity: .65; }
+  .reunion-cover h1 { font-size: clamp(3rem, 13vw, 4.5rem); }
+  .reunion-album-grid { gap: 24px 14px; }
+  .reunion-album-grid figure:nth-child(even) { margin-top: 32px; }
+  .reunion-album figcaption { font-size: 1.05rem; }
+  .reunion-cover-image figcaption { font-size: 1.2rem; }
 }
 @media (max-width: 360px) {
   .reunion-invitation { font-size: 14px; }

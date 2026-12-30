@@ -38,7 +38,7 @@ export function useContinuousPreview(frame: RefObject<HTMLIFrameElement | null>,
       const doc = element.contentDocument;
       const child = element.contentWindow;
       if (!doc || !child) return;
-      const continuousRoot = doc.querySelector<HTMLElement>('.invitation-theme[data-continuous-editor="true"]');
+      const continuousRoot = doc.querySelector<HTMLElement>('.invitation-theme[data-continuous-editor="true"], [data-reunion-editor-preview="true"]');
       if (!continuousRoot || continuousRoot.dataset.editorPreviewHydrated !== "true") {
         waitingWindow = child;
         child.addEventListener("hy-editor-preview-hydrated", attach, { once: true });

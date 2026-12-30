@@ -10,7 +10,7 @@ import type { ResolvedWeddingDocument } from "@/lib/wedding-document";
 import { ModulePhoto } from "./ModulePhoto";
 import { useInvitationLocale, T } from "@/components/i18n/LocaleProvider";
 
-function VenueMap({ event }: { event: WeddingEvent }) {
+export function VenueMap({ event }: { event: Pick<WeddingEvent, "title" | "venue" | "embedUrl"> }) {
   const { t } = useInvitationLocale();
   const [status, setStatus] = useState<"idle" | "loading" | "loaded" | "error">("idle");
   const [interactive, setInteractive] = useState(false);

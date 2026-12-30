@@ -3,3 +3,88 @@ Source: "Hanoi classroom, summer 2003" by Syced
 https://commons.wikimedia.org/wiki/File:Hanoi_classroom,_summer_2003.jpg
 License: CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
 Modified: converted to WebP for use in Cardora.
+
+The Reunion collection
+=====================
+The legacy classroom.webp above is retained for saved invitations, not used as
+the new default cover. New photos are exclusively used by The Reunion.
+All new photos are resized (maximum width 1800), lightly color-adjusted and
+converted to WebP. Cropping is performed by the template's existing image model.
+The photographs are illustrative, not photographs of a customer's class/venue.
+
+courtyard.webp
+Title: Hoa phuong san truong
+Author: Mai1tyeu
+Source: https://commons.wikimedia.org/wiki/File:Hoa_ph%C6%B0%E1%BB%A3ng_s%C3%A2n_tr%C6%B0%E1%BB%9Dng.jpg
+License: CC BY-SA 3.0, https://creativecommons.org/licenses/by-sa/3.0/
+The adapted photograph is distributed under the same CC BY-SA 3.0 license.
+Subject difference: a real Vietnamese schoolyard with red flamboyant flowers,
+not a newly generated cinematic scene; lighting and building color are as found.
+
+flamboyant.webp
+Title: Delonix regia flower closeup
+Author: Osnat Ravid Amir
+Source: https://commons.wikimedia.org/wiki/File:Delonix_regia_flower_closeup.jpg
+License: CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/
+The adapted photograph is distributed under the same CC BY-SA 4.0 license.
+Subject difference: a close-up botanical photograph, not flowers on a desk.
+
+school-friends.webp
+Title: Female students wearing ao dai
+Author: Hoang Duy Khang
+Source: https://commons.wikimedia.org/wiki/File:Female_students_wearing_%C3%A1o_d%C3%A0i.jpg
+License: CC BY 2.0, https://creativecommons.org/licenses/by/2.0/
+
+class-group.webp
+Title: Ky Yeu - Phuong Phuong - 30543763314 (all cropped)
+Author: Tuan Nguyen
+Source: https://commons.wikimedia.org/wiki/File:K%E1%BB%B7_Y%E1%BA%BFu_-_Ph%C6%B0%C6%A1ng_Ph%C6%B0%C6%A1ng_-_30543763314_(all_cropped).jpg
+Original: https://www.flickr.com/photos/tuannguyenphotography/30543763314/
+License: CC BY-SA 2.0, https://creativecommons.org/licenses/by-sa/2.0/
+The adapted photograph is distributed under the same CC BY-SA 2.0 license.
+Subject difference: a small yearbook group in ao dai, not a complete class.
+
+thumbnail.webp
+Source: screenshot of Cardora's ReunionThumbnail component.
+The embedded courtyard photograph remains CC BY-SA 3.0, credited above.
+
+wooden-classroom.webp
+Title: Summer empty classroom, blackboard and flowers on tables, 2023
+Author: AKA MBG
+Source: https://commons.wikimedia.org/wiki/File:Summer_empty_classroom,_blackboard_and_flowers_on_tables,_2023.jpg
+License: CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
+Subject difference: classroom in Petrozavodsk, Russia, not a Vietnamese school.
+
+corridor.webp
+Title: Woodward hallway
+Author: Rgg12345
+Source: https://commons.wikimedia.org/wiki/File:Woodward_hallway.jpg
+License: CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
+Subject difference: Charles W. Woodward High School, Maryland, USA; modern
+corridor lighting, not a historic Vietnamese school corridor.
+
+notebooks.webp
+Title: Notebooks
+Author: L. Marie
+Source: https://commons.wikimedia.org/wiki/File:Notebooks.jpg
+License: CC BY 2.0, https://creativecommons.org/licenses/by/2.0/
+Subject difference: generic closed vintage-style notebooks, not handwritten
+Vietnamese school memories. Original resolution is 1280 x 960; not upscaled.
+
+alumni.webp
+Title: Photo of elderly men, meeting in the citbar Rembrandtbar with covered
+terrace, at the corner of the city square Rembrandtplein in Amsterdam old town.
+Free image of city people in The Netherlands by Fons Heijnsbroek, 2026
+Author: Fons Heijnsbroek (FotoDutch)
+Source: https://commons.wikimedia.org/wiki/File:Photo_of_elderly_men,_meeting_in_the_citbar_Rembrandtbar_with_covered_terrace,_at_the_corner_of_the_city_square_Rembrandtplein_in_Amsterdam_old_town._Free_image_of_city_people_in_The_Netherlands_by_Fons_Heijnsbroek,_2026.tif
+License: CC0 1.0 Universal, https://creativecommons.org/publicdomain/zero/1.0/
+Downloaded from Wikimedia's 1800px rendering of the original TIFF.
+Subject difference: older people socializing in Amsterdam, not Vietnamese
+alumni and not a documented school reunion. Used as an illustrative gathering.
+
+These subject substitutions were approved for the closest verified licensed
+collection. No image is AI-generated. Unsplash candidates were not used because
+their download endpoints were inaccessible; no remote image dependency remains.
+
+The small flamboyant illustration and paper/tape treatments in the components
+are original vector/CSS artwork created for Cardora, not extracted from a photo.

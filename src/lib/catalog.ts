@@ -5,9 +5,10 @@ export type TemplateCategory = "Truyền thống" | "Sang trọng" | "Tối gi�
 export type WeddingTemplateSlug = "hy-su" | "the-eternity" | "dear-love" | "love-letter" | "our-film" | "just-married" | "the-vow" | "secret-garden" | "amour" | "moonlit-garden" | "the-dear-my-love";
 export type TemplateSlug = WeddingTemplateSlug | "the-reunion";
 
-// Local verification only. A production deployment cannot enable an unverified template.
-export const reunionEnabled = process.env.NEXT_PUBLIC_CARDORA_REUNION === "local"
-  && (process.env.NEXT_PUBLIC_SUPABASE_URL === "http://127.0.0.1:55321");
+// Development discovery is database-independent; production keeps the local verification gate.
+export const reunionEnabled = process.env.NODE_ENV === "development"
+  || (process.env.NEXT_PUBLIC_CARDORA_REUNION === "local"
+    && process.env.NEXT_PUBLIC_SUPABASE_URL === "http://127.0.0.1:55321");
 
 export interface TemplateInfo {
   slug: TemplateSlug;
@@ -49,8 +50,8 @@ export const templates: TemplateInfo[] = [
   ...(reunionEnabled ? [{
     slug: "the-reunion" as const, name: "The Reunion", category: "Họp lớp" as const,
     description: "Trang vở thanh xuân, hẹn ngày trở về bên thầy cô và bạn cũ.",
-    image: "/images/reunion/classroom.webp", price: getTemplatePackage("the-reunion").price, badge: "Basic",
-    colors: ["#76583d", "#47604a"], theme: { accent: "#76583d", background: "#f6f0e5", text: "#40372f" },
+    image: "/images/reunion/courtyard.webp", price: getTemplatePackage("the-reunion").price, badge: "Basic",
+    colors: ["#294b3d", "#47604a"], theme: { accent: "#294b3d", background: "#faf6e9", text: "#413d32" },
   }] : []),
 ];
 

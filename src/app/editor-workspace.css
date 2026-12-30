@@ -249,6 +249,7 @@
 .editor-app .hy-music-settings p { margin: 0; color: var(--editor-muted); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .editor-app .hy-music-settings label:not(.hy-music-check):not(.hy-music-track-choice):not(.hy-music-search) { display: grid; gap: 6px; min-width: 0; }
 .editor-app .hy-music-settings label.hy-music-check { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.reunion-workspace .hy-music-settings :is(.hy-music-check, .hy-music-track-choice) { flex-direction: row; }
 .editor-app .hy-music-check input { flex: 0 0 16px; width: 16px; height: 16px; margin: 0; accent-color: #792e3d; }
 .editor-app .hy-music-check span { min-width: 0; }
 .editor-app .hy-music-settings :is(input[type="search"], select) { box-sizing: border-box; width: 100%; min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid #d7c3be; border-radius: 4px; background: #fff; color: var(--editor-ink); font-size: 13px; }
@@ -632,8 +633,8 @@
 }
 
 /* Keep viewport-based template proportions independent of the full document height. */
-html:has(.invitation-theme[data-continuous-editor="true"]) { overflow: clip; scroll-padding-top: 0; }
-html:has(.invitation-theme[data-continuous-editor="true"]) body { overflow: clip; height: auto; min-height: 0; }
+html:has(:is(.invitation-theme[data-continuous-editor="true"], [data-reunion-editor-preview="true"])) { overflow: clip; scroll-padding-top: 0; }
+html:has(:is(.invitation-theme[data-continuous-editor="true"], [data-reunion-editor-preview="true"])) body { overflow: clip; height: auto; min-height: 0; }
 html:has(.invitation-theme[data-continuous-editor="true"]) body:has(.demo-toolbar) { padding-top: 0; }
 .invitation-theme[data-editor-opening-hidden="true"] .wedding-hero [data-text-id="hero.headline"],
 .invitation-theme[data-editor-opening-hidden="true"] .letter-sheet > .wedding-animated:has([data-text-id="hero.headline"]) { display: none; }
@@ -648,7 +649,7 @@ html:has(.invitation-theme[data-continuous-editor="true"]) .wedding-ambient {
   top: var(--editor-visible-top, 0px); bottom: auto; height: var(--editor-viewport-height, 720px);
   --fall-distance: var(--editor-viewport-height, 720px);
 }
-html:has(.invitation-theme[data-continuous-editor="true"]) .music-control.wedding-music,
+html:has(:is(.invitation-theme[data-continuous-editor="true"], [data-reunion-editor-preview="true"])) .music-control.wedding-music,
 html:has(.invitation-theme[data-continuous-editor="true"]) .wedding-reactions,
 html:has(.invitation-theme[data-continuous-editor="true"]) .demo-heart-reactions {
   bottom: auto; top: calc(var(--editor-visible-top, 0px) + var(--editor-viewport-height, 720px) - 100px);

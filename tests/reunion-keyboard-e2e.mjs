@@ -46,6 +46,7 @@ test("local-only Reunion editor shares keyboard layout without remounting previe
       try {
         const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
         await page.goto(`${base}/editor/the-reunion`);
+        await page.getByRole("navigation", { name: "Công cụ thiết kế" }).getByRole("button", { name: "Thông tin", exact: true }).click();
         const appRoot = page.locator(".reunion-workspace");
         const field = page.getByLabel("Thư mời");
         await expect(field).toBeVisible();
@@ -63,10 +64,10 @@ test("local-only Reunion editor shares keyboard layout without remounting previe
         await field.fill("Thư mời họp lớp tiếng Việt\nEnglish invitation\nHẹn gặp lại.");
         assert.ok(await field.evaluate((element) => parseFloat(getComputedStyle(element).fontSize) >= 16));
         await expect.poll(() => field.evaluate((element) => {
-          const bounds = element.getBoundingClientRect(), panel = element.closest(".reunion-workspace-grid > div").getBoundingClientRect();
+          const bounds = element.getBoundingClientRect(), panel = element.closest(".editor-panel-content").getBoundingClientRect();
           return bounds.top >= panel.top && bounds.bottom <= panel.bottom;
         })).toBe(true);
-        const form = page.locator(".reunion-workspace-grid > div");
+        const form = page.locator(".editor-panel-content");
         await form.evaluate((element) => { element.scrollTop = element.scrollHeight; });
         assert.ok(await form.evaluate((element) => element.scrollTop > 0));
         await page.evaluate(() => {

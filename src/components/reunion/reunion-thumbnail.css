@@ -1,0 +1,13 @@
+.reunion-thumbnail {
+  position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center;
+  justify-content: center; padding: 22px 24px; overflow: hidden; color: #294b3d;
+  background: repeating-linear-gradient(0deg, #6e654406 0 1px, transparent 1px 4px), #faf6e9;
+}
+.reunion-thumbnail p { margin: 10px 0 0; font: italic 2rem/1 "Cardora Cormorant Garamond", Georgia, serif; }
+.reunion-thumbnail h3 { margin: 0 0 20px; font: 500 3.5rem/1 "Cardora EB Garamond", Georgia, serif; }
+.reunion-thumbnail-note { font-size: .65rem; color: #a33c32; }
+.reunion-thumbnail-photo { position: relative; width: 100%; aspect-ratio: 1.4; transform: rotate(-3deg); border: 8px solid #fffef7; box-shadow: 0 6px 16px #413d3228; }
+.reunion-thumbnail-photo img { object-fit: cover; }
+.reunion-thumbnail-photo::after { content: ""; position: absolute; width: 58px; height: 18px; left: calc(50% - 29px); top: -16px; background: #c7b88999; transform: rotate(8deg); }
+.reunion-thumbnail-caption { margin-top: 22px; font: italic 1rem "Cardora Cormorant Garamond", Georgia, serif; }
+.reunion-thumbnail-class { margin-top: 12px; font-size: .7rem; }

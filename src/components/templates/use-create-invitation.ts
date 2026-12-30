@@ -25,7 +25,9 @@ export function useCreateInvitation(template: TemplateInfo, variant: string, onC
         const id = crypto.randomUUID();
         localStorage.setItem(reunionDraftKey(id), JSON.stringify(reunionDraftSchema.parse({
           version: 1, id, templateSlug: template.slug, content: defaultReunionContent(), title: "Thiệp họp lớp", themeVariant: variant,
+          music: defaultPresentation(template.slug).music,
         })));
+        primeInvitationMusic(`invitation:${id}`, defaultPresentation(template.slug).music, `/editor/${id}`);
         startTransition(() => { router.push(`/editor/${id}`); onCreated?.(); });
         return;
       }

@@ -61,7 +61,16 @@ export default function Home() {
       <a className="hero-scroll" href="#collection"><span><T text="Khám phá thêm" /></span><ArrowDown size={16} /></a>
     </section>
     <div className="studio-promise-strip"><div className="container"><span><Heart size={18} strokeWidth={1.2} /> <T text="Mang dấu ấn của bạn" /></span><span><Smartphone size={18} strokeWidth={1.2} /> <T text="Thiết kế cho điện thoại" /></span><span><WandSparkles size={18} strokeWidth={1.2} /> <T text="Tự tay chỉnh sửa" /></span><span><MessageCircleHeart size={18} strokeWidth={1.2} /> <T text="Kết nối người thương" /></span></div></div>
-    <section className="studio-section container" id="collection"><div className="studio-section-heading"><div><span className="studio-kicker"><T text="Bộ sưu tập Cardora" /></span><h2><T text="Tình yêu có nhiều sắc." /><br /><T text="Lời mời cũng thế." /></h2></div><div><p><T text="Truyền thống, thanh lịch hay nhẹ nhàng như một lá thư. Tìm phong cách đồng điệu với hai bạn." /></p><Link className="text-link" href="/templates"><T text="Khám phá bộ sưu tập" /> <ArrowUpRight size={17} /></Link></div></div><TemplateCollection featured /></section>
+    <section className="home-invitation-showcase" id="collection" aria-labelledby="home-collection-title">
+      <div className="home-showcase-decoration" aria-hidden="true"><span /><span /></div>
+      <div className="home-showcase-content">
+        <header className="home-showcase-heading"><span className="home-showcase-eyebrow"><T text="BỘ SƯU TẬP CARDORA" /></span>
+          <h2 id="home-collection-title"><T text="Mỗi lời mời, một dấu ấn riêng." /></h2>
+          <p><T text="Khám phá những thiết kế độc đáo cho mọi dịp đặc biệt." /></p>
+        </header>
+        <TemplateCollection featured homepage />
+      </div>
+    </section>
     <section className="popular-story" id="about"><div className="container popular-story-grid"><div className="popular-story-visual"><TemplatePreviewTrigger template={templates[1]}><TemplateCover template={templates[1]} /></TemplatePreviewTrigger><span className="popular-story-caption"><T text="Mẫu nổi bật trong bộ sưu tập" /></span></div><div><span className="studio-kicker"><T text="Lựa chọn được yêu thích" /></span><h2><T text="Một lời hẹn," /><br /><T text="vượt qua thời gian." /></h2><p><T text="The Eternity dành cho những cặp đôi yêu vẻ đẹp thanh lịch. Ảnh cưới tràn màn hình, typography tinh tế và những khoảng lặng để cảm xúc tự kể chuyện." /></p><span className="handwritten"><T text="Đẹp nhất là khi có nhau." /></span><div className="popular-story-actions"><TemplatePreviewTrigger template={templates[1]} className="button button-outline"><T text="Xem mẫu The Eternity" /> <ArrowUpRight size={16} /></TemplatePreviewTrigger><Link href="/editor/the-eternity" className="text-link"><T text="Tạo thiệp với mẫu này" /></Link></div><small><T text="“Được yêu thích” là nhãn tuyển chọn demo, không phải thống kê khách hàng." /></small></div></div></section>
     <section className="studio-section container" id="how-it-works"><div className="studio-centered-heading"><span className="studio-kicker"><T text="Từ lời hẹn đến lời mời" /></span><h2><T text="Ba bước nhỏ. Một ngày thật lớn." /></h2></div><div className="studio-steps">{[
       ["Chọn sắc riêng", "Xem mẫu trên điện thoại hoặc máy tính. Tìm một thiết kế hợp với hai bạn.", "/templates", "Chọn một mẫu"],

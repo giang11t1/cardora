@@ -7,7 +7,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent as ReactMouseEvent } from "react";
 import { forEachCheckoutAsset, measureCheckoutStep } from "@/lib/checkout-performance";
-import { ArrowLeft, ChevronDown, ChevronLeft, ChevronUp, Eye, Image as ImageIcon, Layers3, LayoutTemplate, MapPin, MessageCircleHeart, Monitor, MoreHorizontal, Music2, Palette, Settings2, Smartphone, Sparkles, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, Eye, Image as ImageIcon, LayoutTemplate, MapPin, MessageCircleHeart, MoreHorizontal, Music2, Palette, Settings2, Sparkles } from "lucide-react";
 import { draftSchema, useDemoStorage } from "@/lib/demo-store";
 import { applyDraft, createInitialDraft } from "@/lib/draft";
 import { savedArtworkSchema } from "@/lib/atelier";
@@ -63,10 +63,8 @@ import { usePanelViewport } from "./use-panel-viewport";
 import { uploadInvitationImage } from "@/lib/image-storage-upload";
 import { uploadInvitationMusic } from "@/lib/music-storage-upload";
 import { editorLocalAssets, editorMediaStatus, type EditorAssetIdentity } from "@/lib/editor-media-status";
+import { EditorTopbar, EditorTools, EditorPreviewCanvas, editorPreviewLayout } from "./EditorWorkspaceLayout";
 
-const MOBILE_VIEWPORT_WIDTH = 390;
-const MOBILE_PREVIEW_WIDTH = 460;
-const PREVIEW_GUTTER = 20;
 type SaveStatus = "local" | "unsynced" | "saving" | "saved" | "publishing" | "error";
 const saveStatusText: Record<SaveStatus, { label: string; detail: string }> = {
   local: { label: "Lưu trên thiết bị", detail: "Bản nháp được lưu trên trình duyệt này, chưa lưu vào tài khoản." },
@@ -131,7 +129,6 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
   const [panelOpen, setPanelOpen] = useState<boolean | null>(null);
   const [sheetSize, setSheetSize] = useState<"collapsed" | "medium" | "expanded">("collapsed");
   const [moreTools, setMoreTools] = useState(false);
-  const dragStart = useRef<number | null>(null);
   const [quickOpen, setQuickOpen] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const requirementsKey = JSON.stringify(minimumPlan);
@@ -305,14 +302,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
   usePanelViewport(panelContent, initialEditorState !== "pending");
   const canvasScroll = useRef<HTMLDivElement>(null);
   const preview = useContinuousPreview(frame, canvasScroll, initialEditorState !== "pending");
-  const phoneFrame = mode === "mobile";
-  const canvasWidth = phoneFrame ? MOBILE_VIEWPORT_WIDTH : 1000;
-  // 100% zoom shows the 390px mobile viewport at 460px; the frame never exceeds the workspace.
-  const baseScale = phoneFrame ? MOBILE_PREVIEW_WIDTH / MOBILE_VIEWPORT_WIDTH : 1;
-  const fitScale = Math.max(0.05, (preview.availableWidth - (mobileViewport ? 0 : PREVIEW_GUTTER * 2)) / canvasWidth);
-  const previewScale = Math.min(zoom / 100 * baseScale, fitScale);
-  const effectiveZoom = Math.round(previewScale / baseScale * 100);
-  const fitZoom = Math.max(25, Math.min(200, Math.floor(fitScale / baseScale * 100)));
+  const previewLayout = editorPreviewLayout(mode, zoom, preview.availableWidth, mobileViewport);
   const fileInput = useRef<HTMLInputElement>(null);
   const imageUploads = useImageUploads();
   const replacementTarget = useRef<string | null>(null);
@@ -943,7 +933,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
   };
   if (initialEditorState === "pending") return <main className="route-state" role="status"><T text={"Đang mở bản nháp…"} /></main>;
   return <main id="main-content" className="storefront editor-app" onChangeCapture={(event) => { if (!(event.target instanceof Element) || !event.target.closest(".publishing-dialog, .image-adjustment")) markChanged(); }}>
-    <header className="editor-topbar">
+    <EditorTopbar>
       <Link href={`/templates/${template.slug}`} className="editor-back" aria-label={t("Về chi tiết mẫu")} onClick={guardLink}><ArrowLeft size={18} /></Link>
       <Link href="/" className="editor-brand" aria-label={t("Cardora — trang chủ")} onClick={guardLink}><Logo /></Link>
       <label className="editor-project-name"><span className="sr-only"><T text={"Tên thiệp"} /></span><input value={name ?? (!projectName.hasStoredValue && locale === "en" ? `Wedding invitation ${template.name}` : projectName.value)} maxLength={80} onChange={(event) => setName(event.target.value)} onBlur={saveName} onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }} /></label>
@@ -968,7 +958,7 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
           <EditorAccountMenu returnTo={returnTo} beforeNavigate={beforeNavigate} />
         </div></details>
       </div>
-    </header>
+    </EditorTopbar>
     {mediaResult?.key === mediaCheckKey && mediaResult.status === "error" && mediaIdentity !== "error" && dismissedMediaError !== mediaCheckKey && <div className="editor-notice" role="alert">
       <span>{t("Không kiểm tra được trạng thái đồng bộ ảnh và nhạc.")}</span>
       <button type="button" className="editor-notice-retry" onClick={() => setMediaCheckRevision((value) => value + 1)}>{t("Thử lại")}</button>
@@ -983,12 +973,9 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
       <a className="text-link" href={`/editor/cloud/${publishingInvitationId ?? cloud?.id ?? ""}`} target="_blank" rel="noopener noreferrer"><T text={"Mở bản tài khoản trong tab mới để đối chiếu"} /></a>
     </div>}
     <div className="editor-workarea">
-      <nav className="editor-toolrail" aria-label={t("Công cụ thiết kế")}>{tools.map(({ id, label, icon: Icon }, index) => <button className={index > 3 ? "editor-secondary-tool" : undefined} key={id} type="button" aria-pressed={tool === id && isPanelOpen} onClick={() => { chooseTool(id); if (!mobileViewport && id === "cover") navigateSection("hero"); if (!mobileViewport && id === "details") navigateSection("couple"); if (id === "animation") window.dispatchEvent(new Event("hy-effects-navigation")); }}><Icon size={20} strokeWidth={1.6} /><span>{t(label)}</span></button>)}<button type="button" className="editor-more-tools" aria-expanded={moreTools} aria-label={t("Thêm công cụ")} onClick={() => setMoreTools(!moreTools)}><MoreHorizontal size={20} /><span><T text={"Thêm"} /></span></button></nav>
-      {moreTools && <div className="editor-more-tools-menu" aria-label={t("Công cụ khác")}>{tools.slice(4).map(({ id, label, icon: Icon }) => <button key={id} type="button" onClick={() => { chooseTool(id); if (id === "animation") window.dispatchEvent(new Event("hy-effects-navigation")); }}><Icon size={18} />{t(label)}</button>)}</div>}
-      <aside className={`editor-toolpanel${isPanelOpen ? "" : " is-collapsed"}`} data-sheet={sheetSize} aria-label={t("Bảng công cụ")}>
-        <div className="editor-sheet-handle" onPointerDown={(event) => { dragStart.current = event.clientY; event.currentTarget.setPointerCapture(event.pointerId); }} onPointerUp={(event) => { if (dragStart.current === null) return; const delta = event.clientY - dragStart.current; dragStart.current = null; if (Math.abs(delta) < 30) return; const sizes = ["collapsed", "medium", "expanded"] as const; setSheetSize(sizes[Math.max(0, Math.min(2, sizes.indexOf(sheetSize) + (delta < 0 ? 1 : -1)))]); setPanelOpen(true); }} onPointerCancel={() => { dragStart.current = null; }}><span /></div>
-        <div className="editor-panel-heading"><div><span><T text={"Công cụ"} /></span><h2>{t(tools.find((item) => item.id === tool)?.label ?? "")}</h2></div><div className="editor-sheet-actions"><button type="button" aria-label={t("Mở rộng bảng công cụ")} onClick={() => { setPanelOpen(true); setSheetSize(sheetSize === "collapsed" ? "medium" : "expanded"); }}><ChevronUp size={20} /></button><button type="button" aria-label={t("Thu gọn bảng công cụ")} onClick={() => mobileViewport ? setSheetSize(sheetSize === "expanded" ? "medium" : "collapsed") : setPanelOpen(false)}><ChevronLeft size={20} /></button><button type="button" aria-label={t("Đóng bảng công cụ")} onClick={() => { setPanelOpen(false); setSheetSize("collapsed"); }}><X size={20} /></button></div></div>
-        <div ref={panelContent} className="editor-panel-content">
+      <EditorTools tools={tools} tool={tool} panelOpen={isPanelOpen} onPanelOpen={setPanelOpen} sheetSize={sheetSize} onSheetSize={setSheetSize}
+        mobileViewport={mobileViewport} moreTools={moreTools} onMoreTools={setMoreTools} panelContent={panelContent}
+        onSelect={(id) => { chooseTool(id); if (!mobileViewport && id === "cover") navigateSection("hero"); if (!mobileViewport && id === "details") navigateSection("couple"); if (id === "animation") window.dispatchEvent(new Event("hy-effects-navigation")); }}>
           {tool === "cover" && <><ThemeSwatches template={template} value={resolved.resolvedThemeVariant} resolved={resolved.invitationTheme} detail onColorChange={(accent) => {
             if (presentation.value.themeVariant && presentation.value.themeVariant !== "original" && !presentation.save({ ...presentation.value, themeVariant: "original" })) { setNotice("Không lưu được bảng màu. Hãy kiểm tra bộ nhớ trình duyệt."); return; }
             if (!draft.save({ ...draft.value, accent })) setNotice("Không lưu được màu thiệp. Hãy kiểm tra bộ nhớ trình duyệt.");
@@ -998,21 +985,12 @@ export function EditorWorkspace({ template, initialWedding, storageId, cloud }: 
           }} />{artwork.value && <div><p className="form-hint"><T text={"Trang bìa tùy chỉnh cũ được giữ trong bản nháp. Chuyển sang trang bìa của mẫu để chỉnh ảnh nền."} /></p><button className="text-link" onClick={() => presentation.save({ ...presentation.value, useTemplateHero: !presentation.value.useTemplateHero })}>{presentation.value.useTemplateHero ? "Dùng lại trang bìa cũ" : "Dùng trang bìa của mẫu"}</button></div>}<HeroBackgroundSettings value={heroSettings} image={displayedHeroImage} themeColor={resolved.themeTokens.primary} onChange={saveHero} onUpload={() => openImageFile("hero-background")} onRestore={() => { if (replaceImage("hero-background", heroImage.defaultSrc)) saveHero(heroBackgroundDefaults(template.slug)); }} onUndo={() => moveHeroHistory("undo")} onRedo={() => moveHeroHistory("redo")} canUndo={heroHistory.undo.length > 0} canRedo={heroHistory.redo.length > 0} /></>}
           <div ref={details} hidden={tool !== "details"}><WeddingEditor template={template} initialWedding={initialEditorWedding} storageId={storageId} liveDraft={liveDraft} onDraftChange={setLiveDraft} onNavigate={navigateSection} active={tool === "details"} contentLocale={contentLocale} /></div>
           <div hidden={tool === "cover" || tool === "details"}><WeddingDocumentSettings template={template} storageId={storageId} initialWedding={data} activeTab={settingsTab} previewFrame={frame} onReplay={replayInvitation} onNavigate={navigateSection} onSelectImage={(id) => selectImage(`gallery:${id}`, true)} liveDraft={liveDraft} savedDraft={draft.value} onDraftChange={setLiveDraft} active={tool !== "cover" && tool !== "details"} contentLocale={contentLocale} /></div>
-        </div>
-      </aside>
-      {!isPanelOpen && <button className="editor-expand-panel" type="button" onClick={() => setPanelOpen(true)} aria-label={t("Mở bảng công cụ")}><ChevronLeft size={18} /></button>}
-      <section className="editor-canvas" aria-label={t("Bản thiết kế thiệp")}>
-        <div className="editor-canvas-bar"><div><Layers3 size={16} /> {t(tool === "cover" ? "Thiết kế trang bìa" : "Thiệp hoàn chỉnh")} <span>· {template.name}</span></div><div className="editor-device-switch" role="group" aria-label={t("Kích thước xem trước")}><button aria-label={t("Điện thoại")} aria-pressed={mode === "mobile"} onClick={() => setMode("mobile")}><Smartphone size={16} /><span><T text={"Điện thoại"} /></span></button><button aria-label={t("Máy tính")} aria-pressed={mode === "desktop"} onClick={() => setMode("desktop")}><Monitor size={16} /><span><T text={"Máy tính"} /></span></button></div></div>
-        <div className="editor-canvas-scroll" ref={canvasScroll} onClick={() => setSelection(null)}>
-          <div className="editor-preview-stage">
-            <div className={`editor-preview-frame ${mode}`} style={{ width: canvasWidth * previewScale, height: (preview.height || 150) * previewScale }}>
-              <iframe key={revision} ref={frame} src={editorPreview} allow="autoplay" title={t("Xem trước hiệu ứng thiệp đang chỉnh sửa")} style={{ width: canvasWidth, height: preview.height || undefined, transform: `scale(${previewScale})`, transformOrigin: "top left" }} />
-            </div>
-          </div>
-        </div>
-        <div className="editor-canvas-controls" role="group" aria-label={t("Thu phóng bản xem trước")}><button onClick={replayInvitation} aria-label={t("Mở lại thiệp từ đầu")}>↻</button><button onClick={() => setZoom(Math.max(25, effectiveZoom - 25))} disabled={effectiveZoom <= 25} aria-label={t("Thu nhỏ")}>−</button><button onClick={() => setZoom(100)} aria-label={t("Đặt lại thu phóng")}>{effectiveZoom}%</button><button onClick={() => setZoom(Math.min(200, effectiveZoom + 25))} disabled={effectiveZoom >= Math.min(200, fitZoom)} aria-label={t("Phóng to")}>+</button><button onClick={() => setZoom(fitZoom)}><T text={"Vừa màn hình"} /></button></div>
+      </EditorTools>
+      <EditorPreviewCanvas templateName={template.name} cover={tool === "cover"} mode={mode} onMode={setMode}
+        canvasScroll={canvasScroll} frame={frame} revision={revision} iframe={{ src: editorPreview, title: t("Xem trước hiệu ứng thiệp đang chỉnh sửa") }}
+        height={preview.height} layout={previewLayout} onZoom={setZoom} onReplay={replayInvitation} onCanvasClick={() => setSelection(null)}>
         <div className={`editor-quick-panel${quickOpen ? " is-open" : ""}`}><button className="editor-quick-toggle" aria-expanded={quickOpen} onClick={() => setQuickOpen(!quickOpen)}><ImageIcon size={17} /> <T text={"Thay ảnh nhanh"} /> <span>{images.length} <T text={"ảnh"} /></span><ChevronDown size={16} /></button><div hidden={!quickOpen}><QuickImages images={images} selectedId={selectedImage} onSelect={(id) => selectImage(id, true)} onReplace={replaceImage} /></div></div>
-      </section>
+      </EditorPreviewCanvas>
       <aside className={`editor-inspector${selectedText ? " is-text-editing" : ""}`} aria-label={t("Thông tin thiệp")}>{selectedText ? <><button className="text-panel-close" aria-label={t("Đóng chỉnh sửa văn bản")} onClick={() => setSelection(null)}>×</button><TextEditorPanel selection={selectedText} override={presentation.value.textElements?.[selectedText.id] ?? {}} error={textEditor.error} onContent={textEditor.content} onStyle={textEditor.style} onAnimation={textEditor.animation} onReset={textEditor.reset} onUndo={textEditor.undo} onRedo={textEditor.redo} canUndo={textEditor.canUndo} canRedo={textEditor.canRedo} /></> : selected && (tool === "gallery" || (tool === "cover" && selected.id === "hero-background")) ? <><h2><T text={"Thuộc tính ảnh"} /></h2><p className="editor-inspector-intro">{selected.section} · {selected.alt}</p><ModulePhoto key={selected.src} image={selected} /><button className="button" onClick={() => openImageFile(selected.id)}>{selected.id === "hero-background" ? t("Thay ảnh nền") : t("Đổi ảnh")}</button><button className="text-link" disabled={selected.src === selected.defaultSrc} onClick={() => replaceImage(selected.id, selected.defaultSrc)}><T text={"Khôi phục ảnh mặc định"} /></button>{tool === "gallery" && <div><button className="text-link" disabled={imageHistory.undo.length === 0} onClick={() => moveImageHistory("undo")}><T text={"Hoàn tác"} /></button><button className="text-link" disabled={imageHistory.redo.length === 0} onClick={() => moveImageHistory("redo")}><T text={"Làm lại"} /></button></div>}<p className="form-hint"><T text={"Khung ảnh và hiệu ứng hiện tại được giữ nguyên."} /></p></> : <><h2><T text={"Thiệp của bạn"} /></h2><p className="editor-inspector-intro"><T text={"Mọi thay đổi được lưu riêng trên trình duyệt này."} /></p><details open><summary><T text={"Thông tin chung"} /></summary><dl><div><dt><T text={"Mẫu"} /></dt><dd>{template.name}</dd></div><div><dt><T text={"Danh mục"} /></dt><dd>{template.category}</dd></div><div><dt><T text={"Trạng thái"} /></dt><dd><T text={"Bản nháp trên thiết bị"} /></dd></div><div><dt><T text={"Cặp đôi"} /></dt><dd>{data.couple.groom.name} &amp; {data.couple.bride.name}</dd></div></dl><button className="text-link" onClick={() => chooseTool("details")}><T text={"Chỉnh sửa thông tin"} /></button></details><details><summary><T text={"Kiểm tra thiệp"} /></summary><p>{draft.error || presentation.error || artwork.error || projectName.error || overrides.error || "Thông tin mẫu đã sẵn sàng để xem trước. Hãy kiểm tra tên, ngày cưới và địa điểm trước khi chia sẻ."}</p></details><details><summary><T text={"Xem trước và xuất bản"} /></summary><p><T text={"Bản xem trước chỉ hoạt động trên thiết bị này. Tính năng xuất bản chưa mở."} /></p></details></>}</aside>
     </div>
     {adjustment && <ImageAdjustment key={adjustment.image.id} target={adjustment} onCancel={() => setAdjustment(null)} onReplace={() => { const id = adjustment.image.id; setAdjustment(null); openImageFile(id); }} onApply={(transform) => presentation.save({ ...presentation.value, imageTransforms: { ...presentation.value.imageTransforms, [adjustment.image.id]: transform } })} />}

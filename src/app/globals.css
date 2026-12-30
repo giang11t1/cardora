@@ -66,6 +66,8 @@ p { color: var(--muted); }
 .desktop-nav a { font-size: 11px; color: #66685c; padding-block: 15px; }
 .desktop-nav a:hover, .desktop-nav a[aria-current] { color: var(--olive); }
 .desktop-nav a[aria-current] { text-decoration: underline; text-underline-offset: 9px; text-decoration-color: var(--gold); }
+.desktop-nav .template-nav-dropdown { position: relative; }
+.desktop-nav .template-nav-trigger { display: inline-flex; align-items: center; gap: 5px; padding: 15px 0; border: 0; background: transparent; color: #66685c; font: inherit; font-size: 11px; cursor: pointer; }
 .menu-button { display: none; padding: 9px; border: 0; background: none; }
 .mobile-nav { display: flex; flex-direction: column; padding: 15px 25px 25px; gap: 4px; border-top: 1px solid var(--border); }
 .mobile-nav a { padding: 10px; }

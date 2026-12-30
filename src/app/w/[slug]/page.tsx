@@ -91,7 +91,7 @@ async function PublishedWeddingInvitation({ params }: { params: Promise<{ slug: 
     }
   if ("reunion" in parsed.data.content) {
     if (row.template_id !== "the-reunion" || !getTemplate(row.template_id)) notFound();
-    return <ReunionExperience content={parsed.data.content.reunion} theme={parsed.data.theme_configuration} />;
+    return <ReunionExperience content={parsed.data.content.reunion} theme={parsed.data.theme_configuration} published />;
   }
   if (row.template_id === "the-reunion") notFound();
   return <PublicWeddingInvitation

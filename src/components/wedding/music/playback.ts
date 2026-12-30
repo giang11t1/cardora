@@ -39,7 +39,8 @@ export function musicRouteEligible(ownerPath: string, ownerDraft: string | null 
       const modal = frame?.closest<HTMLDialogElement>("dialog.live-preview-modal[open]");
       const slug = own.pathname.match(/^\/demo\/([^/]+)\/?$/)?.[1];
       const session = own.searchParams.get("previewSession");
-      if (!frame?.isConnected || !modal || !slug || !session || !/^\/(?:templates\/?)?$/.test(path) ||
+      const collection = /^\/(?:templates\/?)?$/.test(path) || (slug === "the-reunion" && /^\/templates\/reunion\/?$/.test(path));
+      if (!frame?.isConnected || !modal || !slug || !session || !collection ||
           path !== ownerPath || modal.dataset.previewRoute !== path || modal.dataset.previewSlug !== slug) return false;
       const frameUrl = new URL((frame as HTMLIFrameElement).src, host.location.href);
       if (frameUrl.origin !== host.location.origin || frameUrl.pathname !== own.pathname ||

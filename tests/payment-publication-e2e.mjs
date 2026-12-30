@@ -293,6 +293,23 @@ test("legacy and two independent paid publications remain isolated through the b
     const first = await publishIndependent(`Anh ${suffix}`, "Nam", `anh-${suffix}-nam`);
     const firstSnapshot = structuredClone(first.published_snapshot);
     const second = await publishIndependent(`Binh ${suffix}`, "Hai", `binh-${suffix}-hai`);
+    const weddingSnapshot = structuredClone(second.published_snapshot);
+    const republishedName = `Binh updated ${suffix}`;
+    weddingSnapshot.content.wedding.couple.bride.name = republishedName;
+    weddingSnapshot.content.draft.brideName = republishedName;
+    const weddingUpdate = await context.request.patch(`${base}/api/invitations/${saved.id}/publication/${second.id}`, {
+      headers: { origin: base }, data: { expectedUpdatedAt: second.updated_at, title: weddingSnapshot.title,
+        content: weddingSnapshot.content, themeConfiguration: weddingSnapshot.theme_configuration },
+    });
+    assert.ok(weddingUpdate.ok(), `Wedding republication: ${weddingUpdate.status()} ${await weddingUpdate.text()}`);
+    const updatedWedding = await admin.from("invitation_publications").select("*").eq("id", second.id).single();
+    assert.ifError(updatedWedding.error);
+    assert.equal(updatedWedding.data.slug, second.slug);
+    assert.equal(updatedWedding.data.bride_name, republishedName);
+    assert.equal(updatedWedding.data.groom_name, second.groom_name);
+    assert.equal(updatedWedding.data.published_at, second.published_at);
+    assert.equal(updatedWedding.data.expires_at, second.expires_at);
+    assert.deepEqual(updatedWedding.data.asset_paths, second.asset_paths);
     assert.notEqual(first.id, second.id);
     assert.notEqual(first.slug, second.slug);
     const { data: reloadedFirst, error: firstError } = await admin.from("invitation_publications").select("*").eq("id", first.id).single();
@@ -306,7 +323,7 @@ test("legacy and two independent paid publications remain isolated through the b
     const { data: sourceRows, error: sourceError } = await admin.from("invitations").select("id").eq("owner_id", userId);
     assert.ifError(sourceError);
     assert.equal(sourceRows.length, 1);
-    for (const [publication, name] of [[first, `Anh ${suffix}`], [second, `Binh ${suffix}`]]) {
+    for (const [publication, name] of [[first, `Anh ${suffix}`], [second, republishedName]]) {
       const guestContext = await browser.newContext();
       const weddingPage = await guestContext.newPage();
       const response = await weddingPage.goto(`${base}/w/${publication.slug}`);

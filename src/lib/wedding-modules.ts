@@ -38,7 +38,7 @@ export const imageSourceSchema = z.string().refine((value) => {
         /^\/images\/[\w-]+\.(jpg|jpeg|png|webp)$/.test(value) ||
         /^\/images\/moonlit-editorial\/(?:couple|horizon|silk|moonlight|garden-candles)\.webp$/.test(value) ||
         /^\/images\/dear-my-love\/(?:embrace|dance|ribbon|joy|portrait|bride|groom)\.webp$/.test(value) ||
-        /^\/images\/reunion\/classroom\.webp$/.test(value) ||
+        /^\/images\/reunion\/(?:classroom|courtyard|wooden-classroom|corridor|school-friends|notebooks|flamboyant|class-group|alumni)\.webp$/.test(value) ||
         /^local-image:[0-9a-f-]{36}$/.test(value)
     ) {
         return true;

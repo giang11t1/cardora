@@ -18,7 +18,7 @@ export const publishRequestSchema = z.object({
 export function createPublicInvitationSnapshot(row: unknown, assetMap: Record<string, string>, options: { legacyBranding?: boolean; independentPublication?: boolean } = {}) {
   const invitation = categoryAwareCloudRowSchema.parse(row);
   const music = invitation.theme_configuration.music;
-  if ("wedding" in invitation.content && invitation.content.wedding.music.enabled && music.enabled && music.trackId?.startsWith("local:") &&
+  if (("reunion" in invitation.content || invitation.content.wedding.music.enabled) && music.enabled && music.trackId?.startsWith("local:") &&
     !/\.(?:mp3|wav|ogg|m4a)$/.test(assetMap[music.trackId] ?? "")) {
     throw new Error("Tệp nhạc tải lên không hợp lệ. Hãy tải lại tệp âm thanh trước khi xuất bản.");
   }

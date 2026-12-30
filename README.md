@@ -523,11 +523,99 @@ another Partner to verify isolation. Local coverage is in `tests/partner-invento
 
 Click or tap an image to select it, then choose **Căn chỉnh ảnh** beside **Đổi ảnh**, or double-click/double-tap the image. A two-finger pinch directly on an editable iframe image starts the same adjustment session in place, with compact nonmodal controls. The shared session supports dragging, midpoint-anchored two-finger pinch zoom, a 100–300% slider, and mouse-wheel zoom while adjusting. **Vừa khung** shows the entire image with intentional empty areas; **Đặt lại** returns to centered cover mode. **Hủy** restores the previous rendering; **Hoàn tất** writes the source-bound transform to the existing local draft. Use **Lưu bản nháp** to synchronize an account draft, then publish or re-publish to update the public invitation.
 
-The mobile editor uses one flex-sized `.editor-panel-content` scroll body across every tool. The shared `usePanelViewport` hook handles Visual Viewport resize/panning, focus changes and orientation changes, with an `innerHeight` fallback. Editable focus plus significant viewport shrink activates keyboard mode: the open sheet fills the area below the header, bottom navigation is hidden, and the sheet covers the preview without unmounting its iframe or audio. The wedding preview must remain CSS-visible so the shared audio ownership guard does not suspend it. The viewport height is applied once, with its top offset; there is no additional keyboard-height padding. Dismissal restores the existing sheet size and navigation without changing tabs or data. Focus revelation scrolls only the form, and mobile editable controls use at least 16px text without disabling pinch zoom. The Reunion workspace uses the same hook and its own form scroll body. Normal mobile safe-area layout and desktop layout remain unchanged. Form updates do not recreate the scroll container. Wedding events expose **Cập nhật bản đồ**, **Xem bản đồ & chỉ đường**, then **Lưu buổi lễ**. The combined action opens the existing inline map preview with venue/address and an explicit Google Maps directions link; missing embeds show a status message while keeping directions available.
+The mobile editor uses one flex-sized `.editor-panel-content` scroll body across every tool. The shared `usePanelViewport` hook handles Visual Viewport resize/panning, focus changes and orientation changes, with an `innerHeight` fallback. Editable focus plus significant viewport shrink activates keyboard mode: the open sheet fills the area below the header, bottom navigation is hidden, and the sheet covers the preview without unmounting its iframe or audio. The preview must remain CSS-visible so the shared audio ownership guard does not suspend it. The viewport height is applied once, with its top offset; there is no additional keyboard-height padding. Dismissal restores the existing sheet size and navigation without changing tabs or data. Focus revelation scrolls only the form, and mobile editable controls use at least 16px text without disabling pinch zoom. The Reunion workspace uses the same panel and hook. Normal mobile safe-area layout and desktop layout remain unchanged. Form updates do not recreate the scroll container. Wedding events expose **Cập nhật bản đồ**, **Xem bản đồ & chỉ đường**, then **Lưu buổi lễ**. The combined action opens the existing inline map preview with venue/address and an explicit Google Maps directions link; missing embeds show a status message while keeping directions available.
 
 Keyboard regressions are in `tests/editor-keyboard.spec.ts` and `tests/editor-sheet-scroll.spec.ts`; run them through Playwright with Chromium and `--browser=webkit`. These use simulated Visual Viewport changes, not a physical iPhone keyboard. Device checks still need iPhone Safari/Chrome and Android Chrome, native keyboard animation/dismissal, Vietnamese/English IMEs and orientation changes.
 
 `node --experimental-strip-types --test tests/reunion-keyboard-e2e.mjs` exercises the actual local-only Reunion editor in both engines using an isolated, loopback-only application copy, without environment files or database credentials/writes.
+
+### The Reunion local lifecycle
+
+For manual UI testing, run `node scripts/dev-reunion-local.mjs` with the existing
+isolated Supabase stack running. It starts a separate loopback-only application at
+`http://127.0.0.1:3001` from a temporary copy, without changing `.env.local` or
+loading production environment files. Local API credentials are read into memory
+from that stack's Studio container; the service-role key is server-only. The
+launcher sets the two visibility variables below, the local publishable key,
+server-only service-role key and `APP_BASE_URL`. Live payment credentials are not
+loaded. Use a local test account for explicit draft saving; existing production
+accounts are not part of this database. Restart the launcher to pick up source
+changes; stopping it removes the temporary copy.
+
+The Reunion is registered in the shared gallery, Họp lớp category, search, detail,
+demo, editor, public renderer and organizer-based partner creation flow, with Basic
+selected by default (129,000 VND). `npm run dev` enables Reunion discovery in the
+header, all-templates gallery and `/templates/reunion` without changing the
+configured database. It remains hidden in normal production configuration:
+production-build local verification still requires both
+`NEXT_PUBLIC_CARDORA_REUNION=local` and
+`NEXT_PUBLIC_SUPABASE_URL=http://127.0.0.1:55321`.
+
+New Reunion invitations select the rights-confirmed admin-library track
+“Bạn ơi về họp lớp” by Mộc Lan
+(`library:efb4d6e4-6bf1-4478-94a8-0d1694685cb5`) with automatic playback.
+Preview, demo, editor and published invitations reuse the shared music player,
+including browser autoplay recovery and foreground resume after Google Maps.
+The editor uses the existing music selector and authorized upload flow. Saved
+music settings are preserved; legacy local drafts without music settings remain
+silent. The track must stay active and rights-confirmed in the admin library;
+unavailability is reported by the player, never replaced by an unofficial URL.
+
+The Reunion editor reuses `EditorWorkspaceLayout` and `editor-workspace.css` from
+the wedding editor: the header, tool rail, responsive settings sheet and centered
+390px/1000px preview share the same geometry and independent scroll areas.
+Information, photos, venue/schedule and music stay in separate tools without
+unmounting editable fields. Preview uses the current local draft; saving,
+Basic checkout, publication updates and existing music choices keep their
+existing storage and API paths. No wedding-specific content fields are shown.
+
+Each Reunion venue automatically renders the shared wedding `VenueMap`. Standard
+Google Maps URLs and addresses use the existing destination parser; shortened
+links use `/api/maps/resolve` with the same Google-only redirect validation.
+Changing a location updates the editor iframe without reloading. Generated embed
+URLs are bound to their original link/address so stale resolutions cannot replace
+a newer venue; the optional map fields survive local/cloud save, publication and
+republication, including older drafts with no map configuration. Directions and
+copy-address buttons remain available, and the shared map interaction lock keeps
+mobile invitation scrolling usable. Maps remain available on Basic.
+
+The Reunion's yearbook design uses a courtyard cover, ivory paper, chalkboard
+green and red flamboyant accents. The cover, letter, schedule, school-memory
+postcard, footer and all gallery photos are independently editable through the
+shared **Hình ảnh** tool. Clicking a preview photo selects its settings;
+double-click/double-tap opens the shared crop editor, and two-finger touch opens
+direct pinch/drag adjustment. Replacement, upload, zoom, repositioning and reset
+reuse the wedding image components and validated local image repository.
+Source-bound transforms live with each Reunion photo, travel through local/cloud
+drafts and preview messages, and are rewritten with protected asset references
+for publication and republication. The four section-photo slots are optional in
+legacy drafts and resolve to their original defaults; these fixed template photos
+do not change Basic's existing cover/gallery allowance. Polaroid frames, rotations,
+captions and default aspect ratios are unchanged. Existing saved
+photos and empty albums are preserved; the old `classroom.webp` remains valid for
+legacy drafts. Photo attribution, licenses and differences from the requested
+subjects are documented in `public/images/reunion/LICENSE.txt`, with an accessible
+credit disclosure in the invitation. Viewport-triggered photo reveals run only
+when reduced motion is not requested; photo upload, crop and positioning retain
+the existing persistence behavior.
+
+Apply `20270108100000_reunion_publication_updates.sql` after the existing partner
+migrations. It replaces only the inner publication-update validator, preserving
+the partner authorization wrapper, revision checks, publication-scoped paid
+entitlements and verified asset identities. Reunion snapshots use reunion content
+without bridal placeholders; wedding snapshots retain their wedding projection.
+Republication preserves the publication URL, expiration and payment records.
+Legacy publications continue through their existing update path.
+
+`node scripts/test-reunion-local.mjs` runs the actual application against the
+existing disposable Reunion stack, including signed local payment simulation,
+protected images, republication, rejected updates and organizer partner
+publication/commission checks. The launcher reads only that stack's credentials
+into child-process memory and excludes production environment files. No real
+PayOS charge or production write is performed. Separate release-readiness item:
+the historical `20270104100000_partner_immediate_withdrawals.sql` must be applied
+in one transaction because of its top-level `LOCK TABLE`; this new migration
+does not modify or repair historical migration files.
 
 Inline albums, carousels and the fullscreen gallery support temporary 1–4x touch zoom, midpoint pinch, double-tap 1x/2x, and bounded one-finger panning. Single-finger scrolling and native carousel swiping remain available at 1x. Touch taps wait briefly to distinguish double taps from opening the fullscreen gallery. Offscreen or switched images reset their viewing transforms; closing the viewer removes gesture listeners and pending animation frames. These transforms are composited outside the saved crop and never enter invitation JSON or trigger uploads/autosave. Touch handling is scoped to images, uses non-passive Touch Events to claim the second contact, and batches visual updates with animation frames; real iOS/Android and embedded-browser gesture arbitration still needs physical-device checks.
 
@@ -696,6 +784,24 @@ Available slugs: `hy-su`, `the-eternity`, `dear-love`, `love-letter`, `our-film`
 Every existing catalog swatch resolves through `src/lib/template-themes.ts` to a named, coordinated set of semantic colors. Cards keep independent selections; keyboard/touch-accessible swatches update the cover and the single silent hover renderer. Detail keeps the selected ID in the validated `theme` query parameter, including Back/Forward history. Same-origin, source/session/template-validated messages update existing phone and hover frames without reloading them, preserving scroll position, music, wishes and animation state.
 
 Shared catalog cards use a 3:4 outer preview with 16px corners, a 10px inset and 10px inner corners across Homepage, collections, recommendations and saved templates. Desktop hover scales only the clipped inner preview to 1.03 over 300ms with a subtle frame shadow; card widths and grid positions stay unchanged. Reduced-motion and touch previews remain static. Invitation, Editor and Demo dimensions are unaffected.
+
+The homepage collection alone uses a lightweight horizontal carousel: four cards
+from 1024px, three from 640px and two below 640px. It scrolls continuously right
+to left at 18 pixels per second, with matching leading/trailing cards for seamless
+looping, arrows, position indicators and touch swipes. Motion pauses immediately
+on card hover and resumes from the same offset without a delay. It also pauses on keyboard focus,
+touch, hidden documents and offscreen collections, and has an explicit pause
+control. Category changes reset the position; color choices stay synchronized
+across loop copies. Reduced motion disables autoplay, looping and transitions.
+Collections too short to scroll also disable autoplay and looping. `/templates`,
+category pages and detail recommendations retain the existing grids.
+
+Only the homepage collection uses the burgundy silk-gradient showcase, centered
+ivory heading and pill filters. Its content grows to 1440px, with side arrows when
+space permits; lightweight CSS lighting and the existing floral SVG stay at the
+outer corners. Cards retain their actual covers, prices, plan badges and swatches.
+The ivory collection CTA links to `/templates`; both languages and reduced motion
+use the same responsive components without changing the hero or header.
 
 Detail, modal, Demo and Editor links carry the selection. Only a genuinely new draft is initialized from that query; existing local presentation, content, assets and project names are not overwritten. New UUID drafts store the variant in their existing wedding record. Editor's **Trang bìa** tab can explicitly change `WeddingPresentation.themeVariant` through the normal autosave path. Missing or unknown IDs resolve to the original design. Per-element text styles, owner accent colors and explicit live-wishes settings take precedence. Tokens are scoped to invitation/cover roots, never storefront chrome; photographs, geometry and prices are unchanged. The shared renderer also powers `/w/[slug]` for invitations published through the development-only test flow.
 

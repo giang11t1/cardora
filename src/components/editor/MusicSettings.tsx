@@ -14,9 +14,10 @@ import "../wedding/music/music.css";
 export interface MusicSettingsProps {
   value: WeddingMusicSettings;
   onChange: (value: WeddingMusicSettings) => void;
+  rightsLabel?: string;
 }
 
-export function MusicSettings({ value, onChange }: MusicSettingsProps) {
+export function MusicSettings({ value, onChange, rightsLabel = "Tôi sở hữu hoặc đã được cấp quyền sử dụng bản nhạc này trong thiệp cưới." }: MusicSettingsProps) {
   const { t } = useAppLocale();
   const [uploads, setUploads] = useState<MusicTrack[]>([]);
   const [availableTracks, setAvailableTracks] = useState<MusicTrack[]>([]);
@@ -165,7 +166,7 @@ export function MusicSettings({ value, onChange }: MusicSettingsProps) {
       <div className="hy-music-upload">
         <h4><T text={"Nhạc của bạn"} /></h4>
         <p><T text={"MP3, WAV, OGG hoặc M4A, tối đa 15 MB."} /></p>
-        <label className="hy-music-check"><input type="checkbox" checked={rights} onChange={(event) => setRights(event.target.checked)} /><span><T text={"Tôi sở hữu hoặc đã được cấp quyền sử dụng bản nhạc này trong thiệp cưới."} /></span></label>
+        <label className="hy-music-check"><input type="checkbox" checked={rights} onChange={(event) => setRights(event.target.checked)} /><span><T text={rightsLabel} /></span></label>
         <input ref={input} className="hy-music-file" type="file" accept=".mp3,.wav,.ogg,.m4a,audio/mpeg,audio/wav,audio/ogg,audio/mp4" aria-label={t("Chọn tệp nhạc có quyền sử dụng")} onChange={(event) => {
           const file = event.target.files?.[0];
           if (file) void upload(file);

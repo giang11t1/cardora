@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import sharp from "sharp";
 import { defaultReunionContent, reunionContentSchema } from "../src/lib/reunion-content.ts";
 
 const content = {
@@ -53,15 +54,35 @@ test("reunion validation rejects unknown fields instead of silently dropping the
 
 test("reunion defaults have a dedicated local cover and valid school schedule", async () => {
   const defaults = defaultReunionContent();
-  assert.equal(defaults.cover.src, "/images/reunion/classroom.webp");
+  assert.equal(defaults.cover.src, "/images/reunion/courtyard.webp");
   assert.equal(defaults.schedule.length, 4);
-  assert.equal(defaults.gallery.length, 0);
+  assert.equal(defaults.gallery.length, 6);
   assert.deepEqual(reunionContentSchema.parse(JSON.parse(JSON.stringify(defaults))), defaults);
   const image = await readFile(new URL(`../public${defaults.cover.src}`, import.meta.url));
   assert.equal(image.toString("ascii", 0, 4), "RIFF");
   assert.equal(image.toString("ascii", 8, 12), "WEBP");
   assert.match(await readFile(new URL("../public/images/reunion/LICENSE.txt", import.meta.url), "utf8"), /CC0 1\.0/);
+  assert.equal(new Set(defaults.gallery.map(image => image.src)).size, 6);
+  assert.equal(reunionContentSchema.safeParse({ ...defaults, cover: { ...defaults.cover, src: "/images/reunion/classroom.webp" } }).success, true,
+    "Existing saved classroom photos must remain valid.");
   for (const src of ["/images/reunion/unknown.webp", "/images/reunion/../classroom.webp", "https://example.com/image.jpg"]) {
     assert.equal(reunionContentSchema.safeParse({ ...defaults, cover: { ...defaults.cover, src } }).success, false);
   }
+});
+
+test("Reunion has eight distinct optimized local photographs and keeps image-edit settings", async () => {
+  const names = ["courtyard", "wooden-classroom", "corridor", "school-friends", "notebooks", "flamboyant", "class-group", "alumni"];
+  const photos = await Promise.all(names.map(async name => {
+    const image = await readFile(new URL(`../public/images/reunion/${name}.webp`, import.meta.url));
+    const metadata = await sharp(image).metadata();
+    assert.equal(metadata.format, "webp");
+    assert.ok(metadata.width >= 1200, `${name} must have a high-resolution source`);
+    return image.toString("base64");
+  }));
+  assert.equal(new Set(photos).size, 8);
+  const defaults = defaultReunionContent();
+  const replacement = { ...defaults.cover, src: "local-image:aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    crop: "contain", focalX: 72, focalY: 30, aspectRatio: 1.25 };
+  assert.deepEqual(reunionContentSchema.parse({ ...defaults, cover: replacement }).cover,
+    { ...replacement, caption: "" });
 });

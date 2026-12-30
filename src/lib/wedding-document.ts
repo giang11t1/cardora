@@ -56,7 +56,8 @@ export function defaultPresentation(slug: TemplateSlug): WeddingPresentation {
   if (slug === "the-reunion") return weddingPresentationSchema.parse({
     version: 1, galleryLimit: 20, albumPlanSource: "default",
     effects: { opening: "none", hearts: false, petals: false, sparkles: false, butterflies: false, background: false, guestbook: false, scroll: true },
-    music: defaultMusicSettings, themeVariant: "original", removeBranding: false,
+    music: { ...defaultMusicSettings, enabled: true, trackId: templateDefaultMusic[slug], start: "automatic" },
+    themeVariant: "original", removeBranding: false,
     liveWishes: { enabled: false, guestbookEnabled: false, allowSubmissions: false, hearts: false },
   });
   return weddingPresentationSchema.parse({ version: 1, galleryLimit: templateAlbumLimit(slug), albumPlanSource: "default", sections: {}, elements: {}, effects: { ...templateAnimationProfiles[slug].effects }, music: { ...defaultMusicSettings, ...(DEMO_TEMPLATE_MUSIC_ENABLED ? { enabled: true, trackId: templateDefaultMusic[slug], start: "automatic" } : {}) } });

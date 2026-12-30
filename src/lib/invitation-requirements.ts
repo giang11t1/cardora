@@ -197,9 +197,10 @@ export function extractInvitationRequirements(invitation: RequirementSource, leg
     if (!getTemplate(invitation.template_id)) validationIssues.push({ code: "unknown_template", templateId: invitation.template_id });
     if (!valid || !configuration.success) validationIssues.push({ code: "invalid_configuration", path: "reunion", message: "Invalid reunion content or theme." });
     const theme = configuration.success ? configuration.data : null;
+    if (theme?.music.enabled && theme.music.trackId) modules.push("backgroundMusic");
     if (theme && (theme.liveWishes?.enabled || theme.liveWishes?.guestbookEnabled || theme.liveWishes?.allowSubmissions ||
       theme.effects.guestbook || theme.effects.hearts || theme.giftSettings?.enabled || theme.rsvpCeremonySelectionEnabled ||
-      theme.music.enabled || theme.effects.opening !== "none" || theme.effects.petals || theme.effects.sparkles || theme.effects.butterflies ||
+      theme.effects.opening !== "none" || theme.effects.petals || theme.effects.sparkles || theme.effects.butterflies ||
       theme.effects.background || theme.removeBranding || theme.effects.falling?.enabled)) {
       validationIssues.push({ code: "invalid_configuration", path: "theme", message: "Unsupported reunion features." });
     }
